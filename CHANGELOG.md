@@ -2,6 +2,12 @@
 
 Versions follow the `vYYYY.MM.N` format. Each section is written before its tag. Sections up to v2026.10.15 are in Italian, as they were released; the later ones are in English.
 
+## v2026.12.1
+
+### Security
+
+- **`minimatch` 11.0.10 and `cross-spawn` 7.1.2** (development only: ESLint and Stryker use them). The `minimatch` versions before 11.0.10 have three advisories, one of them a long pattern that slows the match down; the `cross-spawn` ones before 7.1.1 can run a different command on Windows.
+
 ## v2026.11.3
 
 ### Fixes
