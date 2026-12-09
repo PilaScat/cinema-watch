@@ -12,7 +12,7 @@ import type { Child } from "hono/jsx";
 import { FALLBACK_LOCALE, isLocale, LOCALES } from "../i18n/index.js";
 import { MAX_PDF_BYTES } from "../tickets/pdf-text.js";
 import type { Watcher } from "../watcher.js";
-import { createLockout, createPasswordCheck, hostAllowed, loadSecret, sessionValid, sessionValue } from "./auth.js";
+import { createLockout, createPasswordCheck, deriveSessionKey, hostAllowed, loadSecret, sessionValid, sessionValue } from "./auth.js";
 import { Button, Card, Field, inputClass, Notice } from "./components.js";
 import { Layout, type PageContext, type Section } from "./layout.js";
 import { registerBrowseRoutes } from "./routes/browse.js";
@@ -144,6 +144,7 @@ export async function createApp(deps: AppDeps): Promise<Hono<AppEnv>> {
   const password = deps.env.UI_PASSWORD?.trim() ?? "";
   const trustProxy = deps.env.TRUST_PROXY === "1";
   const secret = password ? await loadSecret(deps.dataDir) : "";
+  const sessionKey = password ? await deriveSessionKey(secret, password) : Buffer.alloc(0);
   const lockout = createLockout(now);
   const passwordMatches = createPasswordCheck(password);
   const publicDir = deps.publicDir ?? defaultPublicDir;
@@ -190,7 +191,7 @@ export async function createApp(deps: AppDeps): Promise<Hono<AppEnv>> {
 
   app.use(async (c, next) => {
     if (!password) return next();
-    const valid = sessionValid(await getSignedCookie(c, secret, SESSION_COOKIE), secret, password, now());
+    const valid = sessionValid(await getSignedCookie(c, secret, SESSION_COOKIE), secret, sessionKey, now());
     c.set("signedIn", valid);
     if (valid || OPEN_PATHS.some((pattern) => pattern.test(c.req.path))) return next();
     return c.redirect("/login", 303);
@@ -242,7 +243,7 @@ export async function createApp(deps: AppDeps): Promise<Hono<AppEnv>> {
       return renderPage(c, deps, { title: copy.ui.common.login.title, section: "none", status: 400, body: <LoginPage error={copy.ui.common.login.wrong} /> });
     }
     lockout.succeed(ip);
-    await setSignedCookie(c, SESSION_COOKIE, sessionValue(secret, password, now() + SESSION_DAYS * DAY_MS), secret, {
+    await setSignedCookie(c, SESSION_COOKIE, sessionValue(secret, sessionKey, now() + SESSION_DAYS * DAY_MS), secret, {
       httpOnly: true,
       sameSite: "Strict",
       secure: new URL(c.req.url).protocol === "https:",

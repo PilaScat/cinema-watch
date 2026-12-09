@@ -7,6 +7,7 @@ Versions follow the `vYYYY.MM.N` format. Each section is written before its tag.
 ### Security
 
 - **`minimatch` 11.0.10 and `cross-spawn` 7.1.2** (development only: ESLint and Stryker use them). The `minimatch` versions before 11.0.10 have three advisories, one of them a long pattern that slows the match down; the `cross-spawn` ones before 7.1.1 can run a different command on Windows.
+- **The session cookie no longer carries an HMAC of the bare password**, but of a key derived from it with scrypt at startup. With `UI_PASSWORD` set, everyone signed in has to sign in again once after the update.
 
 ## v2026.11.3
 

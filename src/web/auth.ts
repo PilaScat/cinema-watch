@@ -7,6 +7,7 @@ const LOCK_ATTEMPTS = 5;
 const LOCK_MS = 15 * 60_000;
 const COMPARE_SALT = randomBytes(16);
 const COMPARE_LENGTH = 32;
+const SESSION_KEY_LENGTH = 32;
 const TAG_LENGTH = 32;
 const MAX_TRACKED = 1000;
 
@@ -28,9 +29,9 @@ async function createSecret(file: string): Promise<string> {
   return secret;
 }
 
-function stretched(password: string): Promise<Buffer> {
+function stretched(password: string, salt: Buffer | string, length: number): Promise<Buffer> {
   return new Promise((resolve, reject) => {
-    scrypt(password, COMPARE_SALT, COMPARE_LENGTH, (error, key) => {
+    scrypt(password, salt, length, (error, key) => {
       if (error) reject(error);
       else resolve(key);
     });
@@ -38,23 +39,27 @@ function stretched(password: string): Promise<Buffer> {
 }
 
 export function createPasswordCheck(expected: string): (given: string) => Promise<boolean> {
-  const target = stretched(expected);
-  return async (given) => timingSafeEqual(await stretched(given), await target);
+  const target = stretched(expected, COMPARE_SALT, COMPARE_LENGTH);
+  return async (given) => timingSafeEqual(await stretched(given, COMPARE_SALT, COMPARE_LENGTH), await target);
 }
 
-function passwordTag(secret: string, password: string): string {
-  return createHmac("sha256", secret).update(password).digest("hex").slice(0, TAG_LENGTH);
+export function deriveSessionKey(secret: string, password: string): Promise<Buffer> {
+  return stretched(password, secret, SESSION_KEY_LENGTH);
 }
 
-export function sessionValue(secret: string, password: string, expiresAt: number): string {
-  return `${expiresAt}.${passwordTag(secret, password)}`;
+function sessionTag(secret: string, sessionKey: Buffer): string {
+  return createHmac("sha256", secret).update(sessionKey).digest("hex").slice(0, TAG_LENGTH);
 }
 
-export function sessionValid(value: string | false | undefined, secret: string, password: string, at: number): boolean {
+export function sessionValue(secret: string, sessionKey: Buffer, expiresAt: number): string {
+  return `${expiresAt}.${sessionTag(secret, sessionKey)}`;
+}
+
+export function sessionValid(value: string | false | undefined, secret: string, sessionKey: Buffer, at: number): boolean {
   if (typeof value !== "string") return false;
   const [expires, tag, ...rest] = value.split(".");
   if (expires === undefined || tag === undefined || rest.length > 0 || !/^\d+$/.test(expires)) return false;
-  const expected = Buffer.from(passwordTag(secret, password));
+  const expected = Buffer.from(sessionTag(secret, sessionKey));
   const given = Buffer.from(tag);
   return Number(expires) > at && given.length === expected.length && timingSafeEqual(given, expected);
 }
