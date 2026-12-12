@@ -4,6 +4,14 @@ Versions follow the `vYYYY.MM.N` format. Each section is written before its tag.
 
 ## v2026.12.1
 
+### New
+
+- **Prices of the Webtic cinemas** (Notorious, Cinelandia, Movie Planet and the others): the "from" price of a showing and, when a hall has more than one price, the colours of the tiers on the seat map.
+
+### Fixes
+
+- **The seat maps of the UCI cinemas are back.** Since 12/12/2026 the service the app read them from, UCI's Webtic proxy, answers only to who is signed in on the UCI site. The app now reads seats, occupancy and prices straight from Webtic, as it already did for the other Webtic cinemas; the saved seat maps and the zones of the hunts stay as they are. The UCI halls now have up to four price tiers (Classic, Classic plus, Classic premium, VIP), each with its colour on the seat map.
+
 ### Security
 
 - **`minimatch` 11.0.10 and `cross-spawn` 7.1.2** (development only: ESLint and Stryker use them). The `minimatch` versions before 11.0.10 have three advisories, one of them a long pattern that slows the match down; the `cross-spawn` ones before 7.1.1 can run a different command on Windows.
