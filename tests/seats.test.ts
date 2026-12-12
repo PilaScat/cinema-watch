@@ -11,52 +11,43 @@ import {
 } from "../src/seats.js";
 import type { Hall, Occupancy, Seat, SeatRule, TakenStatus, Zone } from "../src/types.js";
 
-interface RawSeat {
-  SeatId: string;
-  SeatType: string;
-  SectorId: string;
-  Row: number;
-  Column: number;
-}
-
 function readFixture(name: string): unknown {
-  return JSON.parse(fs.readFileSync(new URL(`./fixtures/webtic/${name}`, import.meta.url), "utf8"));
+  return JSON.parse(fs.readFileSync(new URL(`./fixtures/webtic-direct/${name}`, import.meta.url), "utf8"));
 }
 
 function loadHall(file: string): Hall {
-  const raw = readFixture(file) as { Data: { Screen: { LocalId: number; ScreenId: number; Seats: RawSeat[] } } };
-  const screen = raw.Data.Screen;
-  const seats: Seat[] = screen.Seats.map((seat) => {
-    const [rowLabel = "", number = ""] = seat.SeatId.split("/");
+  const raw = readFixture(file) as {
+    DS: { MapSeats: { posti: { idposto: string; tipologia: string; settore: string; fila: number; colonna: number }[] } };
+  };
+  const seats: Seat[] = raw.DS.MapSeats.posti.map((seat) => {
+    const [rowLabel = "", number = ""] = seat.idposto.split("/");
     return {
-      id: seat.SeatId,
+      id: seat.idposto,
       rowLabel,
       number: Number(number),
-      row: seat.Row,
-      column: seat.Column,
-      sector: seat.SectorId,
-      type: seat.SeatType,
+      row: seat.fila,
+      column: seat.colonna,
+      sector: seat.settore,
+      type: seat.tipologia,
     };
   });
-  return { key: `${screen.LocalId}-${screen.ScreenId}`, seats, fetchedAt: 0 };
+  return { key: /(\d+-\d+)\.json$/.exec(file)?.[1] ?? "", seats, fetchedAt: 0 };
 }
 
 function loadOccupancy(file: string): Occupancy {
-  const raw = readFixture(file) as {
-    Data: { Occupancy: { LocalId: number; PerformanceId: number; Seats: { SeatId: string; SeatStatus: string }[] } };
-  };
+  const raw = readFixture(file) as { DS: { Occupancy: { posti: { idposto: string; status: string }[] } } };
   const taken: Record<string, TakenStatus> = {};
-  for (const seat of raw.Data.Occupancy.Seats) {
-    taken[seat.SeatId] = seat.SeatStatus === "BLOCCATO" ? "blocked" : "sold";
+  for (const seat of raw.DS.Occupancy.posti) {
+    taken[seat.idposto] = seat.status === "BLOCCATO" ? "blocked" : "sold";
   }
-  return { key: `${raw.Data.Occupancy.LocalId}-${raw.Data.Occupancy.PerformanceId}`, taken };
+  return { key: /(\d+-\d+)\.json$/.exec(file)?.[1] ?? "", taken };
 }
 
 const HALLS = [
-  ["screen-5116-2.json", "occupancy-5116-575978.json"],
-  ["screen-5116-14.json", "occupancy-5116-576749.json"],
-  ["screen-5116-4.json", "occupancy-5116-576820.json"],
-  ["screen-5124-69.json", "occupancy-5124-536257.json"],
+  ["map-5116-2.json", "occupancy-5116-575978.json"],
+  ["map-5116-14.json", "occupancy-5116-576749.json"],
+  ["map-5116-4.json", "occupancy-5116-576820.json"],
+  ["map-5124-69.json", "occupancy-5124-536257.json"],
 ] as const;
 
 const SELLABLE = DEFAULT_SELLABLE_TYPES;
@@ -126,7 +117,7 @@ describe("isSellable and seatState", () => {
 });
 
 describe("Dune IMAX Verona preview", () => {
-  const hall = loadHall("screen-5116-2.json");
+  const hall = loadHall("map-5116-2.json");
   const occupancy = loadOccupancy("occupancy-5116-575978.json");
 
   it("counts sellable and free seats", () => {
@@ -209,7 +200,7 @@ describe("Dune IMAX Verona preview", () => {
 });
 
 describe("XL hall with a VIP sector", () => {
-  const hall = loadHall("screen-5116-14.json");
+  const hall = loadHall("map-5116-14.json");
   const occupancy = loadOccupancy("occupancy-5116-576749.json");
 
   it("treats sector HA as sellable", () => {
@@ -227,7 +218,7 @@ describe("XL hall with a VIP sector", () => {
 });
 
 describe("Luxe hall with reversed numbering", () => {
-  const hall = loadHall("screen-5124-69.json");
+  const hall = loadHall("map-5124-69.json");
   const occupancy = loadOccupancy("occupancy-5124-536257.json");
 
   it("uses the physical column for the relative zone", () => {

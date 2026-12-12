@@ -1,0 +1,49 @@
+{
+ "userdata": {
+  "StatusOk": true,
+  "ReasonCode": 0,
+  "Message": "",
+  "StackTrace": "",
+  "TimeTrace": [],
+  "Errors": []
+ },
+ "DS": {
+  "OptinRequired": false,
+  "Occupancy": {
+   "posti": [
+    {
+     "idposto": "D/14",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "D/13",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "HX/1",
+     "status": "BLOCCATO"
+    },
+    {
+     "idposto": "E/12",
+     "status": "BLOCCATO"
+    },
+    {
+     "idposto": "E/7",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "E/6",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "E/1",
+     "status": "BLOCCATO"
+    },
+    {
+     "idposto": "HX/2",
+     "status": "BLOCCATO"
+    }
+   ]
+  }
+ }
+}

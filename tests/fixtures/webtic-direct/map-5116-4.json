@@ -1,0 +1,1251 @@
+{
+ "userdata": {
+  "StatusOk": true,
+  "ReasonCode": 0,
+  "Message": "",
+  "StackTrace": "",
+  "TimeTrace": [],
+  "Errors": []
+ },
+ "DS": {
+  "OptinRequired": false,
+  "MapSeats": {
+   "idsala": 4,
+   "capienza": 154,
+   "posti": [
+    {
+     "idposto": "A/1",
+     "fila": 2,
+     "colonna": 2,
+     "alias": "A/1",
+     "settore": "PT",
+     "tipologia": "STANDARD"
+    },
+    {
+     "idposto": "A/2",
+     "fila": 2,
+     "colonna": 3,
+     "alias": "A/2",
+     "settore": "PT",
+     "tipologia": "STANDARD"
+    },
+    {
+     "idposto": "A/3",
+     "fila": 2,
+     "colonna": 4,
+     "alias": "A/3",
+     "settore": "PT",
+     "tipologia": "STANDARD"
+    },
+    {
+     "idposto": "A/4",
+     "fila": 2,
+     "colonna": 5,
+     "alias": "A/4",
+     "settore": "PT",
+     "tipologia": "STANDARD"
+    },
+    {
+     "idposto": "A/5",
+     "fila": 2,
+     "colonna": 6,
+     "alias": "A/5",
+     "settore": "PT",
+     "tipologia": "STANDARD"
+    },
+    {
+     "idposto": "A/6",
+     "fila": 2,
+     "colonna": 7,
+     "alias": "A/6",
+     "settore": "PT",
+     "tipologia": "STANDARD"
+    },
+    {
+     "idposto": "A/7",
+     "fila": 2,
+     "colonna": 8,
+     "alias": "A/7",
+     "settore": "PT",
+     "tipologia": "STANDARD"
+    },
+    {
+     "idposto": "A/8",
+     "fila": 2,
+     "colonna": 9,
+     "alias": "A/8",
+     "settore": "PT",
+     "tipologia": "STANDARD"
+    },
+    {
+     "idposto": "A/9",
+     "fila": 2,
+     "colonna": 10,
+     "alias": "A/9",
+     "settore": "PT",
+     "tipologia": "STANDARD"
+    },
+    {
+     "idposto": "A/10",
+     "fila": 2,
+     "colonna": 11,
+     "alias": "A/10",
+     "settore": "PT",
+     "tipologia": "STANDARD"
+    },
+    {
+     "idposto": "A/11",
+     "fila": 2,
+     "colonna": 12,
+     "alias": "A/11",
+     "settore": "PT",
+     "tipologia": "STANDARD"
+    },
+    {
+     "idposto": "A/12",
+     "fila": 2,
+     "colonna": 13,
+     "alias": "A/12",
+     "settore": "PT",
+     "tipologia": "STANDARD"
+    },
+    {
+     "idposto": "A/13",
+     "fila": 2,
+     "colonna": 14,
+     "alias": "A/13",
+     "settore": "PT",
+     "tipologia": "STANDARD"
+    },
+    {
+     "idposto": "A/14",
+     "fila": 2,
+     "colonna": 15,
+     "alias": "A/14",
+     "settore": "PT",
+     "tipologia": "STANDARD"
+    },
+    {
+     "idposto": "A/15",
+     "fila": 2,
+     "colonna": 16,
+     "alias": "A/15",
+     "settore": "PT",
+     "tipologia": "STANDARD"
+    },
+    {
+     "idposto": "A/16",
+     "fila": 2,
+     "colonna": 17,
+     "alias": "A/16",
+     "settore": "PT",
+     "tipologia": "STANDARD"
+    },
+    {
+     "idposto": "A/17",
+     "fila": 2,
+     "colonna": 18,
+     "alias": "A/17",
+     "settore": "PT",
+     "tipologia": "STANDARD"
+    },
+    {
+     "idposto": "A/18",
+     "fila": 2,
+     "colonna": 19,
+     "alias": "A/18",
+     "settore": "PT",
+     "tipologia": "STANDARD"
+    },
+    {
+     "idposto": "B/1",
+     "fila": 3,
+     "colonna": 2,
+     "alias": "B/1",
+     "settore": "PT",
+     "tipologia": "STANDARD"
+    },
+    {
+     "idposto": "B/2",
+     "fila": 3,
+     "colonna": 3,
+     "alias": "B/2",
+     "settore": "PT",
+     "tipologia": "STANDARD"
+    },
+    {
+     "idposto": "B/3",
+     "fila": 3,
+     "colonna": 4,
+     "alias": "B/3",
+     "settore": "PT",
+     "tipologia": "STANDARD"
+    },
+    {
+     "idposto": "B/4",
+     "fila": 3,
+     "colonna": 5,
+     "alias": "B/4",
+     "settore": "PT",
+     "tipologia": "STANDARD"
+    },
+    {
+     "idposto": "B/5",
+     "fila": 3,
+     "colonna": 6,
+     "alias": "B/5",
+     "settore": "PT",
+     "tipologia": "STANDARD"
+    },
+    {
+     "idposto": "B/6",
+     "fila": 3,
+     "colonna": 7,
+     "alias": "B/6",
+     "settore": "PT",
+     "tipologia": "STANDARD"
+    },
+    {
+     "idposto": "B/7",
+     "fila": 3,
+     "colonna": 8,
+     "alias": "B/7",
+     "settore": "PT",
+     "tipologia": "STANDARD"
+    },
+    {
+     "idposto": "B/8",
+     "fila": 3,
+     "colonna": 9,
+     "alias": "B/8",
+     "settore": "PT",
+     "tipologia": "STANDARD"
+    },
+    {
+     "idposto": "B/9",
+     "fila": 3,
+     "colonna": 10,
+     "alias": "B/9",
+     "settore": "PT",
+     "tipologia": "STANDARD"
+    },
+    {
+     "idposto": "B/10",
+     "fila": 3,
+     "colonna": 11,
+     "alias": "B/10",
+     "settore": "PT",
+     "tipologia": "STANDARD"
+    },
+    {
+     "idposto": "B/11",
+     "fila": 3,
+     "colonna": 12,
+     "alias": "B/11",
+     "settore": "PT",
+     "tipologia": "STANDARD"
+    },
+    {
+     "idposto": "B/12",
+     "fila": 3,
+     "colonna": 13,
+     "alias": "B/12",
+     "settore": "PT",
+     "tipologia": "STANDARD"
+    },
+    {
+     "idposto": "B/13",
+     "fila": 3,
+     "colonna": 14,
+     "alias": "B/13",
+     "settore": "PT",
+     "tipologia": "STANDARD"
+    },
+    {
+     "idposto": "B/14",
+     "fila": 3,
+     "colonna": 15,
+     "alias": "B/14",
+     "settore": "PT",
+     "tipologia": "STANDARD"
+    },
+    {
+     "idposto": "B/15",
+     "fila": 3,
+     "colonna": 16,
+     "alias": "B/15",
+     "settore": "PT",
+     "tipologia": "STANDARD"
+    },
+    {
+     "idposto": "B/16",
+     "fila": 3,
+     "colonna": 17,
+     "alias": "B/16",
+     "settore": "PT",
+     "tipologia": "STANDARD"
+    },
+    {
+     "idposto": "B/17",
+     "fila": 3,
+     "colonna": 18,
+     "alias": "B/17",
+     "settore": "PT",
+     "tipologia": "STANDARD"
+    },
+    {
+     "idposto": "B/18",
+     "fila": 3,
+     "colonna": 19,
+     "alias": "B/18",
+     "settore": "PT",
+     "tipologia": "STANDARD"
+    },
+    {
+     "idposto": "C/1",
+     "fila": 4,
+     "colonna": 2,
+     "alias": "C/1",
+     "settore": "PT",
+     "tipologia": "STANDARD"
+    },
+    {
+     "idposto": "C/2",
+     "fila": 4,
+     "colonna": 3,
+     "alias": "C/2",
+     "settore": "PT",
+     "tipologia": "STANDARD"
+    },
+    {
+     "idposto": "C/3",
+     "fila": 4,
+     "colonna": 4,
+     "alias": "C/3",
+     "settore": "PT",
+     "tipologia": "STANDARD"
+    },
+    {
+     "idposto": "C/4",
+     "fila": 4,
+     "colonna": 5,
+     "alias": "C/4",
+     "settore": "PT",
+     "tipologia": "STANDARD"
+    },
+    {
+     "idposto": "C/5",
+     "fila": 4,
+     "colonna": 6,
+     "alias": "C/5",
+     "settore": "PT",
+     "tipologia": "STANDARD"
+    },
+    {
+     "idposto": "C/6",
+     "fila": 4,
+     "colonna": 7,
+     "alias": "C/6",
+     "settore": "PT",
+     "tipologia": "STANDARD"
+    },
+    {
+     "idposto": "C/7",
+     "fila": 4,
+     "colonna": 8,
+     "alias": "C/7",
+     "settore": "PT",
+     "tipologia": "STANDARD"
+    },
+    {
+     "idposto": "C/8",
+     "fila": 4,
+     "colonna": 9,
+     "alias": "C/8",
+     "settore": "PT",
+     "tipologia": "STANDARD"
+    },
+    {
+     "idposto": "C/9",
+     "fila": 4,
+     "colonna": 10,
+     "alias": "C/9",
+     "settore": "PT",
+     "tipologia": "STANDARD"
+    },
+    {
+     "idposto": "C/10",
+     "fila": 4,
+     "colonna": 11,
+     "alias": "C/10",
+     "settore": "PT",
+     "tipologia": "STANDARD"
+    },
+    {
+     "idposto": "C/11",
+     "fila": 4,
+     "colonna": 12,
+     "alias": "C/11",
+     "settore": "PT",
+     "tipologia": "STANDARD"
+    },
+    {
+     "idposto": "C/12",
+     "fila": 4,
+     "colonna": 13,
+     "alias": "C/12",
+     "settore": "PT",
+     "tipologia": "STANDARD"
+    },
+    {
+     "idposto": "C/13",
+     "fila": 4,
+     "colonna": 14,
+     "alias": "C/13",
+     "settore": "PT",
+     "tipologia": "STANDARD"
+    },
+    {
+     "idposto": "C/14",
+     "fila": 4,
+     "colonna": 15,
+     "alias": "C/14",
+     "settore": "PT",
+     "tipologia": "STANDARD"
+    },
+    {
+     "idposto": "C/15",
+     "fila": 4,
+     "colonna": 16,
+     "alias": "C/15",
+     "settore": "PT",
+     "tipologia": "STANDARD"
+    },
+    {
+     "idposto": "C/16",
+     "fila": 4,
+     "colonna": 17,
+     "alias": "C/16",
+     "settore": "PT",
+     "tipologia": "STANDARD"
+    },
+    {
+     "idposto": "C/17",
+     "fila": 4,
+     "colonna": 18,
+     "alias": "C/17",
+     "settore": "PT",
+     "tipologia": "STANDARD"
+    },
+    {
+     "idposto": "C/18",
+     "fila": 4,
+     "colonna": 19,
+     "alias": "C/18",
+     "settore": "PT",
+     "tipologia": "STANDARD"
+    },
+    {
+     "idposto": "D/1",
+     "fila": 5,
+     "colonna": 4,
+     "alias": "D/1",
+     "settore": "HA",
+     "tipologia": "STANDARD"
+    },
+    {
+     "idposto": "D/2",
+     "fila": 5,
+     "colonna": 5,
+     "alias": "D/2",
+     "settore": "HA",
+     "tipologia": "STANDARD"
+    },
+    {
+     "idposto": "D/3",
+     "fila": 5,
+     "colonna": 6,
+     "alias": "D/3",
+     "settore": "HA",
+     "tipologia": "STANDARD"
+    },
+    {
+     "idposto": "D/4",
+     "fila": 5,
+     "colonna": 7,
+     "alias": "D/4",
+     "settore": "HA",
+     "tipologia": "STANDARD"
+    },
+    {
+     "idposto": "D/5",
+     "fila": 5,
+     "colonna": 8,
+     "alias": "D/5",
+     "settore": "HA",
+     "tipologia": "STANDARD"
+    },
+    {
+     "idposto": "D/6",
+     "fila": 5,
+     "colonna": 9,
+     "alias": "D/6",
+     "settore": "HA",
+     "tipologia": "STANDARD"
+    },
+    {
+     "idposto": "D/7",
+     "fila": 5,
+     "colonna": 10,
+     "alias": "D/7",
+     "settore": "HA",
+     "tipologia": "STANDARD"
+    },
+    {
+     "idposto": "D/8",
+     "fila": 5,
+     "colonna": 11,
+     "alias": "D/8",
+     "settore": "HA",
+     "tipologia": "STANDARD"
+    },
+    {
+     "idposto": "D/9",
+     "fila": 5,
+     "colonna": 12,
+     "alias": "D/9",
+     "settore": "HA",
+     "tipologia": "STANDARD"
+    },
+    {
+     "idposto": "D/10",
+     "fila": 5,
+     "colonna": 13,
+     "alias": "D/10",
+     "settore": "HA",
+     "tipologia": "STANDARD"
+    },
+    {
+     "idposto": "D/11",
+     "fila": 5,
+     "colonna": 14,
+     "alias": "D/11",
+     "settore": "HA",
+     "tipologia": "STANDARD"
+    },
+    {
+     "idposto": "D/12",
+     "fila": 5,
+     "colonna": 15,
+     "alias": "D/12",
+     "settore": "HA",
+     "tipologia": "STANDARD"
+    },
+    {
+     "idposto": "D/13",
+     "fila": 5,
+     "colonna": 16,
+     "alias": "D/13",
+     "settore": "HA",
+     "tipologia": "STANDARD"
+    },
+    {
+     "idposto": "D/14",
+     "fila": 5,
+     "colonna": 17,
+     "alias": "D/14",
+     "settore": "HA",
+     "tipologia": "STANDARD"
+    },
+    {
+     "idposto": "E/1",
+     "fila": 6,
+     "colonna": 4,
+     "alias": "E/1",
+     "settore": "HA",
+     "tipologia": "STANDARD"
+    },
+    {
+     "idposto": "E/2",
+     "fila": 6,
+     "colonna": 5,
+     "alias": "E/2",
+     "settore": "HA",
+     "tipologia": "STANDARD"
+    },
+    {
+     "idposto": "E/3",
+     "fila": 6,
+     "colonna": 6,
+     "alias": "E/3",
+     "settore": "HA",
+     "tipologia": "STANDARD"
+    },
+    {
+     "idposto": "E/4",
+     "fila": 6,
+     "colonna": 7,
+     "alias": "E/4",
+     "settore": "HA",
+     "tipologia": "STANDARD"
+    },
+    {
+     "idposto": "E/5",
+     "fila": 6,
+     "colonna": 8,
+     "alias": "E/5",
+     "settore": "HA",
+     "tipologia": "STANDARD"
+    },
+    {
+     "idposto": "E/6",
+     "fila": 6,
+     "colonna": 9,
+     "alias": "E/6",
+     "settore": "HA",
+     "tipologia": "STANDARD"
+    },
+    {
+     "idposto": "E/7",
+     "fila": 6,
+     "colonna": 10,
+     "alias": "E/7",
+     "settore": "HA",
+     "tipologia": "STANDARD"
+    },
+    {
+     "idposto": "E/8",
+     "fila": 6,
+     "colonna": 11,
+     "alias": "E/8",
+     "settore": "HA",
+     "tipologia": "STANDARD"
+    },
+    {
+     "idposto": "E/9",
+     "fila": 6,
+     "colonna": 12,
+     "alias": "E/9",
+     "settore": "HA",
+     "tipologia": "STANDARD"
+    },
+    {
+     "idposto": "E/10",
+     "fila": 6,
+     "colonna": 13,
+     "alias": "E/10",
+     "settore": "HA",
+     "tipologia": "STANDARD"
+    },
+    {
+     "idposto": "E/11",
+     "fila": 6,
+     "colonna": 14,
+     "alias": "E/11",
+     "settore": "HA",
+     "tipologia": "STANDARD"
+    },
+    {
+     "idposto": "E/12",
+     "fila": 6,
+     "colonna": 15,
+     "alias": "E/12",
+     "settore": "HA",
+     "tipologia": "STANDARD"
+    },
+    {
+     "idposto": "E/13",
+     "fila": 6,
+     "colonna": 16,
+     "alias": "E/13",
+     "settore": "HA",
+     "tipologia": "STANDARD"
+    },
+    {
+     "idposto": "E/14",
+     "fila": 6,
+     "colonna": 17,
+     "alias": "E/14",
+     "settore": "HA",
+     "tipologia": "STANDARD"
+    },
+    {
+     "idposto": "F/1",
+     "fila": 7,
+     "colonna": 2,
+     "alias": "F/1",
+     "settore": "PT",
+     "tipologia": "STANDARD"
+    },
+    {
+     "idposto": "F/2",
+     "fila": 7,
+     "colonna": 3,
+     "alias": "F/2",
+     "settore": "PT",
+     "tipologia": "STANDARD"
+    },
+    {
+     "idposto": "F/3",
+     "fila": 7,
+     "colonna": 4,
+     "alias": "F/3",
+     "settore": "PT",
+     "tipologia": "STANDARD"
+    },
+    {
+     "idposto": "F/4",
+     "fila": 7,
+     "colonna": 5,
+     "alias": "F/4",
+     "settore": "PT",
+     "tipologia": "STANDARD"
+    },
+    {
+     "idposto": "F/5",
+     "fila": 7,
+     "colonna": 6,
+     "alias": "F/5",
+     "settore": "PT",
+     "tipologia": "STANDARD"
+    },
+    {
+     "idposto": "F/6",
+     "fila": 7,
+     "colonna": 7,
+     "alias": "F/6",
+     "settore": "PT",
+     "tipologia": "STANDARD"
+    },
+    {
+     "idposto": "F/7",
+     "fila": 7,
+     "colonna": 8,
+     "alias": "F/7",
+     "settore": "PT",
+     "tipologia": "STANDARD"
+    },
+    {
+     "idposto": "F/8",
+     "fila": 7,
+     "colonna": 9,
+     "alias": "F/8",
+     "settore": "PT",
+     "tipologia": "STANDARD"
+    },
+    {
+     "idposto": "F/9",
+     "fila": 7,
+     "colonna": 10,
+     "alias": "F/9",
+     "settore": "PT",
+     "tipologia": "STANDARD"
+    },
+    {
+     "idposto": "F/10",
+     "fila": 7,
+     "colonna": 11,
+     "alias": "F/10",
+     "settore": "PT",
+     "tipologia": "STANDARD"
+    },
+    {
+     "idposto": "F/11",
+     "fila": 7,
+     "colonna": 12,
+     "alias": "F/11",
+     "settore": "PT",
+     "tipologia": "STANDARD"
+    },
+    {
+     "idposto": "F/12",
+     "fila": 7,
+     "colonna": 13,
+     "alias": "F/12",
+     "settore": "PT",
+     "tipologia": "STANDARD"
+    },
+    {
+     "idposto": "F/13",
+     "fila": 7,
+     "colonna": 14,
+     "alias": "F/13",
+     "settore": "PT",
+     "tipologia": "STANDARD"
+    },
+    {
+     "idposto": "F/14",
+     "fila": 7,
+     "colonna": 15,
+     "alias": "F/14",
+     "settore": "PT",
+     "tipologia": "STANDARD"
+    },
+    {
+     "idposto": "F/15",
+     "fila": 7,
+     "colonna": 16,
+     "alias": "F/15",
+     "settore": "PT",
+     "tipologia": "STANDARD"
+    },
+    {
+     "idposto": "F/16",
+     "fila": 7,
+     "colonna": 17,
+     "alias": "F/16",
+     "settore": "PT",
+     "tipologia": "STANDARD"
+    },
+    {
+     "idposto": "F/17",
+     "fila": 7,
+     "colonna": 18,
+     "alias": "F/17",
+     "settore": "PT",
+     "tipologia": "STANDARD"
+    },
+    {
+     "idposto": "F/18",
+     "fila": 7,
+     "colonna": 19,
+     "alias": "F/18",
+     "settore": "PT",
+     "tipologia": "STANDARD"
+    },
+    {
+     "idposto": "G/1",
+     "fila": 8,
+     "colonna": 2,
+     "alias": "G/1",
+     "settore": "PT",
+     "tipologia": "STANDARD"
+    },
+    {
+     "idposto": "G/2",
+     "fila": 8,
+     "colonna": 3,
+     "alias": "G/2",
+     "settore": "PT",
+     "tipologia": "STANDARD"
+    },
+    {
+     "idposto": "G/3",
+     "fila": 8,
+     "colonna": 4,
+     "alias": "G/3",
+     "settore": "PT",
+     "tipologia": "STANDARD"
+    },
+    {
+     "idposto": "G/4",
+     "fila": 8,
+     "colonna": 5,
+     "alias": "G/4",
+     "settore": "PT",
+     "tipologia": "STANDARD"
+    },
+    {
+     "idposto": "G/5",
+     "fila": 8,
+     "colonna": 6,
+     "alias": "G/5",
+     "settore": "PT",
+     "tipologia": "STANDARD"
+    },
+    {
+     "idposto": "G/6",
+     "fila": 8,
+     "colonna": 7,
+     "alias": "G/6",
+     "settore": "PT",
+     "tipologia": "STANDARD"
+    },
+    {
+     "idposto": "G/7",
+     "fila": 8,
+     "colonna": 8,
+     "alias": "G/7",
+     "settore": "PT",
+     "tipologia": "STANDARD"
+    },
+    {
+     "idposto": "G/8",
+     "fila": 8,
+     "colonna": 9,
+     "alias": "G/8",
+     "settore": "PT",
+     "tipologia": "STANDARD"
+    },
+    {
+     "idposto": "G/9",
+     "fila": 8,
+     "colonna": 10,
+     "alias": "G/9",
+     "settore": "PT",
+     "tipologia": "STANDARD"
+    },
+    {
+     "idposto": "G/10",
+     "fila": 8,
+     "colonna": 11,
+     "alias": "G/10",
+     "settore": "PT",
+     "tipologia": "STANDARD"
+    },
+    {
+     "idposto": "G/11",
+     "fila": 8,
+     "colonna": 12,
+     "alias": "G/11",
+     "settore": "PT",
+     "tipologia": "STANDARD"
+    },
+    {
+     "idposto": "G/12",
+     "fila": 8,
+     "colonna": 13,
+     "alias": "G/12",
+     "settore": "PT",
+     "tipologia": "STANDARD"
+    },
+    {
+     "idposto": "G/13",
+     "fila": 8,
+     "colonna": 14,
+     "alias": "G/13",
+     "settore": "PT",
+     "tipologia": "STANDARD"
+    },
+    {
+     "idposto": "G/14",
+     "fila": 8,
+     "colonna": 15,
+     "alias": "G/14",
+     "settore": "PT",
+     "tipologia": "STANDARD"
+    },
+    {
+     "idposto": "G/15",
+     "fila": 8,
+     "colonna": 16,
+     "alias": "G/15",
+     "settore": "PT",
+     "tipologia": "STANDARD"
+    },
+    {
+     "idposto": "G/16",
+     "fila": 8,
+     "colonna": 17,
+     "alias": "G/16",
+     "settore": "PT",
+     "tipologia": "STANDARD"
+    },
+    {
+     "idposto": "G/17",
+     "fila": 8,
+     "colonna": 18,
+     "alias": "G/17",
+     "settore": "PT",
+     "tipologia": "STANDARD"
+    },
+    {
+     "idposto": "G/18",
+     "fila": 8,
+     "colonna": 19,
+     "alias": "G/18",
+     "settore": "PT",
+     "tipologia": "STANDARD"
+    },
+    {
+     "idposto": "H/2",
+     "fila": 9,
+     "colonna": 3,
+     "alias": "H/2",
+     "settore": "PT",
+     "tipologia": "STANDARD"
+    },
+    {
+     "idposto": "H/3",
+     "fila": 9,
+     "colonna": 4,
+     "alias": "H/3",
+     "settore": "PT",
+     "tipologia": "STANDARD"
+    },
+    {
+     "idposto": "H/4",
+     "fila": 9,
+     "colonna": 5,
+     "alias": "H/4",
+     "settore": "PT",
+     "tipologia": "STANDARD"
+    },
+    {
+     "idposto": "H/5",
+     "fila": 9,
+     "colonna": 6,
+     "alias": "H/5",
+     "settore": "PT",
+     "tipologia": "STANDARD"
+    },
+    {
+     "idposto": "H/6",
+     "fila": 9,
+     "colonna": 7,
+     "alias": "H/6",
+     "settore": "PT",
+     "tipologia": "STANDARD"
+    },
+    {
+     "idposto": "H/7",
+     "fila": 9,
+     "colonna": 8,
+     "alias": "H/7",
+     "settore": "PT",
+     "tipologia": "STANDARD"
+    },
+    {
+     "idposto": "H/8",
+     "fila": 9,
+     "colonna": 9,
+     "alias": "H/8",
+     "settore": "PT",
+     "tipologia": "STANDARD"
+    },
+    {
+     "idposto": "H/9",
+     "fila": 9,
+     "colonna": 10,
+     "alias": "H/9",
+     "settore": "PT",
+     "tipologia": "RISERVATO"
+    },
+    {
+     "idposto": "H/10",
+     "fila": 9,
+     "colonna": 11,
+     "alias": "H/10",
+     "settore": "PT",
+     "tipologia": "RISERVATO"
+    },
+    {
+     "idposto": "HX/1",
+     "fila": 9,
+     "colonna": 12,
+     "alias": "P.D.",
+     "settore": "UN",
+     "tipologia": "DISABILE"
+    },
+    {
+     "idposto": "HX/2",
+     "fila": 9,
+     "colonna": 13,
+     "alias": "P.D.",
+     "settore": "UN",
+     "tipologia": "DISABILE"
+    },
+    {
+     "idposto": "I/1",
+     "fila": 11,
+     "colonna": 2,
+     "alias": "I/1",
+     "settore": "PT",
+     "tipologia": "STANDARD"
+    },
+    {
+     "idposto": "I/2",
+     "fila": 11,
+     "colonna": 3,
+     "alias": "I/2",
+     "settore": "PT",
+     "tipologia": "STANDARD"
+    },
+    {
+     "idposto": "I/3",
+     "fila": 11,
+     "colonna": 4,
+     "alias": "I/3",
+     "settore": "PT",
+     "tipologia": "STANDARD"
+    },
+    {
+     "idposto": "I/4",
+     "fila": 11,
+     "colonna": 5,
+     "alias": "I/4",
+     "settore": "PT",
+     "tipologia": "STANDARD"
+    },
+    {
+     "idposto": "I/5",
+     "fila": 11,
+     "colonna": 6,
+     "alias": "I/5",
+     "settore": "PT",
+     "tipologia": "STANDARD"
+    },
+    {
+     "idposto": "I/6",
+     "fila": 11,
+     "colonna": 7,
+     "alias": "I/6",
+     "settore": "PT",
+     "tipologia": "STANDARD"
+    },
+    {
+     "idposto": "I/7",
+     "fila": 11,
+     "colonna": 8,
+     "alias": "I/7",
+     "settore": "PT",
+     "tipologia": "STANDARD"
+    },
+    {
+     "idposto": "I/8",
+     "fila": 11,
+     "colonna": 9,
+     "alias": "I/8",
+     "settore": "PT",
+     "tipologia": "STANDARD"
+    },
+    {
+     "idposto": "I/9",
+     "fila": 11,
+     "colonna": 10,
+     "alias": "I/9",
+     "settore": "PT",
+     "tipologia": "STANDARD"
+    },
+    {
+     "idposto": "I/10",
+     "fila": 11,
+     "colonna": 11,
+     "alias": "I/10",
+     "settore": "PT",
+     "tipologia": "STANDARD"
+    },
+    {
+     "idposto": "I/11",
+     "fila": 11,
+     "colonna": 12,
+     "alias": "I/11",
+     "settore": "PT",
+     "tipologia": "STANDARD"
+    },
+    {
+     "idposto": "I/12",
+     "fila": 11,
+     "colonna": 13,
+     "alias": "I/12",
+     "settore": "PT",
+     "tipologia": "STANDARD"
+    },
+    {
+     "idposto": "I/13",
+     "fila": 11,
+     "colonna": 14,
+     "alias": "I/13",
+     "settore": "PT",
+     "tipologia": "STANDARD"
+    },
+    {
+     "idposto": "I/14",
+     "fila": 11,
+     "colonna": 15,
+     "alias": "I/14",
+     "settore": "PT",
+     "tipologia": "STANDARD"
+    },
+    {
+     "idposto": "J/4",
+     "fila": 12,
+     "colonna": 5,
+     "alias": "J/4",
+     "settore": "PT",
+     "tipologia": "STANDARD"
+    },
+    {
+     "idposto": "J/5",
+     "fila": 12,
+     "colonna": 6,
+     "alias": "J/5",
+     "settore": "PT",
+     "tipologia": "STANDARD"
+    },
+    {
+     "idposto": "J/6",
+     "fila": 12,
+     "colonna": 7,
+     "alias": "J/6",
+     "settore": "PT",
+     "tipologia": "STANDARD"
+    },
+    {
+     "idposto": "J/7",
+     "fila": 12,
+     "colonna": 8,
+     "alias": "J/7",
+     "settore": "PT",
+     "tipologia": "STANDARD"
+    },
+    {
+     "idposto": "J/8",
+     "fila": 12,
+     "colonna": 9,
+     "alias": "J/8",
+     "settore": "PT",
+     "tipologia": "STANDARD"
+    },
+    {
+     "idposto": "J/9",
+     "fila": 12,
+     "colonna": 10,
+     "alias": "J/9",
+     "settore": "PT",
+     "tipologia": "STANDARD"
+    },
+    {
+     "idposto": "J/10",
+     "fila": 12,
+     "colonna": 11,
+     "alias": "J/10",
+     "settore": "PT",
+     "tipologia": "STANDARD"
+    },
+    {
+     "idposto": "J/11",
+     "fila": 12,
+     "colonna": 12,
+     "alias": "J/11",
+     "settore": "PT",
+     "tipologia": "STANDARD"
+    },
+    {
+     "idposto": "J/12",
+     "fila": 12,
+     "colonna": 13,
+     "alias": "J/12",
+     "settore": "PT",
+     "tipologia": "STANDARD"
+    },
+    {
+     "idposto": "J/13",
+     "fila": 12,
+     "colonna": 14,
+     "alias": "J/13",
+     "settore": "PT",
+     "tipologia": "STANDARD"
+    },
+    {
+     "idposto": "J/14",
+     "fila": 12,
+     "colonna": 15,
+     "alias": "J/14",
+     "settore": "PT",
+     "tipologia": "STANDARD"
+    }
+   ]
+  }
+ }
+}

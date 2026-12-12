@@ -316,7 +316,7 @@ describe("hunt status cards", () => {
   it("counts the free seats in the zone, singular and plural", async () => {
     const { instance, watcher, huntId } = await createWebApp(harness);
     await watcher.tick();
-    const base = fixture("webtic/occupancy-5116-575978.json");
+    const base = fixture("webtic-direct/occupancy-5116-575978.json");
 
     harness.world.setOccupancy(5116, 575978, occupancyWithout(base, ["H/9"]));
     harness.advance(6 * 60_000);

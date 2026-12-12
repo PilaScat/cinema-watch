@@ -1,0 +1,785 @@
+{
+ "userdata": {
+  "StatusOk": true,
+  "ReasonCode": 0,
+  "Message": "",
+  "StackTrace": "",
+  "TimeTrace": [],
+  "Errors": []
+ },
+ "DS": {
+  "OptinRequired": false,
+  "Occupancy": {
+   "posti": [
+    {
+     "idposto": "B/8",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "B/9",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "C/4",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "C/5",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "C/6",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "C/7",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "C/8",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "C/9",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "C/10",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "C/11",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "C/12",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "C/13",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "C/14",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "C/15",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "C/16",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "C/17",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "C/18",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "C/19",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "D/2",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "D/3",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "D/4",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "D/5",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "D/6",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "D/7",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "D/8",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "D/9",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "D/10",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "D/11",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "D/12",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "D/13",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "D/14",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "D/15",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "D/16",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "D/17",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "D/18",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "D/19",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "D/20",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "E/1",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "E/2",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "E/3",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "E/4",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "E/5",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "E/6",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "E/7",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "E/8",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "E/9",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "E/10",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "E/11",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "E/12",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "E/13",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "E/14",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "E/15",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "E/16",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "E/17",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "E/18",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "E/19",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "F/1",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "F/2",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "F/3",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "F/4",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "F/5",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "F/6",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "F/7",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "F/8",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "F/9",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "F/10",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "F/11",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "F/12",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "F/13",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "F/14",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "F/15",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "F/16",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "F/17",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "F/18",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "F/19",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "F/20",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "G/1",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "G/2",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "G/3",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "G/4",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "G/5",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "G/6",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "G/7",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "G/8",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "G/9",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "G/10",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "G/11",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "G/12",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "G/13",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "G/14",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "G/15",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "G/16",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "G/17",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "G/18",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "G/19",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "G/20",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "H/1",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "H/2",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "H/3",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "H/4",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "H/5",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "H/6",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "H/7",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "H/8",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "H/9",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "H/10",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "H/11",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "H/12",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "H/13",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "H/14",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "H/15",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "H/16",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "H/17",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "H/18",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "H/19",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "H/20",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "J/1",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "J/2",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "J/3",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "J/4",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "J/5",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "J/6",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "J/7",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "J/8",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "J/9",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "J/10",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "J/11",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "J/12",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "J/13",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "J/14",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "J/15",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "J/16",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "J/17",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "J/18",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "J/19",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "J/20",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "K/1",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "K/2",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "K/3",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "K/4",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "K/5",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "K/6",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "K/7",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "K/8",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "K/9",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "K/10",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "K/11",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "K/12",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "K/13",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "K/14",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "K/15",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "K/16",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "K/17",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "K/18",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "K/19",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "K/20",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "L/1",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "L/2",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "L/3",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "L/4",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "L/5",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "L/6",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "L/7",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "L/8",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "L/9",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "L/10",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "L/11",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "L/12",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "L/13",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "L/14",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "L/15",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "L/16",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "L/17",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "L/18",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "L/19",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "L/20",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "M/1",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "M/2",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "M/3",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "M/4",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "M/7",
+     "status": "BLOCCATO"
+    },
+    {
+     "idposto": "HX/1",
+     "status": "BLOCCATO"
+    },
+    {
+     "idposto": "HX/2",
+     "status": "BLOCCATO"
+    },
+    {
+     "idposto": "M/10",
+     "status": "BLOCCATO"
+    },
+    {
+     "idposto": "M/11",
+     "status": "BLOCCATO"
+    },
+    {
+     "idposto": "HX/3",
+     "status": "BLOCCATO"
+    },
+    {
+     "idposto": "HX/4",
+     "status": "BLOCCATO"
+    },
+    {
+     "idposto": "M/14",
+     "status": "BLOCCATO"
+    },
+    {
+     "idposto": "M/17",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "M/18",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "M/19",
+     "status": "ACQUISTO"
+    },
+    {
+     "idposto": "M/20",
+     "status": "ACQUISTO"
+    }
+   ]
+  }
+ }
+}

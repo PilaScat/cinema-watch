@@ -1,0 +1,91 @@
+{
+ "userdata": {
+  "StatusOk": true,
+  "ReasonCode": 0,
+  "Message": "",
+  "StackTrace": "",
+  "TimeTrace": [],
+  "Errors": []
+ },
+ "DS": {
+  "Performance": {
+   "StatusOk": true,
+   "Message": "",
+   "LocalId": 5116,
+   "EventId": 9890,
+   "PerformanceId": 576749,
+   "Title": "(Sala Xl) Avengers: Doomsday Infinity",
+   "Screen": "SALA 07 XL",
+   "ScreenId": 14,
+   "Day": "2026-12-16T00:00:00",
+   "StartTime": "2026-12-16T09:40:00",
+   "Tickets": {
+    "StatusOk": true,
+    "Message": "",
+    "ReasonCode": 0,
+    "Sectors": [
+     {
+      "SectorId": "HA",
+      "SectorName": "HA",
+      "Prices": [
+       {
+        "PriceDescription": "Top Intero VIP WEB",
+        "SectorId": "HA",
+        "SectorName": "VIP",
+        "PriceType": 1,
+        "TotalPrice": 13.9
+       },
+       {
+        "PriceDescription": "Top Under11 VIP WEB",
+        "SectorId": "HA",
+        "SectorName": "VIP",
+        "PriceType": 2,
+        "TotalPrice": 10.5
+       },
+       {
+        "PriceDescription": "Top Over65 VIP WEB",
+        "SectorId": "HA",
+        "SectorName": "VIP",
+        "PriceType": 2,
+        "TotalPrice": 10.5
+       }
+      ]
+     },
+     {
+      "SectorId": "PT",
+      "SectorName": "PT",
+      "Prices": [
+       {
+        "PriceDescription": "Top Intero WEB",
+        "SectorId": "PT",
+        "SectorName": "NORMALE",
+        "PriceType": 1,
+        "TotalPrice": 12.9
+       },
+       {
+        "PriceDescription": "Top Under11 WEB",
+        "SectorId": "PT",
+        "SectorName": "NORMALE",
+        "PriceType": 2,
+        "TotalPrice": 9.5
+       },
+       {
+        "PriceDescription": "Top Over65 WEB",
+        "SectorId": "PT",
+        "SectorName": "NORMALE",
+        "PriceType": 2,
+        "TotalPrice": 9.5
+       }
+      ]
+     },
+     {
+      "SectorId": "UN",
+      "SectorName": "UN",
+      "Prices": []
+     }
+    ]
+   }
+  },
+  "OptinRequired": false
+ }
+}

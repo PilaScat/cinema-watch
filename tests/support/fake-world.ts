@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 
 export const SPACE_TOKEN = "microservicesToken=guest-token";
 import { fakeBotToken } from "./tokens.js";
@@ -152,17 +152,6 @@ export function createFakeWorld(): FakeWorld {
         return json({ message: "API Endpoint Not Found" }, 404);
       }
 
-      if (url.hostname.startsWith("uci-website-webtic-proxy")) {
-        const method = url.pathname.split("/").pop();
-        const localId = Number(body.LocalId);
-        if (method === "Performance") return json(fixture(`webtic/performance-${localId}-${Number(body.PerformanceId)}.json`));
-        if (method === "Screen") return json(fixture(`webtic/screen-${localId}-${Number(body.ScreenId)}.json`));
-        if (method === "Occupancy") {
-          const key = `${localId}-${Number(body.PerformanceId)}`;
-          return json(occupancies.get(key) ?? fixture(`webtic/occupancy-${key}.json`));
-        }
-      }
-
       if (url.hostname === "secure.webtic.it") {
         const wtid = url.searchParams.get("wtid");
         webticCalls.push(wtid ?? "");
@@ -170,14 +159,18 @@ export function createFakeWorld(): FakeWorld {
         const dead = fixture("webtic-direct/scheduling-dead.json");
         if (wtid === "getLocalsTitles") return json(fixture("webtic-direct/locals.json"));
         if (wtid === "getFullScheduling") return json(schedulings.get(Number(url.searchParams.get("localid"))) ?? dead);
+        const direct = (...names: string[]): unknown => {
+          const found = names.find((name) => existsSync(new URL(`../fixtures/webtic-direct/${name}.json`, import.meta.url)));
+          return found === undefined ? dead : fixture(`webtic-direct/${found}.json`);
+        };
         if (wtid === "getPurchaseTicketsInfo") {
           const key = `${url.searchParams.get("localid") ?? ""}-${url.searchParams.get("performanceid") ?? ""}`;
-          return json(key === "5779-51133" ? fixture("webtic-direct/performance-5779-51133.json") : dead);
+          return json(direct(`tickets-${key}`, `performance-${key}`));
         }
-        if (wtid === "getMapSeats") return json(`${String(data.LocalId)}-${String(data.ScreenId)}` === "5779-233" ? fixture("webtic-direct/map-5779-233.json") : dead);
+        if (wtid === "getMapSeats") return json(direct(`map-${String(data.LocalId)}-${String(data.ScreenId)}`));
         if (wtid === "getOccupancy") {
           const key = `${String(data.LocalId)}-${String(data.PerformanceId)}`;
-          return json(occupancies.get(key) ?? (key === "5779-51133" ? fixture("webtic-direct/occupancy-5779-51133.json") : dead));
+          return json(occupancies.get(key) ?? direct(`occupancy-${key}`));
         }
       }
 

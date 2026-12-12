@@ -1,0 +1,91 @@
+{
+ "userdata": {
+  "StatusOk": true,
+  "ReasonCode": 0,
+  "Message": "",
+  "StackTrace": "",
+  "TimeTrace": [],
+  "Errors": []
+ },
+ "DS": {
+  "Performance": {
+   "StatusOk": true,
+   "Message": "",
+   "LocalId": 5116,
+   "EventId": 9901,
+   "PerformanceId": 576820,
+   "Title": "Avengers: Doomsday",
+   "Screen": "SALA 02",
+   "ScreenId": 4,
+   "Day": "2026-12-16T00:00:00",
+   "StartTime": "2026-12-16T10:40:00",
+   "Tickets": {
+    "StatusOk": true,
+    "Message": "",
+    "ReasonCode": 0,
+    "Sectors": [
+     {
+      "SectorId": "UN",
+      "SectorName": "UN",
+      "Prices": []
+     },
+     {
+      "SectorId": "PT",
+      "SectorName": "PT",
+      "Prices": [
+       {
+        "PriceDescription": "Top Intero WEB",
+        "SectorId": "PT",
+        "SectorName": "",
+        "PriceType": 1,
+        "TotalPrice": 10.9
+       },
+       {
+        "PriceDescription": "Top Under11 WEB",
+        "SectorId": "PT",
+        "SectorName": "",
+        "PriceType": 2,
+        "TotalPrice": 7.5
+       },
+       {
+        "PriceDescription": "Top Over65 WEB",
+        "SectorId": "PT",
+        "SectorName": "",
+        "PriceType": 2,
+        "TotalPrice": 7.5
+       }
+      ]
+     },
+     {
+      "SectorId": "HA",
+      "SectorName": "HA",
+      "Prices": [
+       {
+        "PriceDescription": "Top Intero VIP WEB",
+        "SectorId": "HA",
+        "SectorName": "",
+        "PriceType": 1,
+        "TotalPrice": 11.9
+       },
+       {
+        "PriceDescription": "Top Under11 VIP WEB",
+        "SectorId": "HA",
+        "SectorName": "",
+        "PriceType": 2,
+        "TotalPrice": 8.5
+       },
+       {
+        "PriceDescription": "Top Over65 VIP WEB",
+        "SectorId": "HA",
+        "SectorName": "",
+        "PriceType": 2,
+        "TotalPrice": 8.5
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "OptinRequired": false
+ }
+}

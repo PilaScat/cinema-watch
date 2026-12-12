@@ -16,43 +16,35 @@ import type {
 } from "../src/types.js";
 
 function readFixture(name: string): unknown {
-  return JSON.parse(fs.readFileSync(new URL(`./fixtures/webtic/${name}`, import.meta.url), "utf8"));
+  return JSON.parse(fs.readFileSync(new URL(`./fixtures/webtic-direct/${name}`, import.meta.url), "utf8"));
 }
 
 function loadHall(file: string): Hall {
   const raw = readFixture(file) as {
-    Data: {
-      Screen: {
-        LocalId: number;
-        ScreenId: number;
-        Seats: { SeatId: string; SeatType: string; SectorId: string; Row: number; Column: number }[];
-      };
-    };
+    DS: { MapSeats: { posti: { idposto: string; tipologia: string; settore: string; fila: number; colonna: number }[] } };
   };
-  const seats: Seat[] = raw.Data.Screen.Seats.map((seat) => {
-    const [rowLabel = "", number = ""] = seat.SeatId.split("/");
+  const seats: Seat[] = raw.DS.MapSeats.posti.map((seat) => {
+    const [rowLabel = "", number = ""] = seat.idposto.split("/");
     return {
-      id: seat.SeatId,
+      id: seat.idposto,
       rowLabel,
       number: Number(number),
-      row: seat.Row,
-      column: seat.Column,
-      sector: seat.SectorId,
-      type: seat.SeatType,
+      row: seat.fila,
+      column: seat.colonna,
+      sector: seat.settore,
+      type: seat.tipologia,
     };
   });
-  return { key: `${raw.Data.Screen.LocalId}-${raw.Data.Screen.ScreenId}`, seats, fetchedAt: 0 };
+  return { key: /(\d+-\d+)\.json$/.exec(file)?.[1] ?? "", seats, fetchedAt: 0 };
 }
 
 function loadOccupancy(file: string): Occupancy {
-  const raw = readFixture(file) as {
-    Data: { Occupancy: { LocalId: number; PerformanceId: number; Seats: { SeatId: string; SeatStatus: string }[] } };
-  };
+  const raw = readFixture(file) as { DS: { Occupancy: { posti: { idposto: string; status: string }[] } } };
   const taken: Record<string, TakenStatus> = {};
-  for (const seat of raw.Data.Occupancy.Seats) {
-    taken[seat.SeatId] = seat.SeatStatus === "BLOCCATO" ? "blocked" : "sold";
+  for (const seat of raw.DS.Occupancy.posti) {
+    taken[seat.idposto] = seat.status === "BLOCCATO" ? "blocked" : "sold";
   }
-  return { key: `${raw.Data.Occupancy.LocalId}-${raw.Data.Occupancy.PerformanceId}`, taken };
+  return { key: /(\d+-\d+)\.json$/.exec(file)?.[1] ?? "", taken };
 }
 
 const LABELS: HallLabels = {
@@ -72,7 +64,7 @@ const RULE: SeatRule = {
   sellableTypes: ["STANDARD"],
 };
 
-const hall = loadHall("screen-5116-2.json");
+const hall = loadHall("map-5116-2.json");
 const occupancy = loadOccupancy("occupancy-5116-575978.json");
 const analysis = analyzeSeats(hall, occupancy, RULE);
 

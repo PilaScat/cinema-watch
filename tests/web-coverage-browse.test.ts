@@ -124,7 +124,7 @@ describe("movie page", () => {
 
   it("highlights the free seats of the good zone when some are free", async () => {
     const { instance } = await createWebApp(harness);
-    harness.world.setOccupancy(5116, 575978, occupancyWithout(fixture("webtic/occupancy-5116-575978.json"), ["H/9", "H/10", "H/11"]));
+    harness.world.setOccupancy(5116, 575978, occupancyWithout(fixture("webtic-direct/occupancy-5116-575978.json"), ["H/9", "H/10", "H/11"]));
 
     const html = await (await instance.request(MOVIE_PAGE)).text();
 
@@ -135,7 +135,7 @@ describe("movie page", () => {
 describe("performance page", () => {
   it("lists the best seats once some are free together in the zone", async () => {
     const { instance, huntId } = await createWebApp(harness);
-    harness.world.setOccupancy(5116, 575978, occupancyWithout(fixture("webtic/occupancy-5116-575978.json"), ["H/9", "H/10", "H/11"]));
+    harness.world.setOccupancy(5116, 575978, occupancyWithout(fixture("webtic-direct/occupancy-5116-575978.json"), ["H/9", "H/10", "H/11"]));
 
     const html = await (await instance.request(`${PERFORMANCE_PAGE}&hunt=${huntId}`)).text();
 
@@ -146,9 +146,9 @@ describe("performance page", () => {
 
   it("says there are no best seats when the hall is full", async () => {
     const { instance } = await createWebApp(harness);
-    const screen = fixture("webtic/screen-5116-2.json") as { Data: { Screen: { Seats: Array<{ SeatId: string }> } } };
-    const everySeat = screen.Data.Screen.Seats.map((seat) => seat.SeatId);
-    harness.world.setOccupancy(5116, 575978, everySeat.reduce((occupancy, seatId) => occupancyWithTaken(occupancy, seatId), fixture("webtic/occupancy-5116-575978.json")));
+    const screen = fixture("webtic-direct/map-5116-2.json") as { DS: { MapSeats: { posti: Array<{ idposto: string }> } } };
+    const everySeat = screen.DS.MapSeats.posti.map((seat) => seat.idposto);
+    harness.world.setOccupancy(5116, 575978, everySeat.reduce((occupancy, seatId) => occupancyWithTaken(occupancy, seatId), fixture("webtic-direct/occupancy-5116-575978.json")));
 
     const html = await (await instance.request(PERFORMANCE_PAGE)).text();
 
@@ -202,7 +202,7 @@ describe("performance page", () => {
   });
 
   it("leaves the price out of the heading when Webtic gives none", async () => {
-    rewriteJson(harness, (url) => url.pathname.endsWith("/Performance"), (json) => mapKeys(json, "Tickets", null));
+    rewriteJson(harness, (url) => url.searchParams.get("wtid") === "getPurchaseTicketsInfo", (json) => mapKeys(json, "Tickets", null));
     const { instance } = await createWebApp(harness);
 
     const html = await (await instance.request(PERFORMANCE_PAGE)).text();
@@ -214,7 +214,7 @@ describe("performance page", () => {
   it("charts the trend and the history of a showing that was followed", async () => {
     const { instance, watcher } = await createWebApp(harness);
     await watcher.tick();
-    harness.world.setOccupancy(5116, 575978, occupancyWithout(fixture("webtic/occupancy-5116-575978.json"), ["H/9"]));
+    harness.world.setOccupancy(5116, 575978, occupancyWithout(fixture("webtic-direct/occupancy-5116-575978.json"), ["H/9"]));
     harness.advance(6 * MINUTE);
     await watcher.tick();
 

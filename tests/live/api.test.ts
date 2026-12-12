@@ -5,16 +5,17 @@ import { createHttpClient } from "../../src/http.js";
 import { analyzeSeats, DEFAULT_SELLABLE_TYPES } from "../../src/seats.js";
 import type { Showing } from "../../src/types.js";
 import { createUciClient, UCI_API_BASE } from "../../src/uci.js";
-import { createMemoryHallStore, createWebticClient, WEBTIC_API_BASE } from "../../src/webtic.js";
+import { createMemoryHallStore, createSeatClient } from "../../src/webtic.js";
+import { createWebticDirectClient } from "../../src/webtic-direct.js";
 
 const live = process.env.LIVE === "1";
 
 const http = createHttpClient({
-  allowedHosts: [new URL(UCI_API_BASE).hostname, new URL(WEBTIC_API_BASE).hostname],
+  allowedHosts: [new URL(UCI_API_BASE).hostname, "secure.webtic.it"],
   userAgent: "cinema-watch/live-test (+https://github.com/PilaScat/cinema-watch)",
 });
 const uci = createUciClient(http);
-const webtic = createWebticClient(http, { hallStore: createMemoryHallStore() });
+const webtic = createSeatClient(createWebticDirectClient(http).seats, { hallStore: createMemoryHallStore() });
 
 async function someShowing(): Promise<Showing> {
   const today = romeToday(new Date());

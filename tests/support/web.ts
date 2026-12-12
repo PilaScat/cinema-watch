@@ -8,7 +8,7 @@ import type { Harness } from "./harness.js";
 
 export const ORIGIN = "http://localhost";
 export const UCI_HOST = "myuci---uci-backend-production-nfluwp7wga-oc.a.run.app";
-export const WEBTIC_HOST = "uci-website-webtic-proxy-production-1042268733238.europe-west8.run.app";
+export const WEBTIC_HOST = "secure.webtic.it";
 export const PERFORMANCE = "5116-575978";
 
 const publicDir = fileURLToPath(new URL("../../src/web/public/", import.meta.url));
@@ -78,14 +78,14 @@ export function scriptTags(html: string): string[] {
 }
 
 export function occupancyWithout(occupancy: unknown, seatIds: string[]): unknown {
-  const copyOf = structuredClone(occupancy) as { Data: { Occupancy: { Seats: Array<{ SeatId: string }> } } };
-  copyOf.Data.Occupancy.Seats = copyOf.Data.Occupancy.Seats.filter((seat) => !seatIds.includes(seat.SeatId));
+  const copyOf = structuredClone(occupancy) as { DS: { Occupancy: { posti: Array<{ idposto: string }> } } };
+  copyOf.DS.Occupancy.posti = copyOf.DS.Occupancy.posti.filter((seat) => !seatIds.includes(seat.idposto));
   return copyOf;
 }
 
 export function occupancyWithTaken(occupancy: unknown, seatId: string): unknown {
-  const copyOf = structuredClone(occupancy) as { Data: { Occupancy: { Seats: Array<{ SeatId: string; SeatStatus: string }> } } };
-  copyOf.Data.Occupancy.Seats.push({ SeatId: seatId, SeatStatus: "ACQUISTO" });
+  const copyOf = structuredClone(occupancy) as { DS: { Occupancy: { posti: Array<{ idposto: string; status: string }> } } };
+  copyOf.DS.Occupancy.posti.push({ idposto: seatId, status: "ACQUISTO" });
   return copyOf;
 }
 

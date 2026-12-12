@@ -1,0 +1,64 @@
+{
+ "userdata": {
+  "StatusOk": true,
+  "ReasonCode": 0,
+  "Message": "",
+  "StackTrace": "",
+  "TimeTrace": [],
+  "Errors": []
+ },
+ "DS": {
+  "Performance": {
+   "StatusOk": true,
+   "Message": "",
+   "LocalId": 5124,
+   "EventId": 8182,
+   "PerformanceId": 536257,
+   "Title": "Street Fighter Sala Imax",
+   "Screen": "SALA IMAX",
+   "ScreenId": 69,
+   "Day": "2026-10-16T00:00:00",
+   "StartTime": "2026-10-16T18:00:00",
+   "Tickets": {
+    "StatusOk": true,
+    "Message": "",
+    "ReasonCode": 0,
+    "Sectors": [
+     {
+      "SectorId": "UN",
+      "SectorName": "UN",
+      "Prices": []
+     },
+     {
+      "SectorId": "PT",
+      "SectorName": "PT",
+      "Prices": [
+       {
+        "PriceDescription": "Top Intero WEB",
+        "SectorId": "PT",
+        "SectorName": "NORMALE",
+        "PriceType": 1,
+        "TotalPrice": 15.9
+       },
+       {
+        "PriceDescription": "Top Under11 WEB",
+        "SectorId": "PT",
+        "SectorName": "NORMALE",
+        "PriceType": 2,
+        "TotalPrice": 12.5
+       },
+       {
+        "PriceDescription": "Top Over65 WEB",
+        "SectorId": "PT",
+        "SectorName": "NORMALE",
+        "PriceType": 2,
+        "TotalPrice": 12.5
+       }
+      ]
+     }
+    ]
+   }
+  },
+  "OptinRequired": false
+ }
+}
