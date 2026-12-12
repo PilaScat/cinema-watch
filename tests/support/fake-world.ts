@@ -170,7 +170,7 @@ export function createFakeWorld(): FakeWorld {
         const dead = fixture("webtic-direct/scheduling-dead.json");
         if (wtid === "getLocalsTitles") return json(fixture("webtic-direct/locals.json"));
         if (wtid === "getFullScheduling") return json(schedulings.get(Number(url.searchParams.get("localid"))) ?? dead);
-        if (wtid === "getPerformanceInfo") {
+        if (wtid === "getPurchaseTicketsInfo") {
           const key = `${url.searchParams.get("localid") ?? ""}-${url.searchParams.get("performanceid") ?? ""}`;
           return json(key === "5779-51133" ? fixture("webtic-direct/performance-5779-51133.json") : dead);
         }

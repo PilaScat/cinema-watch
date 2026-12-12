@@ -32,14 +32,21 @@ const envelopeSchema = z.object({
   }),
 });
 
-const priceSchema = z.object({ TotalPrice: z.number().nullish(), PriceType: z.number().nullish().catch(null), PriceDescription: z.string().nullish().catch(null) });
+const priceSchema = z.object({
+  TotalPrice: z.number().nullish(),
+  PriceType: z.number().nullish().catch(null),
+  PriceDescription: z.string().nullish().catch(null),
+  SectorName: z.string().nullish().catch(null),
+});
 
-const sectorPriceSchema = z.object({
+export const sectorPriceSchema = z.object({
   SectorId: z.string().nullish().catch(null),
   SectorName: z.string().nullish().catch(null),
   PriceStartFrom: z.number().nullish(),
   Prices: z.array(priceSchema).nullish(),
 });
+
+export type SectorPrices = z.infer<typeof sectorPriceSchema>;
 
 const paymentModeSchema = z.object({ SectorPrices: z.array(sectorPriceSchema).nullish() });
 
@@ -111,10 +118,12 @@ function minimum(values: number[]): number | null {
   return values.length === 0 ? null : Math.min(...values);
 }
 
+function proxySectors(data: z.infer<typeof performanceDataSchema>): SectorPrices[] {
+  return (data.Tickets?.ShoppingModes ?? []).flatMap((mode) => mode.PaymentModes ?? []).flatMap((payment) => payment.SectorPrices ?? []);
+}
+
 function lowestPrice(data: z.infer<typeof performanceDataSchema>): number | null {
-  const sectorPrices = (data.Tickets?.ShoppingModes ?? [])
-    .flatMap((mode) => mode.PaymentModes ?? [])
-    .flatMap((payment) => payment.SectorPrices ?? []);
+  const sectorPrices = proxySectors(data);
   const startFrom = sectorPrices.flatMap((sector) => sector.PriceStartFrom ?? []);
   if (startFrom.length > 0) return minimum(startFrom);
   const totals = sectorPrices
@@ -129,23 +138,33 @@ function capitalized(text: string): string {
   return text.charAt(0).toUpperCase() + text.slice(1).toLowerCase();
 }
 
-function tierPrice(sector: z.infer<typeof sectorPriceSchema>): number | null {
-  if (typeof sector.PriceStartFrom === "number") return sector.PriceStartFrom;
-  const prices = sector.Prices ?? [];
-  const full = prices.filter((price) => price.PriceType === FULL_PRICE_TYPE).flatMap((price) => price.TotalPrice ?? []);
-  const all = prices.flatMap((price) => price.TotalPrice ?? []);
-  return full.length > 0 ? Math.max(...full) : all.length > 0 ? Math.max(...all) : null;
+function inCents(price: number): number {
+  return Math.round(price * 100) / 100;
 }
 
-function tierName(sector: z.infer<typeof sectorPriceSchema>): string {
-  const name = (sector.SectorName ?? "").trim();
+function tierPrice(sector: SectorPrices): number | null {
+  if (typeof sector.PriceStartFrom === "number") return inCents(sector.PriceStartFrom);
+  const prices = (sector.Prices ?? []).filter((price) => (price.TotalPrice ?? 0) > 0);
+  const full = prices.filter((price) => price.PriceType === FULL_PRICE_TYPE).flatMap((price) => price.TotalPrice ?? []);
+  const all = prices.flatMap((price) => price.TotalPrice ?? []);
+  const chosen = full.length > 0 ? full : all;
+  return chosen.length > 0 ? inCents(Math.max(...chosen)) : null;
+}
+
+function sectorLabel(sector: SectorPrices): string {
+  const own = (sector.SectorName ?? "").trim();
+  const fromPrices = (sector.Prices ?? []).map((price) => (price.SectorName ?? "").trim());
+  return [own === (sector.SectorId ?? "").trim() ? "" : own, ...fromPrices].find((name) => name !== "") ?? "";
+}
+
+function tierName(sector: SectorPrices): string {
+  const name = sectorLabel(sector);
   if (name !== "") return capitalized(name);
   return (sector.Prices ?? []).some((price) => /\bVIP\b/i.test(price.PriceDescription ?? "")) ? "VIP" : "";
 }
 
-function priceTiers(data: z.infer<typeof performanceDataSchema>): PriceTier[] {
+export function priceTiers(sectors: SectorPrices[]): PriceTier[] {
   const tiers = new Map<string, PriceTier>();
-  const sectors = (data.Tickets?.ShoppingModes ?? []).flatMap((mode) => mode.PaymentModes ?? []).flatMap((payment) => payment.SectorPrices ?? []);
   for (const sector of sectors) {
     const price = tierPrice(sector);
     const id = sector.SectorId ?? "";
@@ -167,7 +186,7 @@ export function parsePerformance(json: unknown): PerformanceInfo {
     startTime: performance.StartTime,
     title: data.Event.Title,
     priceFrom: lowestPrice(data),
-    priceTiers: priceTiers(data),
+    priceTiers: priceTiers(proxySectors(data)),
   };
 }
 

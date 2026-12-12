@@ -205,7 +205,7 @@ describe("moviesOf", () => {
 });
 
 describe("seats", () => {
-  it("reads the performance without a price", () => {
+  it("reads the performance without a price when it has no tickets", () => {
     expect(parsePerformanceInfo(fixture("webtic-direct/performance-5779-51133.json"))).toEqual({
       key: "5779-51133",
       hallKey: "5779-233",
@@ -214,7 +214,47 @@ describe("seats", () => {
       startTime: "2026-12-15T21:00:00",
       title: "Dune - Parte Tre",
       priceFrom: null,
+      priceTiers: [],
     });
+  });
+
+  it("reads the full price of each sector of the IMAX hall in Verona, in cents, without the free and the wheelchair ones", () => {
+    const info = parsePerformanceInfo(fixture("webtic-direct/tickets-5116-577556.json"));
+
+    expect(info).toMatchObject({ key: "5116-577556", hallKey: "5116-2", eventRef: "9803", screenName: "SALA 1 IMAX", title: "Dune - Parte Tre Sala Imax", priceFrom: 11.9 });
+    expect(info.priceTiers).toEqual([
+      { sector: "SA", name: "Classic", price: 11.9 },
+      { sector: "MA", name: "Classic plus", price: 14.9 },
+      { sector: "PT", name: "Classic premium", price: 16.9 },
+    ]);
+  });
+
+  it("takes the name of a sector from its prices when the sector carries only its code", () => {
+    const sector = (id: string, name: string, prices: Array<{ name: string; total: number }>) => ({
+      SectorId: id,
+      SectorName: name,
+      Prices: prices.map((price) => ({ SectorName: price.name, PriceType: 1, TotalPrice: price.total, PriceDescription: "Intero WEB" })),
+    });
+    const json = {
+      userdata: { StatusOk: true },
+      DS: {
+        Performance: {
+          LocalId: 5779,
+          EventId: 1,
+          PerformanceId: 2,
+          ScreenId: 3,
+          Screen: "SALA 1",
+          StartTime: "2026-12-15T21:00:00",
+          Title: "Dune",
+          Tickets: { Sectors: [sector("PT", "PT", [{ name: "PLATEA", total: 10.7 }]), sector("GA", "GA", [{ name: "", total: 12 }]), sector("OM", "OM", [{ name: "OMAGGIO", total: 0 }])] },
+        },
+      },
+    };
+
+    expect(parsePerformanceInfo(json).priceTiers).toEqual([
+      { sector: "PT", name: "Platea", price: 10.7 },
+      { sector: "GA", name: "", price: 12 },
+    ]);
   });
 
   it("reads the map with the same axis as UCI: row A is Row 2", () => {
@@ -283,6 +323,7 @@ describe("createWebticDirectClient", () => {
       "POST secure.webtic.it/api/wtjsonservices.ashx",
       "POST secure.webtic.it/api/wtjsonservices.ashx",
     ]);
+    expect(world.webticCalls).toEqual(["getLocalsTitles", "getFullScheduling", "getPurchaseTicketsInfo", "getMapSeats", "getOccupancy"]);
   });
 
   it("refuses ids that are not positive integers before calling", async () => {

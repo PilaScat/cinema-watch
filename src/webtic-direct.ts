@@ -4,7 +4,7 @@ import { ApiShapeError, WebticError } from "./errors.js";
 import { hallKey, showingKey } from "./keys.js";
 import { regionOfProvince } from "./regions.js";
 import { normalizeTitle } from "./uci.js";
-import { drawableSeats, parseSeatId, type SeatTransport } from "./webtic.js";
+import { drawableSeats, parseSeatId, priceTiers, sectorPriceSchema, type SeatTransport } from "./webtic.js";
 import type { CatalogMovie, Hall, HttpClient, IsoDay, MovieRef, Occupancy, PerformanceInfo, Seat, Showing, TakenStatus, Theatre } from "./types.js";
 
 export const WEBTIC_DIRECT_BASE = "https://secure.webtic.it/api/wtjsonservices.ashx";
@@ -99,6 +99,7 @@ const performanceInfoSchema = z.object({
     Screen: z.string().catch(""),
     StartTime: z.string(),
     Title: z.string().catch(""),
+    Tickets: z.object({ Sectors: z.array(z.unknown()).catch([]) }).nullish().catch(null),
   }),
 });
 
@@ -318,6 +319,7 @@ export function moviesOf(programming: Map<IsoDay, Showing[]>): CatalogMovie[] {
 
 export function parsePerformanceInfo(json: unknown): PerformanceInfo {
   const performance = unwrap(json, performanceInfoSchema, "performance").Performance;
+  const tiers = priceTiers(parseEach(sectorPriceSchema, performance.Tickets?.Sectors ?? []));
   return {
     key: showingKey(performance.LocalId, performance.PerformanceId),
     hallKey: hallKey(performance.LocalId, performance.ScreenId),
@@ -325,7 +327,8 @@ export function parsePerformanceInfo(json: unknown): PerformanceInfo {
     screenName: cleanName(performance.Screen),
     startTime: performance.StartTime,
     title: parseTitle(performance.Title).title,
-    priceFrom: null,
+    priceFrom: tiers[0]?.price ?? null,
+    priceTiers: tiers,
   };
 }
 
@@ -360,7 +363,7 @@ export function createWebticDirectClient(http: HttpClient) {
     async performance(localId, performanceId) {
       assertId("LocalId", localId);
       assertId("PerformanceId", performanceId);
-      return parsePerformanceInfo(await get({ wtid: "getPerformanceInfo", localid: localId, performanceid: performanceId }));
+      return parsePerformanceInfo(await get({ wtid: "getPurchaseTicketsInfo", localid: localId, performanceid: performanceId }));
     },
     async occupancy(localId, performanceId) {
       assertId("LocalId", localId);
