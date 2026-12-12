@@ -2,7 +2,7 @@
 
 Versions follow the `vYYYY.MM.N` format. Each section is written before its tag. Sections up to v2026.10.15 are in Italian, as they were released; the later ones are in English.
 
-## v2026.12.1
+## v2026.12.2
 
 ### New
 
@@ -16,6 +16,11 @@ Versions follow the `vYYYY.MM.N` format. Each section is written before its tag.
 
 - **`minimatch` 11.0.10 and `cross-spawn` 7.1.2** (development only: ESLint and Stryker use them). The `minimatch` versions before 11.0.10 have three advisories, one of them a long pattern that slows the match down; the `cross-spawn` ones before 7.1.1 can run a different command on Windows.
 - **The session cookie no longer carries an HMAC of the bare password**, but of a key derived from it with scrypt at startup. With `UI_PASSWORD` set, everyone signed in has to sign in again once after the update.
+- **Alpine packages updated in the image**: busybox 1.37.0-r32 and OpenSSL 3.5.10, which fix seven HIGH advisories the `alpine:3.24` base image still carries. The image now runs `apk upgrade` when it is built.
+
+## v2026.12.1
+
+Not released: the image scan stopped on the Alpine advisories above, so no image and no Release were published. Everything is in v2026.12.2.
 
 ## v2026.11.3
 
