@@ -26,31 +26,19 @@ Each film in the programme carries `slug`, `title`, `poster` and `screens`, a li
 
 From `cart_link` (`/movies/{film}/acquista/{LocalId}/{EventId}/{PerformanceId}`) the app gets the three identifiers and the purchase link on `ucicinemas.it`. A showing without a `cart_link` in this format is discarded. The allowed slugs are `[a-z0-9-]` and the days are ISO dates: anything else is not sent as a request.
 
-### Webtic proxy
-
-Base: `https://uci-website-webtic-proxy-production-1042268733238.europe-west8.run.app/Api2`. Requests are `POST` with a JSON body and carry `Origin: https://ucicinemas.it` and `Referer: https://ucicinemas.it/`. Identifiers must be positive integers. Every response has the form `{ "Status": { "Success", "Message", "ReasonCode" }, "Data": ... }`; when `Success` is false the app treats it as an error and reports the `ReasonCode`.
-
-| Call | Body | Fields used |
-|---|---|---|
-| `POST /Performance` | `{ LocalId, PerformanceId }` | `Performance` (`LocalId`, `EventId`, `PerformanceId`, `ScreenId`, `ScreenName`, `StartTime`), `Event.Title`, and from the prices in `Tickets.ShoppingModes[].PaymentModes[].SectorPrices[]` the minimum of `PriceStartFrom` or, if missing, `Prices[].TotalPrice` |
-| `POST /Screen` | `{ LocalId, ScreenId }` | `Screen.Seats[]` with `SeatId` (for example `F/12`), `SeatType`, `SectorId`, `Row`, `Column` |
-| `POST /Occupancy` | `{ LocalId, PerformanceId }` | `Occupancy.Seats[]` with `SeatId` and `SeatStatus`: `ACQUISTO` is sold, `BLOCCATO` is in a basket, any other value counts as taken |
-
-The seat map of a hall (`/Screen`) rarely changes: the app keeps it in `screens/` for 7 days and downloads it earlier if the occupancy contains seats that the seat map does not have.
-
-The proxy answers only for UCI cinemas: for any other venue it gives `Unauthorized` (`ReasonCode` 1).
-
 ### Webtic direct
 
-Base: `https://secure.webtic.it/api/wtjsonservices.ashx`, with the method in the `wtid` parameter. It is used for the cinemas that are not UCI (Notorious, Cinelandia, Movie Planet and the independents). No special headers. Every response has the form `{ "userdata": { "StatusOk", "ReasonCode", "Message" }, "DS": ... }`; when `StatusOk` is false the app treats it as an error. A closed venue answers with `StatusOk` false after about 12 seconds.
+Base: `https://secure.webtic.it/api/wtjsonservices.ashx`, with the method in the `wtid` parameter. It gives seats and prices of every Webtic cinema, UCI included, and the programme of the cinemas that are not UCI (Notorious, Cinelandia, Movie Planet and the independents). No special headers. Identifiers must be positive integers. Every response has the form `{ "userdata": { "StatusOk", "ReasonCode", "Message" }, "DS": ... }`; when `StatusOk` is false the app treats it as an error and reports the `ReasonCode`. A closed venue answers with `StatusOk` false after about 12 seconds.
 
 | Call | What it is for | Fields used |
 |---|---|---|
 | `GET ?wtid=getLocalsTitles` | All 1171 venues, about 1.3 MB | `LocalsTitles.Locals` (`LocalId`, `Description`, `Town`, `District`, `DistrictAbbreviation`, `Latitude`, `Longitude`) and `LocalsTitles.Titles[]` (`Category`, `Locals[].LocalId`) |
 | `GET ?wtid=getFullScheduling&localid=N` | Programme of all days of a venue, about 100 KB | `Scheduling.LocalId` and `Events[]` with `EventId`, `Title`, `Type` (`CINEMA` for films), `Is3D`, `Duration`, `Picture`, `EventProperties[]` (`EventProperty`, `EventPropertyCategory`: `SCREEN`, `LANGUAGE`), `Days[]` with `Day` (cinema day) and `Performances[]` (`PerformanceId`, `Time`, `ScreenName`, `StartTime`) |
-| `GET ?wtid=getPerformanceInfo&localid=N&performanceid=P` | Showing, without prices | `Performance` (`LocalId`, `EventId`, `PerformanceId`, `ScreenId`, `Screen`, `StartTime`, `Title`) |
-| `POST ?wtid=getMapSeats` with `{ data: { LocalId, ScreenId } }` | Seat map | `MapSeats.posti[]` with `idposto`, `fila`, `colonna`, `settore`, `tipologia`: the same values as `SeatId`, `Row`, `Column`, `SectorId` and `SeatType` of the proxy |
-| `POST ?wtid=getOccupancy` with `{ data: { LocalId, PerformanceId } }` | Taken seats | `Occupancy.posti[]` with `idposto` and `status` (`ACQUISTO`, `BLOCCATO`) |
+| `GET ?wtid=getPurchaseTicketsInfo&localid=N&performanceid=P` | Showing and prices | `Performance` (`LocalId`, `EventId`, `PerformanceId`, `ScreenId`, `Screen`, `StartTime`, `Title`) and `Performance.Tickets.Sectors[]` with `SectorId`, `SectorName` and `Prices[]` (`SectorName`, `PriceType`, `TotalPrice`, `PriceDescription`) |
+| `POST ?wtid=getMapSeats` with `{ data: { LocalId, ScreenId } }` | Seat map | `MapSeats.posti[]` with `idposto` (for example `F/12`), `fila`, `colonna`, `settore`, `tipologia` |
+| `POST ?wtid=getOccupancy` with `{ data: { LocalId, PerformanceId } }` | Taken seats | `Occupancy.posti[]` with `idposto` and `status`: `ACQUISTO` is sold, `BLOCCATO` is in a basket, any other value counts as taken |
+
+The seat map of a hall rarely changes: the app keeps it in `screens/` for 7 days and downloads it earlier if the occupancy contains seats that the seat map does not have.
 
 The posters are `https://secure.webtic.it/api/` followed by the relative `Picture`. The "Buy" link is `https://secure.webtic.it/angwt/webtic.aspx?lid={LocalId}&lng=it#/shoppingmode/it/0/{LocalId}/{EventId}/{PerformanceId}`: it opens the Webtic login and then the showing.
 
@@ -99,8 +87,7 @@ Calls to 18Tickets go through the client in `src/circuits/t18.ts`: `https` only,
 | Host | What for | From where |
 |---|---|---|
 | `myuci---uci-backend-production-nfluwp7wga-oc.a.run.app` | UCI backend | `src/http.ts` |
-| `uci-website-webtic-proxy-production-1042268733238.europe-west8.run.app` | Webtic proxy | `src/http.ts` |
-| `secure.webtic.it` | Webtic direct, for the cinemas that are not UCI | `src/http.ts` |
+| `secure.webtic.it` | Webtic direct: seats and prices of every Webtic cinema, UCI included, and programme of the others | `src/http.ts` |
 | `www.thespacecinema.it` | The Space: guest token, programme, seats and cinema pages | `src/http.ts`, and `src/circuits/the-space.ts` for the token |
 | `*.18tickets.it` | 18Tickets: cinema and group pages, seat maps and seats | `src/circuits/t18.ts` |
 | `api.github.com` | Latest Release (`/repos/PilaScat/cinema-watch/releases/latest`), once a day, to announce a new version | `src/http.ts` |
