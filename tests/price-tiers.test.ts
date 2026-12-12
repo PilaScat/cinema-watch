@@ -7,7 +7,7 @@ import { HALL_PALETTE, TIER_PALETTE, renderHallSvg } from "../src/hall-svg.js";
 import { renderTrendSvg } from "../src/chart-svg.js";
 import { analyzeSeats, DEFAULT_SELLABLE_TYPES } from "../src/seats.js";
 import type { SeatRule } from "../src/types.js";
-import { parseHall, parseOccupancy, parsePerformance } from "../src/webtic.js";
+import { parseDirectOccupancy, parseMap, parsePerformanceInfo } from "../src/webtic-direct.js";
 import { fixture } from "./support/fake-world.js";
 
 const rule: SeatRule = { zone: { kind: "relative", rowsFromPercent: 40, rowsToPercent: 85, centerPercent: 60 }, together: 2, sellableTypes: DEFAULT_SELLABLE_TYPES };
@@ -15,14 +15,14 @@ const plain = (text: string): string => text.replaceAll(" ", " ");
 
 describe("price tiers of a showing", () => {
   it("reads name and full price of each sector in the Infinity Vision hall in Verona", () => {
-    expect(parsePerformance(fixture("webtic/performance-5116-576749.json")).priceTiers).toEqual([
+    expect(parsePerformanceInfo(fixture("webtic-direct/tickets-5116-576749.json")).priceTiers).toEqual([
       { sector: "PT", name: "Normale", price: 12.9 },
       { sector: "HA", name: "Vip", price: 13.9 },
     ]);
   });
 
   it("names a sector VIP from its tickets when the sector has no name, and leaves the other with the price alone", () => {
-    const tiers = parsePerformance(fixture("webtic/performance-5116-576820.json")).priceTiers ?? [];
+    const tiers = parsePerformanceInfo(fixture("webtic-direct/tickets-5116-576820.json")).priceTiers ?? [];
 
     expect(tiers).toEqual([
       { sector: "PT", name: "", price: 10.9 },
@@ -39,9 +39,9 @@ describe("price tiers of a showing", () => {
 });
 
 describe("hall with more than one price", () => {
-  const hall = parseHall(fixture("webtic/screen-5116-14.json"), 0);
-  const occupancy = parseOccupancy(fixture("webtic/occupancy-5116-576749.json"));
-  const tiers = parsePerformance(fixture("webtic/performance-5116-576749.json")).priceTiers ?? [];
+  const hall = parseMap(fixture("webtic-direct/map-5116-14.json"), 5116, 14, 0);
+  const occupancy = parseDirectOccupancy(fixture("webtic-direct/occupancy-5116-576749.json"), 5116, 576749);
+  const tiers = parsePerformanceInfo(fixture("webtic-direct/tickets-5116-576749.json")).priceTiers ?? [];
   const draw = (theme: "dark" | "light", shown = tiers, compact = false) =>
     renderHallSvg(hall, occupancy, analyzeSeats(hall, occupancy, rule), rule, { title: "Avengers", subtitle: "SALA 07 XL", labels: copy.hall.labels, formatTier, theme, tiers: shown, compact });
   const filled = (svg: string, color: string): number => [...svg.matchAll(new RegExp(`<rect data-seat="[^"]*"[^>]*fill="${color}"`, "g"))].length;

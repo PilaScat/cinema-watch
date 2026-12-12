@@ -1,0 +1,64 @@
+{
+ "userdata": {
+  "StatusOk": true,
+  "ReasonCode": 0,
+  "Message": "",
+  "StackTrace": "",
+  "TimeTrace": [],
+  "Errors": []
+ },
+ "DS": {
+  "Performance": {
+   "StatusOk": true,
+   "Message": "",
+   "LocalId": 5116,
+   "EventId": 9803,
+   "PerformanceId": 575978,
+   "Title": "Dune - Parte Tre Sala Imax",
+   "Screen": "SALA 1 IMAX",
+   "ScreenId": 2,
+   "Day": "2026-12-15T00:00:00",
+   "StartTime": "2026-12-15T20:30:00",
+   "Tickets": {
+    "StatusOk": true,
+    "Message": "",
+    "ReasonCode": 0,
+    "Sectors": [
+     {
+      "SectorId": "PT",
+      "SectorName": "PT",
+      "Prices": [
+       {
+        "PriceDescription": "Top Intero WEB",
+        "SectorId": "PT",
+        "SectorName": "NORMALE",
+        "PriceType": 1,
+        "TotalPrice": 14.9
+       },
+       {
+        "PriceDescription": "Top Under11 WEB",
+        "SectorId": "PT",
+        "SectorName": "NORMALE",
+        "PriceType": 2,
+        "TotalPrice": 11.5
+       },
+       {
+        "PriceDescription": "Top Over65 WEB",
+        "SectorId": "PT",
+        "SectorName": "NORMALE",
+        "PriceType": 2,
+        "TotalPrice": 11.5
+       }
+      ]
+     },
+     {
+      "SectorId": "UN",
+      "SectorName": "UN",
+      "Prices": []
+     }
+    ]
+   }
+  },
+  "OptinRequired": false
+ }
+}

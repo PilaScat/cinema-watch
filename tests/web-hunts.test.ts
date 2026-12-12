@@ -58,18 +58,18 @@ function zoneForm(overrides: Record<string, string> = {}): Array<[string, string
 }
 
 async function changeSeatMap() {
-  const screen = fixture("webtic/screen-5116-2.json") as { Data: { Screen: { Seats: Array<{ SeatId: string; Row: number; Column: number; SeatType: string; SectorId: string }> } } };
-  const seats = screen.Data.Screen.Seats.filter((seat) => seat.SeatId !== "A/1").map((seat) => ({
-    id: seat.SeatId,
-    rowLabel: seat.SeatId.split("/")[0],
-    number: Number(seat.SeatId.split("/")[1]),
-    row: seat.Row,
-    column: seat.Column,
-    sector: seat.SectorId,
-    type: seat.SeatType,
+  const screen = fixture("webtic-direct/map-5116-2.json") as { DS: { MapSeats: { posti: Array<{ idposto: string; fila: number; colonna: number; tipologia: string; settore: string }> } } };
+  const seats = screen.DS.MapSeats.posti.filter((seat) => seat.idposto !== "A/1").map((seat) => ({
+    id: seat.idposto,
+    rowLabel: seat.idposto.split("/")[0],
+    number: Number(seat.idposto.split("/")[1]),
+    row: seat.fila,
+    column: seat.colonna,
+    sector: seat.settore,
+    type: seat.tipologia,
   }));
   await createStore(harness.dataDir).writeJson("screens/5116-2.json", { key: "5116-2", seats, fetchedAt: harness.now() });
-  harness.world.setOccupancy(5116, 575978, occupancyWithTaken(fixture("webtic/occupancy-5116-575978.json"), "A/1"));
+  harness.world.setOccupancy(5116, 575978, occupancyWithTaken(fixture("webtic-direct/occupancy-5116-575978.json"), "A/1"));
 }
 
 describe("hall zone to confirm again", () => {

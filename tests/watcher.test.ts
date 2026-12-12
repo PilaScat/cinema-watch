@@ -143,7 +143,7 @@ describe("watcher", () => {
     await subject.tick();
     world.telegram.length = 0;
 
-    world.setOccupancy(5116, 575978, withoutSeats(fixture("webtic/occupancy-5116-575978.json"), ["H/9", "H/10", "H/11"]));
+    world.setOccupancy(5116, 575978, withoutSeats(fixture("webtic-direct/occupancy-5116-575978.json"), ["H/9", "H/10", "H/11"]));
     clock += 6 * MINUTE;
     await subject.tick();
 
@@ -234,7 +234,7 @@ describe("watcher", () => {
     const whileMuted = sent();
     const knownWhileMuted = Object.keys(subject.state().hunts[huntId]?.showings ?? {});
     await subject.resume(huntId);
-    world.setOccupancy(5116, 575978, withoutSeats(fixture("webtic/occupancy-5116-575978.json"), ["H/9", "H/10", "H/11"]));
+    world.setOccupancy(5116, 575978, withoutSeats(fixture("webtic-direct/occupancy-5116-575978.json"), ["H/9", "H/10", "H/11"]));
     clock += 6 * MINUTE;
     await subject.tick();
 
@@ -385,7 +385,7 @@ describe("watcher", () => {
     clock += 6 * MINUTE;
     await subject.tick();
     const steady = await subject.history("5116-575978");
-    world.setOccupancy(5116, 575978, withoutSeats(fixture("webtic/occupancy-5116-575978.json"), ["H/9", "H/10", "H/11"]));
+    world.setOccupancy(5116, 575978, withoutSeats(fixture("webtic-direct/occupancy-5116-575978.json"), ["H/9", "H/10", "H/11"]));
     clock += 6 * MINUTE;
     await subject.tick();
 
@@ -499,7 +499,7 @@ describe("watcher", () => {
 
   it("still announces a new showing as text when the seat map cannot be read", async () => {
     await seed();
-    world.failHost("uci-website-webtic-proxy-production-1042268733238.europe-west8.run.app", 500);
+    world.failHost("secure.webtic.it", 500);
     const subject = await watcher();
 
     await subject.tick();
@@ -582,18 +582,18 @@ describe("watcher", () => {
   it("logs a changed seat map so the good zone can be checked again", async () => {
     await seed();
     const store = createStore(dataDir);
-    const screen = fixture("webtic/screen-5116-2.json") as { Data: { Screen: { Seats: Array<{ SeatId: string; Row: number; Column: number; SeatType: string; SectorId: string }> } } };
-    const seats = screen.Data.Screen.Seats.filter((seat) => seat.SeatId !== "A/1").map((seat) => ({
-      id: seat.SeatId,
-      rowLabel: seat.SeatId.split("/")[0],
-      number: Number(seat.SeatId.split("/")[1]),
-      row: seat.Row,
-      column: seat.Column,
-      sector: seat.SectorId,
-      type: seat.SeatType,
+    const screen = fixture("webtic-direct/map-5116-2.json") as { DS: { MapSeats: { posti: Array<{ idposto: string; fila: number; colonna: number; tipologia: string; settore: string }> } } };
+    const seats = screen.DS.MapSeats.posti.filter((seat) => seat.idposto !== "A/1").map((seat) => ({
+      id: seat.idposto,
+      rowLabel: seat.idposto.split("/")[0],
+      number: Number(seat.idposto.split("/")[1]),
+      row: seat.fila,
+      column: seat.colonna,
+      sector: seat.settore,
+      type: seat.tipologia,
     }));
     await store.writeJson("screens/5116-2.json", { key: "5116-2", seats, fetchedAt: clock });
-    world.setOccupancy(5116, 575978, withExtraTaken(fixture("webtic/occupancy-5116-575978.json"), "A/1"));
+    world.setOccupancy(5116, 575978, withExtraTaken(fixture("webtic-direct/occupancy-5116-575978.json"), "A/1"));
     const subject = await watcher();
 
     await subject.tick();
@@ -608,18 +608,18 @@ describe("watcher", () => {
     });
     const huntId = config.hunts[0]?.id ?? "";
     const store = createStore(dataDir);
-    const screen = fixture("webtic/screen-5116-2.json") as { Data: { Screen: { Seats: Array<{ SeatId: string; Row: number; Column: number; SeatType: string; SectorId: string }> } } };
-    const seats = screen.Data.Screen.Seats.filter((seat) => seat.SeatId !== "A/1").map((seat) => ({
-      id: seat.SeatId,
-      rowLabel: seat.SeatId.split("/")[0],
-      number: Number(seat.SeatId.split("/")[1]),
-      row: seat.Row,
-      column: seat.Column,
-      sector: seat.SectorId,
-      type: seat.SeatType,
+    const screen = fixture("webtic-direct/map-5116-2.json") as { DS: { MapSeats: { posti: Array<{ idposto: string; fila: number; colonna: number; tipologia: string; settore: string }> } } };
+    const seats = screen.DS.MapSeats.posti.filter((seat) => seat.idposto !== "A/1").map((seat) => ({
+      id: seat.idposto,
+      rowLabel: seat.idposto.split("/")[0],
+      number: Number(seat.idposto.split("/")[1]),
+      row: seat.fila,
+      column: seat.colonna,
+      sector: seat.settore,
+      type: seat.tipologia,
     }));
     await store.writeJson("screens/5116-2.json", { key: "5116-2", seats, fetchedAt: clock });
-    world.setOccupancy(5116, 575978, withExtraTaken(fixture("webtic/occupancy-5116-575978.json"), "A/1"));
+    world.setOccupancy(5116, 575978, withExtraTaken(fixture("webtic-direct/occupancy-5116-575978.json"), "A/1"));
     const subject = await watcher();
 
     await subject.tick();
@@ -633,18 +633,18 @@ describe("watcher", () => {
   it("does not ask to confirm a hall without its own zone", async () => {
     const config = await seed();
     const store = createStore(dataDir);
-    const screen = fixture("webtic/screen-5116-2.json") as { Data: { Screen: { Seats: Array<{ SeatId: string; Row: number; Column: number; SeatType: string; SectorId: string }> } } };
-    const seats = screen.Data.Screen.Seats.filter((seat) => seat.SeatId !== "A/1").map((seat) => ({
-      id: seat.SeatId,
-      rowLabel: seat.SeatId.split("/")[0],
-      number: Number(seat.SeatId.split("/")[1]),
-      row: seat.Row,
-      column: seat.Column,
-      sector: seat.SectorId,
-      type: seat.SeatType,
+    const screen = fixture("webtic-direct/map-5116-2.json") as { DS: { MapSeats: { posti: Array<{ idposto: string; fila: number; colonna: number; tipologia: string; settore: string }> } } };
+    const seats = screen.DS.MapSeats.posti.filter((seat) => seat.idposto !== "A/1").map((seat) => ({
+      id: seat.idposto,
+      rowLabel: seat.idposto.split("/")[0],
+      number: Number(seat.idposto.split("/")[1]),
+      row: seat.fila,
+      column: seat.colonna,
+      sector: seat.settore,
+      type: seat.tipologia,
     }));
     await store.writeJson("screens/5116-2.json", { key: "5116-2", seats, fetchedAt: clock });
-    world.setOccupancy(5116, 575978, withExtraTaken(fixture("webtic/occupancy-5116-575978.json"), "A/1"));
+    world.setOccupancy(5116, 575978, withExtraTaken(fixture("webtic-direct/occupancy-5116-575978.json"), "A/1"));
     const subject = await watcher();
 
     await subject.tick();
@@ -877,15 +877,15 @@ describe("watcher", () => {
   it("logs seat types it does not know", async () => {
     await seed();
     const store = createStore(dataDir);
-    const screen = fixture("webtic/screen-5116-2.json") as { Data: { Screen: { Seats: Array<{ SeatId: string; Row: number; Column: number; SeatType: string; SectorId: string }> } } };
-    const seats = screen.Data.Screen.Seats.map((seat) => ({
-      id: seat.SeatId,
-      rowLabel: seat.SeatId.split("/")[0],
-      number: Number(seat.SeatId.split("/")[1]),
-      row: seat.Row,
-      column: seat.Column,
-      sector: seat.SectorId,
-      type: seat.SeatId === "A/1" ? "POLTRONA" : seat.SeatType,
+    const screen = fixture("webtic-direct/map-5116-2.json") as { DS: { MapSeats: { posti: Array<{ idposto: string; fila: number; colonna: number; tipologia: string; settore: string }> } } };
+    const seats = screen.DS.MapSeats.posti.map((seat) => ({
+      id: seat.idposto,
+      rowLabel: seat.idposto.split("/")[0],
+      number: Number(seat.idposto.split("/")[1]),
+      row: seat.fila,
+      column: seat.colonna,
+      sector: seat.settore,
+      type: seat.idposto === "A/1" ? "POLTRONA" : seat.tipologia,
     }));
     await store.writeJson("screens/5116-2.json", { key: "5116-2", seats, fetchedAt: clock });
     const subject = await watcher();
@@ -927,13 +927,13 @@ describe("watcher", () => {
 });
 
 function withExtraTaken(occupancy: unknown, seatId: string): unknown {
-  const copyOf = structuredClone(occupancy) as { Data: { Occupancy: { Seats: Array<{ SeatId: string; SeatStatus: string }> } } };
-  copyOf.Data.Occupancy.Seats.push({ SeatId: seatId, SeatStatus: "ACQUISTO" });
+  const copyOf = structuredClone(occupancy) as { DS: { Occupancy: { posti: Array<{ idposto: string; status: string }> } } };
+  copyOf.DS.Occupancy.posti.push({ idposto: seatId, status: "ACQUISTO" });
   return copyOf;
 }
 
 function withoutSeats(occupancy: unknown, seatIds: string[]): unknown {
-  const copyOf = structuredClone(occupancy) as { Data: { Occupancy: { Seats: Array<{ SeatId: string }> } } };
-  copyOf.Data.Occupancy.Seats = copyOf.Data.Occupancy.Seats.filter((seat) => !seatIds.includes(seat.SeatId));
+  const copyOf = structuredClone(occupancy) as { DS: { Occupancy: { posti: Array<{ idposto: string }> } } };
+  copyOf.DS.Occupancy.posti = copyOf.DS.Occupancy.posti.filter((seat) => !seatIds.includes(seat.idposto));
   return copyOf;
 }

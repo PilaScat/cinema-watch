@@ -16,7 +16,7 @@ afterEach(async () => {
   await harness.dispose();
 });
 
-const OCCUPANCY = "webtic/occupancy-5116-575978.json";
+const OCCUPANCY = "webtic-direct/occupancy-5116-575978.json";
 const DAY_PATH = "/api/theatres/uci-cinemas-verona/programming/2026-12-15";
 
 function withPublicUrl(url: string) {
@@ -173,7 +173,7 @@ describe("reading problems are described by their cause", () => {
 
   it("says the seats request was refused, with the reason Webtic gives", async () => {
     await harness.seed();
-    harness.world.setOccupancy(5116, 575978, { Status: { Success: false, ReasonCode: 12, Message: "Spettacolo chiuso" } });
+    harness.world.setOccupancy(5116, 575978, { userdata: { StatusOk: false, ReasonCode: 12, Message: "Spettacolo chiuso" } });
     const watcher = await harness.watcher();
 
     await watcher.tick();
@@ -183,7 +183,7 @@ describe("reading problems are described by their cause", () => {
 
   it("falls back to the reason code when Webtic gives no message", async () => {
     await harness.seed();
-    harness.world.setOccupancy(5116, 575978, { Status: { Success: false, ReasonCode: 12 } });
+    harness.world.setOccupancy(5116, 575978, { userdata: { StatusOk: false, ReasonCode: 12 } });
     const watcher = await harness.watcher();
 
     await watcher.tick();
@@ -193,7 +193,7 @@ describe("reading problems are described by their cause", () => {
 
   it("leaves the detail empty when Webtic gives neither message nor code", async () => {
     await harness.seed();
-    harness.world.setOccupancy(5116, 575978, { Status: { Success: false } });
+    harness.world.setOccupancy(5116, 575978, { userdata: { StatusOk: false } });
     const watcher = await harness.watcher();
 
     await watcher.tick();
@@ -226,7 +226,7 @@ describe("reading problems are described by their cause", () => {
   it("hides the bot token from a failure that mentions it", async () => {
     await harness.seed();
     const token = harness.world.telegram.length === 0 ? (await harness.watcher()).botToken() : null;
-    harness.world.setOccupancy(5116, 575978, { Status: { Success: false, ReasonCode: 1, Message: `token ${token}` } });
+    harness.world.setOccupancy(5116, 575978, { userdata: { StatusOk: false, ReasonCode: 1, Message: `token ${token}` } });
     const watcher = await harness.watcher();
 
     await tickFor30Minutes(watcher);

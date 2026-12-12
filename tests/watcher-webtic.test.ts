@@ -6,7 +6,6 @@ import { fixture } from "./support/fake-world.js";
 import { createHarness, duneHunt, merlataVenues, MINUTE, type Harness } from "./support/harness.js";
 
 const MERLATA = "webtic-5779";
-const PROXY = "uci-website-webtic-proxy-production-1042268733238.europe-west8.run.app";
 const DIRECT = "secure.webtic.it";
 
 let harness: Harness;
@@ -21,6 +20,17 @@ afterEach(async () => {
 
 function requestsTo(host: string): string[] {
   return harness.world.requests.filter((request) => request.split(" ")[1]?.startsWith(`${host}/`));
+}
+
+function cloudRunRequestsOtherThanUci(): string[] {
+  return harness.world.requests.filter((request) => {
+    const host = request.split(" ")[1]?.split("/")[0] ?? "";
+    return host.endsWith(".run.app") && !host.startsWith("myuci---");
+  });
+}
+
+function probeCalls(): string[] {
+  return harness.world.webticCalls.filter((call) => call === "getLocalsTitles" || call === "getFullScheduling");
 }
 
 async function probeDone(watcher: Watcher): Promise<void> {
@@ -47,7 +57,7 @@ describe("hunts on a Webtic cinema", () => {
     expect(photo?.photos).toBe(1);
     expect(summary?.text).toContain("SALA 1");
     expect(JSON.stringify(summary?.replyMarkup)).toContain("https://secure.webtic.it/angwt/webtic.aspx?lid=5779&lng=it#/shoppingmode/it/0/5779/1223/51133");
-    expect(requestsTo(PROXY)).toEqual([]);
+    expect(cloudRunRequestsOtherThanUci()).toEqual([]);
     expect(requestsTo(DIRECT)).toHaveLength(4);
     expect(watcher.state().hunts[watcher.config().hunts[0]?.id ?? ""]?.lastRun).toMatchObject({ ok: true, showings: 1 });
   });
@@ -152,17 +162,19 @@ describe("hunts on a Webtic cinema", () => {
     expect((await watcher.services.hall("5116-575978", undefined, "uci-cinemas-verona")).chain).toBe("uci");
   });
 
-  it("shows a Webtic hall through the direct API and a UCI hall through the UCI proxy", async () => {
+  it("shows a Webtic hall and a UCI hall both through Webtic directly, without any request to the old proxy", async () => {
     await harness.seed(undefined, { venues: merlataVenues(harness.now()) });
     const watcher = await harness.watcher();
 
     const webtic = await watcher.services.hall("5779-51133");
+    const callsAfterWebtic = harness.world.webticCalls.length;
     const uci = await watcher.services.hall("5116-575978");
 
     expect(webtic).toMatchObject({ chain: "webtic", performance: { hallKey: "5779-233" } });
     expect(webtic.analysis.sellable).toBeGreaterThan(0);
     expect(uci.chain).toBe("uci");
-    expect(requestsTo(PROXY)).toHaveLength(3);
+    expect(harness.world.webticCalls.slice(callsAfterWebtic).sort()).toEqual(["getMapSeats", "getOccupancy", "getPurchaseTicketsInfo"]);
+    expect(cloudRunRequestsOtherThanUci()).toEqual([]);
   });
 });
 
@@ -193,13 +205,13 @@ describe("weekly check of the Webtic cinemas", () => {
     const watcher = await harness.watcher();
     await watcher.tick();
     await probeDone(watcher);
-    const before = requestsTo(DIRECT).length;
+    const before = probeCalls().length;
 
     harness.advance(6 * 24 * 60 * MINUTE);
     await watcher.tick();
     await probeDone(watcher);
 
-    expect(requestsTo(DIRECT)).toHaveLength(before);
+    expect(probeCalls()).toHaveLength(before);
   });
 
   it("shows the cinemas found so far while the first check is still running", async () => {
@@ -236,19 +248,19 @@ describe("weekly check of the Webtic cinemas", () => {
 
     await watcher.tick();
     await probeDone(watcher);
-    const afterFirst = requestsTo(DIRECT).length;
+    const afterFirst = probeCalls().length;
     harness.advance(30 * MINUTE);
     await watcher.tick();
     await probeDone(watcher);
 
-    expect(requestsTo(DIRECT)).toHaveLength(afterFirst);
+    expect(probeCalls()).toHaveLength(afterFirst);
     expect(watcher.services.venueStatus().checkedAt).toBeNull();
     expect(await loadVenueList(createStore(harness.dataDir))).toBeNull();
 
     harness.advance(31 * MINUTE);
     await watcher.tick();
     await probeDone(watcher);
-    expect(requestsTo(DIRECT).length).toBeGreaterThan(afterFirst);
+    expect(probeCalls().length).toBeGreaterThan(afterFirst);
   });
 
   it("stops the check on close without saving a partial list", async () => {
@@ -301,6 +313,6 @@ describe("weekly check of the Webtic cinemas", () => {
     await watcher.tick();
 
     expect(watcher.services.venueStatus().probing).toBe(false);
-    expect(requestsTo(DIRECT)).toEqual([]);
+    expect(probeCalls()).toEqual([]);
   });
 });

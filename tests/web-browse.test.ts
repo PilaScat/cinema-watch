@@ -41,8 +41,8 @@ function backOf(html: string): string | undefined {
 }
 
 function withoutSeats(occupancy: unknown, seatIds: string[]): unknown {
-  const copyOf = structuredClone(occupancy) as { Data: { Occupancy: { Seats: Array<{ SeatId: string }> } } };
-  copyOf.Data.Occupancy.Seats = copyOf.Data.Occupancy.Seats.filter((seat) => !seatIds.includes(seat.SeatId));
+  const copyOf = structuredClone(occupancy) as { DS: { Occupancy: { posti: Array<{ idposto: string }> } } };
+  copyOf.DS.Occupancy.posti = copyOf.DS.Occupancy.posti.filter((seat) => !seatIds.includes(seat.idposto));
   return copyOf;
 }
 
@@ -177,7 +177,7 @@ describe("performance", () => {
   it("charts the trend once two different readings exist, with the script and a table", async () => {
     const { instance, watcher } = await app();
     await watcher.tick();
-    harness.world.setOccupancy(5116, 575978, withoutSeats(fixture("webtic/occupancy-5116-575978.json"), ["H/9", "H/10", "H/11"]));
+    harness.world.setOccupancy(5116, 575978, withoutSeats(fixture("webtic-direct/occupancy-5116-575978.json"), ["H/9", "H/10", "H/11"]));
     harness.advance(6 * MINUTE);
     await watcher.tick();
 

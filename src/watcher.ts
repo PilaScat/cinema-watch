@@ -86,7 +86,7 @@ import {
   type Delivery,
 } from "./watcher-rules.js";
 import { loadVenueList, mergeCatalogs, probeVenues, saveVenueList, venuesDue, venuesWithMovie, venueTheatres, type VenueList } from "./venues.js";
-import { createSeatClient, createWebticClient, WEBTIC_API_BASE } from "./webtic.js";
+import { createSeatClient } from "./webtic.js";
 import { createWebticDirectClient, localIdOfSlug, moviesOf, WEBTIC_DIRECT_BASE, webticSlug, type WebticVenue } from "./webtic-direct.js";
 
 const MINUTE = 60_000;
@@ -224,7 +224,7 @@ export async function createWatcher(options: WatcherOptions): Promise<Watcher> {
   });
   const userAgent = `cinema-watch/${options.version} (+https://github.com/PilaScat/cinema-watch)`;
   const http = createHttpClient({
-    allowedHosts: [hostOf(UCI_API_BASE), hostOf(WEBTIC_API_BASE), hostOf(WEBTIC_DIRECT_BASE), hostOf(SPACE_SITE), "api.github.com"],
+    allowedHosts: [hostOf(UCI_API_BASE), hostOf(WEBTIC_DIRECT_BASE), hostOf(SPACE_SITE), "api.github.com"],
     userAgent,
     now,
     ...(options.fetch ? { fetch: options.fetch } : {}),
@@ -256,7 +256,6 @@ export async function createWatcher(options: WatcherOptions): Promise<Watcher> {
   };
   const uci = createUciClient(http);
   const hallStore = createFileHallStore(store);
-  const webtic = createWebticClient(http, { hallStore, now });
   const direct = createWebticDirectClient(http);
   const directSeats = createSeatClient(direct.seats, { hallStore, now });
   const spaceClient = createSpaceClient({
@@ -272,7 +271,7 @@ export async function createWatcher(options: WatcherOptions): Promise<Watcher> {
     userAgent,
   });
   const circuits = createCircuits([
-    createUciCircuit({ uci, seats: webtic, caches }),
+    createUciCircuit({ uci, seats: directSeats, caches }),
     createWebticCircuit({
       roundScheduling: (localId) => roundSchedule(localId),
       scheduling: (localId) => direct.scheduling(localId),

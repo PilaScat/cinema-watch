@@ -229,7 +229,7 @@ describe("errors and static files", () => {
   it("counts free seats and archived hunts in the status endpoint", async () => {
     const { instance, watcher, huntId } = await createWebApp(harness);
     await watcher.tick();
-    harness.world.setOccupancy(5116, 575978, occupancyWithout(fixture("webtic/occupancy-5116-575978.json"), ["H/9", "H/10", "H/11"]));
+    harness.world.setOccupancy(5116, 575978, occupancyWithout(fixture("webtic-direct/occupancy-5116-575978.json"), ["H/9", "H/10", "H/11"]));
     harness.advance(6 * 60_000);
     await watcher.tick();
     const active = (await (await instance.request("/api/status")).json()) as { activeHunts: number; withSeats: number; hunts: Array<{ freeInZone: number; showings: number }> };

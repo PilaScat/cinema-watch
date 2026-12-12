@@ -295,8 +295,8 @@ describe("bot", () => {
 });
 
 function freeing(seatIds: string[]): unknown {
-  const occupancy = structuredClone(fixture("webtic/occupancy-5116-575978.json")) as { Data: { Occupancy: { Seats: Array<{ SeatId: string }> } } };
-  occupancy.Data.Occupancy.Seats = occupancy.Data.Occupancy.Seats.filter((seat) => !seatIds.includes(seat.SeatId));
+  const occupancy = structuredClone(fixture("webtic-direct/occupancy-5116-575978.json")) as { DS: { Occupancy: { posti: Array<{ idposto: string }> } } };
+  occupancy.DS.Occupancy.posti = occupancy.DS.Occupancy.posti.filter((seat) => !seatIds.includes(seat.idposto));
   return occupancy;
 }
 

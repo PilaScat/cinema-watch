@@ -4,7 +4,7 @@ import { resolveWindow } from "../src/dates.js";
 import { HttpError } from "../src/errors.js";
 import { createHttpClient } from "../src/http.js";
 import { isQuiet } from "../src/watcher-rules.js";
-import { parseHall } from "../src/webtic.js";
+import { parseMap } from "../src/webtic-direct.js";
 import { fixture } from "./support/fake-world.js";
 import { createHarness, duneHunt, type Harness } from "./support/harness.js";
 
@@ -46,18 +46,18 @@ describe("what a hunt can list", () => {
 });
 
 describe("a hall that cannot be drawn", () => {
-  const screen = fixture("webtic/screen-5116-2.json") as { Data: { Screen: { Seats: Array<Record<string, unknown>> } } };
-  const withSeats = (seats: Array<Record<string, unknown>>) => ({ ...screen, Data: { Screen: { ...screen.Data.Screen, Seats: seats } } });
+  const screen = fixture("webtic-direct/map-5116-2.json") as { DS: { MapSeats: { posti: Array<Record<string, unknown>> } } };
+  const withSeats = (seats: Array<Record<string, unknown>>) => ({ ...screen, DS: { MapSeats: { ...screen.DS.MapSeats, posti: seats } } });
 
   it("is refused when it has no seats", () => {
-    expect(() => parseHall(withSeats([]), 0)).toThrow("no seats");
+    expect(() => parseMap(withSeats([]), 5116, 2, 0)).toThrow("no seats");
   });
 
   it("is refused when a seat sits outside any real hall", () => {
-    const [first] = screen.Data.Screen.Seats;
+    const [first] = screen.DS.MapSeats.posti;
 
-    expect(() => parseHall(withSeats([{ ...first, Column: 5_000_000 }]), 0)).toThrow("Column");
-    expect(() => parseHall(withSeats([{ ...first, Row: -1 }]), 0)).toThrow("Row");
+    expect(() => parseMap(withSeats([{ ...first, colonna: 5_000_000 }]), 5116, 2, 0)).toThrow("Column");
+    expect(() => parseMap(withSeats([{ ...first, fila: -1 }]), 5116, 2, 0)).toThrow("Row");
   });
 });
 

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { ApiShapeError, WebticError } from "../src/errors.js";
 import { createHttpClient } from "../src/http.js";
 import { regionOfPostalCode, regionOfProvince } from "../src/regions.js";
+import type { HttpClient } from "../src/types.js";
 import { filterShowings } from "../src/uci.js";
 import {
   createWebticDirectClient,
@@ -276,6 +277,184 @@ describe("seats", () => {
     expect(statuses.filter((status) => status === "sold")).toHaveLength(47);
     expect(statuses.filter((status) => status === "blocked")).toHaveLength(3);
     expect(parseDirectOccupancy({ userdata: { StatusOk: true }, DS: { Occupancy: { posti: [{ idposto: "A/1", status: "ALTRO" }] } } }, 1, 2).taken).toEqual({ "A/1": "other" });
+  });
+});
+
+const malformed: [string, unknown][] = [
+  ["null", null],
+  ["empty object", {}],
+  ["html string", "<html><body>Bad gateway</body></html>"],
+  ["number", 42],
+  ["array", []],
+  ["userdata without StatusOk", { DS: {}, userdata: {} }],
+  ["StatusOk of wrong type", { DS: {}, userdata: { StatusOk: "yes" } }],
+  ["missing DS", { userdata: { StatusOk: true, ReasonCode: 0 } }],
+  ["null DS", { DS: null, userdata: { StatusOk: true } }],
+];
+
+describe("direct parsers on the fixtures of the UCI cinemas", () => {
+  const performances = [
+    { localId: 5116, performanceId: 575978, screenId: 2 },
+    { localId: 5116, performanceId: 576749, screenId: 14 },
+    { localId: 5116, performanceId: 576820, screenId: 4 },
+    { localId: 5124, performanceId: 536257, screenId: 69 },
+  ];
+
+  it.each(performances)("parses the performance $localId-$performanceId", ({ localId, performanceId, screenId }) => {
+    const info = parsePerformanceInfo(fixture(`webtic-direct/tickets-${localId}-${performanceId}.json`));
+    expect(info.key).toBe(`${localId}-${performanceId}`);
+    expect(info.hallKey).toBe(`${localId}-${screenId}`);
+    expect(info.startTime).toMatch(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}$/);
+    expect(info.title.length).toBeGreaterThan(0);
+    expect(info.priceFrom).not.toBeNull();
+  });
+
+  it("parses the Dune IMAX performance", () => {
+    expect(parsePerformanceInfo(fixture("webtic-direct/tickets-5116-575978.json"))).toEqual({
+      key: "5116-575978",
+      hallKey: "5116-2",
+      eventRef: "9803",
+      screenName: "SALA 1 IMAX",
+      startTime: "2026-12-15T20:30:00",
+      title: "Dune - Parte Tre Sala Imax",
+      priceFrom: 14.9,
+      priceTiers: [{ sector: "PT", name: "Normale", price: 14.9 }],
+    });
+  });
+
+  it("takes the lowest price across sectors", () => {
+    expect(parsePerformanceInfo(fixture("webtic-direct/tickets-5116-576749.json")).priceFrom).toBe(12.9);
+    expect(parsePerformanceInfo(fixture("webtic-direct/tickets-5116-576820.json")).priceFrom).toBe(10.9);
+  });
+
+  it.each([
+    { localId: 5116, screenId: 2, seats: 236, sectors: { PT: 232, UN: 4 } },
+    { localId: 5116, screenId: 14, seats: 282, sectors: { PT: 244, HA: 36, UN: 2 } },
+    { localId: 5116, screenId: 4, seats: 154, sectors: { PT: 124, HA: 28, UN: 2 } },
+    { localId: 5124, screenId: 69, seats: 138, sectors: { PT: 136, UN: 2 } },
+  ])("parses the map $localId-$screenId", ({ localId, screenId, seats, sectors }) => {
+    const hall = parseMap(fixture(`webtic-direct/map-${localId}-${screenId}.json`), localId, screenId, 123);
+    expect(hall.key).toBe(`${localId}-${screenId}`);
+    expect(hall.seats).toHaveLength(seats);
+    expect(hall.fetchedAt).toBe(123);
+    const bySector: Record<string, number> = {};
+    for (const seat of hall.seats) bySector[seat.sector] = (bySector[seat.sector] ?? 0) + 1;
+    expect(bySector).toEqual(sectors);
+    expect(new Set(hall.seats.map((seat) => seat.id)).size).toBe(seats);
+  });
+
+  it("maps the seat fields of the IMAX hall", () => {
+    expect(parseMap(fixture("webtic-direct/map-5116-2.json"), 5116, 2, 0).seats[0]).toEqual({ id: "A/1", rowLabel: "A", number: 1, row: 2, column: 2, sector: "PT", type: "STANDARD" });
+  });
+
+  it("keeps the seat types of the Infinity Vision hall", () => {
+    const types = new Set(parseMap(fixture("webtic-direct/map-5116-14.json"), 5116, 14, 0).seats.map((seat) => seat.type));
+    expect([...types].sort()).toEqual(["DISABILE", "RISERVATO", "STANDARD"]);
+  });
+
+  it("counts sold and blocked seats for Dune IMAX", () => {
+    const occupancy = parseDirectOccupancy(fixture("webtic-direct/occupancy-5116-575978.json"), 5116, 575978);
+    const statuses = Object.values(occupancy.taken);
+    expect(occupancy.key).toBe("5116-575978");
+    expect(statuses).toHaveLength(192);
+    expect(statuses.filter((status) => status === "blocked")).toHaveLength(8);
+    expect(statuses.filter((status) => status === "sold")).toHaveLength(184);
+  });
+
+  it.each([
+    [5116, 576749, 78, 5],
+    [5116, 576820, 11, 4],
+    [5124, 536257, 8, 4],
+  ])("parses the occupancy %s-%s", (localId, performanceId, total, blocked) => {
+    const statuses = Object.values(parseDirectOccupancy(fixture(`webtic-direct/occupancy-${localId}-${performanceId}.json`), localId, performanceId).taken);
+    expect(statuses).toHaveLength(total);
+    expect(statuses.filter((status) => status === "blocked")).toHaveLength(blocked);
+  });
+
+  it("maps sold, blocked and unknown statuses", () => {
+    const json = { userdata: { StatusOk: true }, DS: { Occupancy: { posti: [{ idposto: "A/1", status: "ACQUISTO" }, { idposto: "A/2", status: "BLOCCATO" }, { idposto: "A/3", status: "PRENOTATO" }] } } };
+    expect(parseDirectOccupancy(json, 1, 2).taken).toEqual({ "A/1": "sold", "A/2": "blocked", "A/3": "other" });
+  });
+});
+
+describe("what the direct parsers refuse", () => {
+  const parsers: Array<[string, (json: unknown) => unknown]> = [
+    ["performance", parsePerformanceInfo],
+    ["map", (json) => parseMap(json, 1, 2, 0)],
+    ["occupancy", (json) => parseDirectOccupancy(json, 1, 2)],
+  ];
+
+  describe.each(parsers)("%s", (_name, parse) => {
+    it.each(malformed)("rejects %s with ApiShapeError", (_case, json) => {
+      expect(() => parse(json)).toThrow(ApiShapeError);
+    });
+
+    it("throws ApiShapeError with source webtic", () => {
+      try {
+        parse(null);
+        expect.unreachable();
+      } catch (error) {
+        expect(error).toBeInstanceOf(ApiShapeError);
+        expect((error as ApiShapeError).source).toBe("webtic");
+      }
+    });
+
+    it("throws WebticError with the reason code and the message when StatusOk is false", () => {
+      try {
+        parse({ DS: null, userdata: { StatusOk: false, Message: "Spettacolo non trovato", ReasonCode: 404 } });
+        expect.unreachable();
+      } catch (error) {
+        expect(error).toBeInstanceOf(WebticError);
+        expect((error as WebticError).reasonCode).toBe(404);
+        expect((error as WebticError).message).toBe("Spettacolo non trovato");
+      }
+    });
+
+    it("tolerates a missing message and reason code", () => {
+      try {
+        parse({ userdata: { StatusOk: false } });
+        expect.unreachable();
+      } catch (error) {
+        expect((error as WebticError).reasonCode).toBeNull();
+        expect((error as WebticError).message).toBe("");
+      }
+    });
+  });
+
+  it("refuses a performance with wrongly typed fields", () => {
+    const json = structuredClone(fixture("webtic-direct/tickets-5116-575978.json")) as { DS: { Performance: Record<string, unknown> } };
+    json.DS.Performance["ScreenId"] = "2";
+    expect(() => parsePerformanceInfo(json)).toThrow(ApiShapeError);
+  });
+
+  it("refuses a map whose seats are not an array", () => {
+    expect(() => parseMap({ userdata: { StatusOk: true }, DS: { MapSeats: { posti: "none" } } }, 1, 2, 0)).toThrow(ApiShapeError);
+  });
+
+  it("refuses a map whose seats all have wrongly typed fields", () => {
+    const seat = { idposto: "A/1", tipologia: "STANDARD", settore: "PT", fila: "2", colonna: 2 };
+    expect(() => parseMap({ userdata: { StatusOk: true }, DS: { MapSeats: { posti: [seat] } } }, 1, 2, 0)).toThrow(ApiShapeError);
+  });
+
+  it("refuses an empty map and a seat outside any real hall", () => {
+    const seat = { idposto: "A/1", tipologia: "STANDARD", settore: "PT", fila: 2, colonna: 2 };
+    const map = (posti: unknown[]) => ({ userdata: { StatusOk: true }, DS: { MapSeats: { posti } } });
+    expect(() => parseMap(map([]), 1, 2, 0)).toThrow("no seats");
+    expect(() => parseMap(map([{ ...seat, colonna: 1001 }]), 1, 2, 0)).toThrow("Column");
+    expect(() => parseMap(map([{ ...seat, fila: -1 }]), 1, 2, 0)).toThrow("Row");
+    expect(parseMap(map([{ ...seat, colonna: 1000, fila: 0 }]), 1, 2, 0).seats).toHaveLength(1);
+  });
+
+  it("refuses an occupancy whose seats are not an array", () => {
+    expect(() => parseDirectOccupancy({ userdata: { StatusOk: true }, DS: { Occupancy: { posti: {} } } }, 1, 2)).toThrow(ApiShapeError);
+  });
+
+  it("passes the server errors of the transport on", async () => {
+    const answers: unknown[] = [{ DS: null, userdata: { StatusOk: false, Message: "no", ReasonCode: 7 } }, "<html></html>"];
+    const http: HttpClient = { getJson: () => Promise.resolve(answers[0]), postJson: () => Promise.resolve(answers[1]) };
+    const { seats } = createWebticDirectClient(http);
+    await expect(seats.performance(5116, 575978)).rejects.toMatchObject({ reasonCode: 7 });
+    await expect(seats.occupancy(5116, 575978)).rejects.toThrow(ApiShapeError);
   });
 });
 
