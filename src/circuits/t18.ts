@@ -564,6 +564,7 @@ function filmIdOf(cartUrl: string): string | null {
 export function createT18Circuit(deps: T18CircuitDeps): Circuit {
   const seen = new Map<string, T18ShowingInfo>();
   const keysOf = new Map<string, string[]>();
+  const hiddenTakenOf = new Map<string, Set<string>>();
 
   function hostOf(theatreSlug: string): string {
     const host = deps.hostOf(theatreSlug);
@@ -604,12 +605,14 @@ export function createT18Circuit(deps: T18CircuitDeps): Circuit {
 
   async function hallOf(hallKey: string, info: T18ShowingInfo, theaterUuid: string, taken: Record<string, TakenStatus>, fresh: boolean): Promise<{ hall: Hall; changed: boolean }> {
     const stored = await deps.hallStore.get(hallKey);
-    const covers = (hall: Hall) => {
+    const hidden = hiddenTakenOf.get(hallKey) ?? new Set<string>();
+    const outside = (hall: Hall) => {
       const ids = new Set(hall.seats.map((seat) => seat.id));
-      return Object.keys(taken).every((id) => ids.has(id));
+      return Object.keys(taken).filter((id) => !ids.has(id) && !hidden.has(id));
     };
-    if (stored && !fresh && deps.now() - stored.fetchedAt < HALL_TTL_MS && covers(stored)) return { hall: stored, changed: false };
+    if (stored && !fresh && deps.now() - stored.fetchedAt < HALL_TTL_MS && outside(stored).length === 0) return { hall: stored, changed: false };
     const hall: Hall = { key: hallKey, seats: await deps.client.theater(info.host, theaterUuid), fetchedAt: deps.now() };
+    hiddenTakenOf.set(hallKey, new Set([...hidden, ...outside(hall)]));
     await deps.hallStore.set(hall);
     const signature = (seats: Seat[]) => seats.map((seat) => seat.id).sort().join(",");
     return { hall, changed: stored !== null && signature(stored.seats) !== signature(hall.seats) };
