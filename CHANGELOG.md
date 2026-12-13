@@ -18,6 +18,10 @@ Versions follow the `vYYYY.MM.N` format. Each section is written before its tag.
 - **The session cookie no longer carries an HMAC of the bare password**, but of a key derived from it with scrypt at startup. With `UI_PASSWORD` set, everyone signed in has to sign in again once after the update.
 - **Alpine packages updated in the image**: busybox 1.37.0-r32 and OpenSSL 3.5.10, which fix seven HIGH advisories the `alpine:3.24` base image still carries. The image now runs `apk upgrade` when it is built.
 
+### Project
+
+- Dependencies updated: `hono` 4.13.19 and `@hono/node-server` 2.1.8, the development tools and the GitHub Actions. The image scan of the release uses Trivy 0.77.0, the workflow check zizmor 1.33.1.
+
 ## v2026.12.1
 
 Not released: the image scan stopped on the Alpine advisories above, so no image and no Release were published. Everything is in v2026.12.2.
