@@ -607,6 +607,31 @@ describe("circuit", () => {
     expect([withinTheWeek, atTheSeventhDay, justRead, fresh, calls.theater]).toEqual([1, 2, 2, 3, 4]);
   });
 
+  it("reads the hall once more for a taken seat its seat map hides, not at every round", async () => {
+    const { subject, calls, setTaken } = circuit();
+    await subject.seats(KEY, false);
+    setTaken({ A1: "sold", Z9: "blocked" });
+
+    await subject.seats(KEY, false);
+    const afterTheHiddenSeat = calls.theater;
+    await subject.seats(KEY, false);
+    await subject.seats(KEY, false);
+
+    expect([afterTheHiddenSeat, calls.theater]).toEqual([2, 2]);
+  });
+
+  it("still reads the hall again for a new taken seat after a hidden one", async () => {
+    const { subject, calls, setTaken } = circuit();
+    setTaken({ Z9: "blocked" });
+    await subject.seats(KEY, false);
+    await subject.seats(KEY, false);
+    const withTheHiddenSeat = calls.theater;
+    setTaken({ Z9: "blocked", Y8: "sold" });
+    await subject.seats(KEY, false);
+
+    expect([withTheHiddenSeat, calls.theater]).toEqual([1, 2]);
+  });
+
   it("says the hall changed only when its seats are different, whatever their order", async () => {
     const { subject, setSeats } = circuit();
     const first = await subject.seats(KEY, true);

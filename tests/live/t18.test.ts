@@ -32,7 +32,8 @@ describe.skipIf(!live)("live 18Tickets", () => {
     expect(home.places).toEqual(["Andromeda Roma"]);
     expect(showing.cartUrl).toMatch(/^https:\/\/roma\.andromeda\.18tickets\.it\/film\/\d+\/[0-9a-f-]{36}#theater-init$/);
     expect(seats.length).toBeGreaterThan(50);
-    expect(Object.keys(taken).every((id) => seats.some((seat) => seat.id === id))).toBe(true);
+    const sold = Object.entries(taken).filter(([, status]) => status === "sold").map(([id]) => id);
+    expect(sold.every((id) => seats.some((seat) => seat.id === id))).toBe(true);
     expect(analysis.sellable).toBeGreaterThan(0);
   });
 
