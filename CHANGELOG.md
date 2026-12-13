@@ -11,6 +11,7 @@ Versions follow the `vYYYY.MM.N` format. Each section is written before its tag.
 ### Fixes
 
 - **The seat maps of the UCI cinemas are back.** Since 12/12/2026 the service the app read them from, UCI's Webtic proxy, answers only to who is signed in on the UCI site. The app now reads seats, occupancy and prices straight from Webtic, as it already did for the other Webtic cinemas; the saved seat maps and the zones of the hunts stay as they are. The UCI halls now have up to four price tiers (Classic, Classic plus, Classic premium, VIP), each with its colour on the seat map.
+- **18Tickets seat maps are no longer read at every round** when a seat hidden on the map comes as taken. This happened at Andromeda Roma, where a hidden seat was held back; every extra read counts against the request limit of 18Tickets. Now the map is read again once, and that seat is remembered as off the map.
 
 ### Security
 
