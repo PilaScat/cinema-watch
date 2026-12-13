@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { ApiShapeError } from "../src/errors.js";
 import { createHttpClient } from "../src/http.js";
 import type { Hall } from "../src/types.js";
-import { HALL_TTL_MS, createMemoryHallStore, createSeatClient, parseSeatId } from "../src/webtic.js";
+import { HALL_TTL_MS, createMemoryHallStore, createSeatClient, parseSeatId, type HallStore, type SeatTransport } from "../src/webtic.js";
 import { createWebticDirectClient, parseDirectOccupancy, parseMap } from "../src/webtic-direct.js";
 import { createFakeWorld } from "./support/fake-world.js";
 
@@ -76,6 +76,30 @@ describe("createSeatClient", () => {
     await expect(client.hall(id, 1)).rejects.toThrow(ApiShapeError);
     await expect(client.hall(1, id)).rejects.toThrow(ApiShapeError);
     expect(world.requests).toEqual([]);
+  });
+
+  it("checks the hall ids itself, before the store and a transport that does not", async () => {
+    const calls: string[] = [];
+    const unchecked: SeatTransport = {
+      performance: () => Promise.reject(new Error("performance")),
+      occupancy: () => Promise.reject(new Error("occupancy")),
+      screen: (localId, screenId, fetchedAt) => {
+        calls.push("screen");
+        return Promise.resolve({ key: `${localId}-${screenId}`, seats: [], fetchedAt });
+      },
+    };
+    const store: HallStore = {
+      get: (key) => {
+        calls.push(`get ${key}`);
+        return Promise.resolve(null);
+      },
+      set: () => Promise.resolve(),
+    };
+    const client = createSeatClient(unchecked, { hallStore: store });
+
+    await expect(client.hall(0, 1)).rejects.toThrow(ApiShapeError);
+    await expect(client.hall(1, 1.5)).rejects.toThrow(ApiShapeError);
+    expect(calls).toEqual([]);
   });
 
   describe("hall", () => {
@@ -153,6 +177,15 @@ describe("createSeatClient", () => {
       const store = createMemoryHallStore();
       const full = parseMap(fixture("map-5116-2"), 5116, 2, 0);
       await store.set({ ...full, seats: [...full.seats, { ...full.seats[0]!, id: "Z/99" }] });
+      const client = createSeatClient(seats, { hallStore: store, now: () => HALL_TTL_MS + 1 });
+      expect(await client.hall(5116, 2)).toMatchObject({ refreshed: true, changed: true });
+    });
+
+    it("reports a change when a seat gives way to another and the count stays", async () => {
+      const { seats } = transport();
+      const store = createMemoryHallStore();
+      const full = parseMap(fixture("map-5116-2"), 5116, 2, 0);
+      await store.set({ ...full, seats: [{ ...full.seats[0]!, id: "Z/99" }, ...full.seats.slice(1)] });
       const client = createSeatClient(seats, { hallStore: store, now: () => HALL_TTL_MS + 1 });
       expect(await client.hall(5116, 2)).toMatchObject({ refreshed: true, changed: true });
     });

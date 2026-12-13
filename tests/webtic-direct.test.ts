@@ -30,6 +30,22 @@ function all() {
   return [...merlata().values()].flat();
 }
 
+function locals(Locals: Record<string, unknown>, Titles: unknown[] = []) {
+  return { userdata: { StatusOk: true }, DS: { LocalsTitles: { Locals, Titles } } };
+}
+
+function venue(LocalId: number, fields: Record<string, unknown>) {
+  return { LocalId, Description: `Cinema ${LocalId}`, District: "Verona", DistrictAbbreviation: "VR", Town: "Verona", Latitude: null, Longitude: null, ...fields };
+}
+
+function scheduling(Events: unknown[]) {
+  return { userdata: { StatusOk: true }, DS: { Scheduling: { LocalId: 9, Events } } };
+}
+
+function performanceOn(PerformanceId: number, day: string) {
+  return { PerformanceId, Time: "21:00", StartTime: `${day}T21:00:00` };
+}
+
 describe("parseVenueCandidates", () => {
   it("keeps the venues with films or a cinema name and drops UCI, stages and the rest", () => {
     const venues = parseVenueCandidates(fixture("webtic-direct/locals.json"));
@@ -90,6 +106,39 @@ describe("parseVenueCandidates", () => {
       { slug: "webtic-1", name: "CINEMA PARIS", city: "Sant'Agata Li Battiati", province: null, region: null, isLuxe: false, screens: [], lat: null, lon: null, chain: "webtic" },
     ]);
   });
+
+  it("keeps a venue a film points to, whatever its name, and not one with stage shows only", () => {
+    const venues = parseVenueCandidates(
+      locals({ "1": venue(1, { Description: "Sala Parrocchiale" }), "2": venue(2, { Description: "Auditorium Verdi" }) }, [
+        { Category: "Drammatico", Locals: [{ LocalId: 1 }] },
+        { Category: " teatro ", Locals: [{ LocalId: 2 }] },
+      ]),
+    );
+
+    expect(venues.map((theatre) => theatre.slug)).toEqual(["webtic-1"]);
+  });
+
+  it("writes the town with capitals only when Webtic sends it all in one case", () => {
+    const venues = parseVenueCandidates(locals({ "1": venue(1, { Town: "SAN GIOVANNI LUPATOTO" }), "2": venue(2, { Town: "Reggio nell'Emilia" }) }));
+
+    expect(Object.fromEntries(venues.map((theatre) => [theatre.slug, theatre.city]))).toEqual({ "webtic-1": "San Giovanni Lupatoto", "webtic-2": "Reggio nell'Emilia" });
+  });
+
+  it("keeps the coordinates up to the poles and the antimeridian, and drops both when one is wrong", () => {
+    const venues = parseVenueCandidates(
+      locals({
+        "1": venue(1, { Latitude: 90, Longitude: -180 }),
+        "2": venue(2, { Latitude: "91", Longitude: "9" }),
+        "3": venue(3, { Latitude: "45.4", Longitude: "181" }),
+      }),
+    );
+
+    expect(venues.map((theatre) => [theatre.slug, theatre.lat, theatre.lon])).toEqual([
+      ["webtic-1", 90, -180],
+      ["webtic-2", null, null],
+      ["webtic-3", null, null],
+    ]);
+  });
 });
 
 describe("parseTitle", () => {
@@ -106,6 +155,7 @@ describe("parseTitle", () => {
   it("keeps a title that would become empty", () => {
     expect(parseTitle("(Kor) Anteprima").title).toBe("Anteprima");
     expect(parseTitle("(Kor)").title).toBe("(Kor)");
+    expect(parseTitle(" (Kor) ").title).toBe("(Kor)");
     expect(parseTitle("Fast & Furious - 25° Anniversario").slug).toBe("fast-furious-25-anniversario");
   });
 });
@@ -191,6 +241,36 @@ describe("parseScheduling", () => {
     expect(programming.get("2026-11-02")?.[0]?.movie.slug).toBe("film-77");
   });
 
+  it("trims the type, the language, the screen, the duration and the poster, and skips a day that is not a date", () => {
+    const event = (EventId: number, fields: Record<string, unknown>) => ({ EventId, Title: `Film ${EventId}`, Type: "CINEMA", Days: [{ Day: "2026-11-02T00:00:00", Performances: [performanceOn(EventId, "2026-11-02")] }], ...fields });
+    const programming = parseScheduling(
+      scheduling([
+        event(1, {
+          Type: " Cinema ",
+          Duration: " 1:45 ",
+          Picture: " locandine/1.jpg ",
+          EventProperties: [
+            { EventProperty: " en ", EventPropertyCategory: "LANGUAGE" },
+            { EventProperty: " imax ", EventPropertyCategory: "SCREEN" },
+          ],
+        }),
+        event(2, { Duration: "123:45", Picture: "   " }),
+        event(3, { Duration: "1:450", Picture: "/locandine/3.jpg" }),
+        event(4, { Picture: "locandine/dune:parte-tre.jpg" }),
+        event(5, { Days: [{ Day: "02/11/2026", Performances: [performanceOn(5, "2026-11-02")] }] }),
+      ]),
+      "webtic-9",
+    );
+
+    expect([...programming.keys()]).toEqual(["2026-11-02"]);
+    expect((programming.get("2026-11-02") ?? []).map((showing) => [showing.key, showing.formatGroup, showing.language, showing.durationMinutes, showing.movie.poster])).toEqual([
+      ["9-1", "IMAX", "ENG", 105, "https://secure.webtic.it/api/locandine/1.jpg"],
+      ["9-2", "2D", "ITA", null, null],
+      ["9-3", "2D", "ITA", null, null],
+      ["9-4", "2D", "ITA", null, "https://secure.webtic.it/api/locandine/dune:parte-tre.jpg"],
+    ]);
+  });
+
   it("rejects a cinema that Webtic refuses", () => {
     expect(() => parseScheduling(fixture("webtic-direct/scheduling-dead.json"), MERLATA)).toThrow(WebticError);
   });
@@ -202,6 +282,30 @@ describe("moviesOf", () => {
 
     expect(avengers).toMatchObject({ title: "Avengers: Doomsday", firstDay: "2026-12-15", lastDay: "2026-12-17", formats: ["2D", "INFINITY VISION"] });
     expect(moviesOf(merlata()).map((movie) => movie.slug)).toEqual(["avengers-doomsday", "dune-parte-tre", "primetime", "stray-kids-wt-run-it-live-view"]);
+  });
+
+  it("takes the first and the last day in any order, the first poster it meets and a screen format with a dash", () => {
+    const programming = parseScheduling(
+      scheduling([
+        {
+          EventId: 1,
+          Title: "Dune",
+          Type: "CINEMA",
+          Days: [
+            { Day: "2026-11-03T00:00:00", Performances: [performanceOn(1, "2026-11-03")] },
+            { Day: "2026-11-01T00:00:00", Performances: [performanceOn(2, "2026-11-01")] },
+            { Day: "2026-11-02T00:00:00", Performances: [performanceOn(3, "2026-11-02")] },
+          ],
+        },
+        { EventId: 2, Title: "Dune", Type: "CINEMA", Picture: "locandine/2.jpg", EventProperties: [{ EventProperty: "IMAX - LASER", EventPropertyCategory: "SCREEN" }], Days: [{ Day: "2026-11-02T00:00:00", Performances: [performanceOn(4, "2026-11-02")] }] },
+        { EventId: 3, Title: "Dune", Type: "CINEMA", Picture: "locandine/3.jpg", Days: [{ Day: "2026-11-02T00:00:00", Performances: [performanceOn(5, "2026-11-02")] }] },
+      ]),
+      "webtic-9",
+    );
+
+    expect(moviesOf(programming)).toEqual([
+      { slug: "dune", title: "Dune", poster: "https://secure.webtic.it/api/locandine/2.jpg", firstDay: "2026-11-01", lastDay: "2026-11-03", formats: ["2D", "IMAX - LASER"] },
+    ]);
   });
 });
 
@@ -255,6 +359,39 @@ describe("seats", () => {
     expect(parsePerformanceInfo(json).priceTiers).toEqual([
       { sector: "PT", name: "Platea", price: 10.7 },
       { sector: "GA", name: "", price: 12 },
+    ]);
+  });
+
+  it("keeps the cheapest of the sectors with one code, drops a sector without a code and names a VIP sector", () => {
+    const price = (TotalPrice: number, PriceDescription = "Intero WEB") => ({ PriceType: 1, TotalPrice, PriceDescription });
+    const json = {
+      userdata: { StatusOk: true },
+      DS: {
+        Performance: {
+          LocalId: 5779,
+          EventId: 1,
+          PerformanceId: 2,
+          ScreenId: 3,
+          Screen: "SALA 1",
+          StartTime: "2026-12-15T21:00:00",
+          Title: "Dune",
+          Tickets: {
+            Sectors: [
+              { SectorId: "PT", SectorName: "Galleria", Prices: [price(12)] },
+              { SectorId: "PT", SectorName: "Platea", Prices: [price(9)] },
+              { SectorId: "PT", SectorName: "Poltrone", Prices: [price(9)] },
+              { SectorId: "PT", SectorName: "Loggia", Prices: [price(15)] },
+              { SectorName: "Senza codice", Prices: [price(5)] },
+              { SectorId: "VP", Prices: [price(20), price(18, "Poltrona VIP")] },
+            ],
+          },
+        },
+      },
+    };
+
+    expect(parsePerformanceInfo(json).priceTiers).toEqual([
+      { sector: "PT", name: "Platea", price: 9 },
+      { sector: "VP", name: "VIP", price: 20 },
     ]);
   });
 
@@ -441,8 +578,9 @@ describe("what the direct parsers refuse", () => {
     const map = (posti: unknown[]) => ({ userdata: { StatusOk: true }, DS: { MapSeats: { posti } } });
     expect(() => parseMap(map([]), 1, 2, 0)).toThrow("no seats");
     expect(() => parseMap(map([{ ...seat, colonna: 1001 }]), 1, 2, 0)).toThrow("Column");
+    expect(() => parseMap(map([{ ...seat, colonna: -1 }]), 1, 2, 0)).toThrow("Column");
     expect(() => parseMap(map([{ ...seat, fila: -1 }]), 1, 2, 0)).toThrow("Row");
-    expect(parseMap(map([{ ...seat, colonna: 1000, fila: 0 }]), 1, 2, 0).seats).toHaveLength(1);
+    expect(parseMap(map([{ ...seat, colonna: 1000, fila: 0 }, { ...seat, idposto: "A/2", colonna: 0, fila: 1000 }]), 1, 2, 0).seats).toHaveLength(2);
   });
 
   it("refuses an occupancy whose seats are not an array", () => {

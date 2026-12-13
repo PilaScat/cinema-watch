@@ -22,6 +22,7 @@ Versions follow the `vYYYY.MM.N` format. Each section is written before its tag.
 ### Project
 
 - Dependencies updated: `hono` 4.13.19 and `@hono/node-server` 2.1.8, the development tools and the GitHub Actions. The image scan of the release uses Trivy 0.77.0, the workflow check zizmor 1.33.1.
+- Targeted tests on Webtic after the mutation run of 13/12: `webtic.ts` from 90.09% to 94.59%, `webtic-direct.ts` from 85.67% to 94.63%.
 
 ## v2026.12.1
 
