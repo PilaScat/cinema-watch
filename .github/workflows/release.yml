@@ -78,7 +78,7 @@ jobs:
           severity: CRITICAL,HIGH
           ignore-unfixed: true
           exit-code: "1"
-          version: v0.76.0
+          version: v0.77.0
 
   build:
     name: Immagine ${{ matrix.platform }}
@@ -126,7 +126,7 @@ jobs:
           severity: CRITICAL,HIGH
           ignore-unfixed: true
           exit-code: "1"
-          version: v0.76.0
+          version: v0.77.0
       - name: Digest
         env:
           DIGEST: ${{ steps.push.outputs.digest }}
