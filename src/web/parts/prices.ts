@@ -17,5 +17,5 @@ export function fullPrices(view: HallView): string[] {
 }
 
 export function reducedPrices(view: HallView): string[] {
-  return (view.performance.priceReductions ?? []).map((reduction) => `${reduction.name} ${amount(reduction.price, reduction.varies)}`);
+  return (view.performance.priceReductions ?? []).map((reduction) => `${reduction.name} · ${amount(reduction.price, reduction.varies)}`);
 }

@@ -126,7 +126,7 @@ export function ShowingRow(props: { href: string; previewUrl: string; showing: S
   const { showing, analysis } = props;
   return (
     <div data-preview-row class={cx("flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3", linkTileClass)}>
-      <a href={props.href} class="flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-1">
+      <a href={props.href} class="flex min-w-0 flex-1 basis-full flex-wrap items-center gap-x-4 gap-y-1 sm:basis-0">
         <span class={displayClass}>{showing.time}</span>
         <Badge>{showing.formatGroup}</Badge>
         {showing.language ? <span class="text-sm text-muted">{showing.language}</span> : null}
