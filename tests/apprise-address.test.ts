@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addressProblem, isTelegram, schemeOf, secretsOf, splitAddresses, telegramAddress, withDefaults } from "../src/apprise-address.js";
+import { addressId, addressProblem, isTelegram, labelOf, schemeOf, secretsOf, splitAddresses, telegramAddress, withDefaults } from "../src/apprise-address.js";
 import { fakeBotToken } from "./support/tokens.js";
 
 const TOKEN = fakeBotToken(123456789, "a");
@@ -95,6 +95,27 @@ describe("schemes", () => {
 
   it("writes the address of a Telegram chat", () => {
     expect(telegramAddress(TOKEN, "-100123")).toBe(`tgram://${TOKEN}/-100123`);
+  });
+});
+
+describe("labelOf", () => {
+  it.each([
+    ["the service and the last four characters", "ntfys://host/my-topic", "ntfys …opic"],
+    ["Telegram by its name", "tgram://123456789:token/4242", "Telegram …4242"],
+    ["no more than half of a short address", "ntfy://home", "ntfy …me"],
+    ["one character of a very short one", "ntfy://a", "ntfy …a"],
+    ["nothing of the parameters", "ntfy://my-topic?token=secret", "ntfy …opic"],
+    ["the last piece before a final slash", "gotify://host/token/", "gotify …oken"],
+  ])("shows %s", (_what, address, label) => {
+    expect(labelOf(address)).toBe(label);
+  });
+});
+
+describe("addressId", () => {
+  it("is short, always the same, and different for another address", () => {
+    expect(addressId("ntfy://a")).toMatch(/^[0-9a-f]{12}$/);
+    expect(addressId("ntfy://a")).toBe(addressId("ntfy://a"));
+    expect(addressId("ntfy://a")).not.toBe(addressId("ntfy://b"));
   });
 });
 
