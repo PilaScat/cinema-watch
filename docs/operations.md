@@ -60,6 +60,7 @@ The backup is a copy of the data folder (`/data` in the container). Writes are a
 | `screens/` | Cached seat maps of the halls |
 | `history/` | Trend of the free seats of each showing |
 | `events.jsonl` | Log of the last 500 events |
+| `day-programme.json` | Today's programme of the cinemas read, which keeps the showings already started, and the day each cinema was last opened. The programme starts again every day |
 | `webtic-venues.json`, `space-venues.json`, `t18-venues.json` | Lists of the Webtic, The Space and 18Tickets cinemas from the weekly checks; without them the check starts again |
 | `secret` | Key that signs the sign-in cookies, present only with `UI_PASSWORD` |
 
