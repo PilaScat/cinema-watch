@@ -1,5 +1,5 @@
 import { existsSync } from "node:fs";
-import { mkdtemp, readdir, readFile, rm } from "node:fs/promises";
+import { mkdtemp, readdir, readFile, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -69,6 +69,8 @@ describe("deliver", () => {
       expect(Object.keys(call.env).sort()).toEqual(["APPRISE_URLS", "HOME", "LANG", "PATH"]);
       expect(call.env["APPRISE_URLS"]).toBe(`${TELEGRAM}?overflow=split&cto=10&rto=30&retry=2&wait=10&album=yes&detect=no`);
       expect(call.env["HOME"]).toBe(tmpdir());
+      expect(call.env["PATH"]).toBe(process.env["PATH"]);
+      expect(call.env["LANG"]).toBe("C.UTF-8");
     }
   });
 
@@ -87,6 +89,38 @@ describe("deliver", () => {
       { stdin: "", pictures: [[...PNG], [1]] },
     ]);
     expect(paths.map((path) => path.split(/[\\/]/).pop())).toEqual(["hall-1.png", "hall-2.png"]);
+    expect(await readdir(folder)).toEqual([]);
+  });
+
+  it("writes nothing to disk without seat maps", async () => {
+    const seen: string[][] = [];
+    const run: AppriseRunner = async () => {
+      seen.push(await readdir(folder));
+      return SENT;
+    };
+    await createApprise({ run, temporaryFolder: folder }).deliver(["ntfy://topic"], { text: "x", pictures: [] });
+
+    expect(seen).toEqual([[]]);
+  });
+
+  it.skipIf(process.platform === "win32")("lets nobody else read the seat maps", async () => {
+    const modes: number[] = [];
+    const run: AppriseRunner = async (call) => {
+      if (hasPictures(call)) modes.push((await stat(call.args.at(-1) ?? "")).mode & 0o777);
+      return SENT;
+    };
+    await createApprise({ run, temporaryFolder: folder }).deliver(["ntfy://topic"], { text: "x", pictures: [PNG] });
+
+    expect(modes).toEqual([0o600]);
+  });
+
+  it("sends the text and leaves nothing behind when a seat map cannot be written", async () => {
+    const { calls, apprise } = recorder();
+    const unwritable = {} as Uint8Array;
+    const results = await apprise.deliver(["ntfy://topic"], { text: "x", pictures: [unwritable] });
+
+    expect(calls).toHaveLength(1);
+    expect(results).toEqual([{ address: "ntfy://topic", error: null, pictureError: copy.errors.picturesNotSaved }]);
     expect(await readdir(folder)).toEqual([]);
   });
 
