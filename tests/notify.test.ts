@@ -143,6 +143,7 @@ describe("composeRound basics", () => {
   it("writes one text with the purchase link and names the seat map to attach", () => {
     expect(composeRound([created("k1")], context())).toEqual({
       text: "🎬 <b>Dune IMAX</b>\n\n<b>Nuovi spettacoli</b>\nmar 15/12 20:30 · Torino Lingotto · Sala 3 · IMAX · 40 liberi, 8 nella zona buona\nMigliori: H 9-11\n\nAcquista: https://cart.example/1",
+      telegramText: "🎬 <b>Dune IMAX</b>\n\n<b>Nuovi spettacoli</b>\nmar 15/12 20:30 · Torino Lingotto · Sala 3 · IMAX · 40 liberi, 8 nella zona buona\nMigliori: H 9-11\n\n<a href=\"https://cart.example/1\">Acquista</a>",
       photoKeys: ["k1"],
     });
   });
@@ -277,18 +278,21 @@ describe("composeRound links", () => {
   });
 
   it("has no seat map and no purchase link when the seat map is missing", () => {
-    expect(composeRound([created("k1", { seats: null })], context())).toEqual({
-      text: "🎬 <b>Dune IMAX</b>\n\n<b>Nuovi spettacoli</b>\nmar 15/12 20:30 · Torino Lingotto · Sala 3 · IMAX · pianta non disponibile",
-      photoKeys: [],
-    });
+    const text = "🎬 <b>Dune IMAX</b>\n\n<b>Nuovi spettacoli</b>\nmar 15/12 20:30 · Torino Lingotto · Sala 3 · IMAX · pianta non disponibile";
+
+    expect(composeRound([created("k1", { seats: null })], context())).toEqual({ text, telegramText: text, photoKeys: [] });
   });
 
   it("has only the text when films just appeared, with the hunt to confirm them", () => {
     const event: HuntEvent = { kind: "movieAppeared", movie: { slug: "tenet", title: "Tenet", poster: null }, theatreSlug: "torino" };
     const text = "🎬 <b>Dune IMAX</b>\n\n<b>Film comparsi</b>\nTenet a Torino Lingotto: da confermare nella pagina della caccia";
 
-    expect(composeRound([event], context())).toEqual({ text, photoKeys: [] });
-    expect(composeRound([event], context({ publicUrl: "https://cw.example" }))).toEqual({ text: `${text}\n\nApri caccia: https://cw.example/hunts/abcd1234`, photoKeys: [] });
+    expect(composeRound([event], context())).toEqual({ text, telegramText: text, photoKeys: [] });
+    expect(composeRound([event], context({ publicUrl: "https://cw.example" }))).toEqual({
+      text: `${text}\n\nApri caccia: https://cw.example/hunts/abcd1234`,
+      telegramText: `${text}\n\n<a href="https://cw.example/hunts/abcd1234">Apri caccia</a>`,
+      photoKeys: [],
+    });
   });
 
   it("escapes HTML in names, titles and links", () => {
@@ -297,6 +301,45 @@ describe("composeRound links", () => {
     expect(text).toContain("🎬 <b>&lt;script&gt;&amp;</b>");
     expect(text).toContain("· A&amp;B ·");
     expect(text).toContain("Acquista: https://cart.example/?a=1&amp;b=2");
+  });
+});
+
+describe("composeRound links for Telegram", () => {
+  const evening = ["20:00", "20:30"].map((time, index) => created(`k${index}`, { cartUrl: `https://cart.example/${index}`, time, startsAt: `2026-12-15T${time}:00` }));
+
+  function telegramLinksOf(events: HuntEvent[], over: Partial<ComposeContext>): string[] {
+    const lines = composeRound(events, context(over))?.telegramText.split("\n") ?? [];
+    return lines.slice(lines.lastIndexOf("") + 1);
+  }
+
+  it("puts everything on one line of words to tap for one showing", () => {
+    expect(telegramLinksOf([created("k1")], { publicUrl: "https://cw.example/" })).toEqual([
+      '<a href="https://cart.example/1">Acquista</a> · <a href="https://cw.example/showings/k1?hunt=abcd1234">Apri sala</a> · <a href="https://cw.example/hunts/abcd1234">Apri caccia</a>',
+    ]);
+  });
+
+  it("gives each showing its line, with the time once, and the hunt the last one", () => {
+    expect(telegramLinksOf(evening, { publicUrl: "https://cw.example" })).toEqual([
+      '<a href="https://cart.example/0">Acquista 20:00</a> · <a href="https://cw.example/showings/k0?hunt=abcd1234">Apri sala</a>',
+      '<a href="https://cart.example/1">Acquista 20:30</a> · <a href="https://cw.example/showings/k1?hunt=abcd1234">Apri sala</a>',
+      '<a href="https://cw.example/hunts/abcd1234">Apri caccia</a>',
+    ]);
+  });
+
+  it("has only the purchase without a public URL", () => {
+    expect(telegramLinksOf(evening, {})).toEqual(['<a href="https://cart.example/0">Acquista 20:00</a>', '<a href="https://cart.example/1">Acquista 20:30</a>']);
+  });
+
+  it("escapes the address", () => {
+    expect(telegramLinksOf([created("k1", { cartUrl: 'https://cart.example/?a="1"&b=2' })], {})).toEqual(['<a href="https://cart.example/?a=&quot;1&quot;&amp;b=2">Acquista</a>']);
+  });
+
+  it.each(["http://192.168.1.20:8790", "http://cinema.local:8080"])("makes a word to tap of %s", (publicUrl) => {
+    expect(telegramLinksOf([created("k1", { seats: null })], { publicUrl })).toEqual([`<a href="${publicUrl}/hunts/abcd1234">Apri caccia</a>`]);
+  });
+
+  it.each(["http://localhost:8080", "http://cinema-watch:8080"])("writes %s in full, since Telegram drops the link of a name without dots", (publicUrl) => {
+    expect(telegramLinksOf([created("k1", { seats: null })], { publicUrl })).toEqual([`Apri caccia: ${publicUrl}/hunts/abcd1234`]);
   });
 });
 
@@ -328,6 +371,15 @@ describe("composeRound size limit", () => {
     expect(shown + omitted).toBe(64);
     expect(lines.slice(-9, -7)).toEqual([`e altri ${omitted}`, ""]);
     expect(lines.slice(-7).map((line) => line.split(":")[0])).toEqual(["Acquista 10", "Acquista 10", "Acquista 10", "Apri sala 10", "Apri sala 10", "Apri sala 10", "Apri caccia"]);
+  });
+
+  it("keeps the text for Telegram within the limit too, addresses included", () => {
+    const text = composeRound(many, context({ publicUrl: "https://cw.example", albumSize: 3 }))?.telegramText ?? "";
+
+    expect(charged(text)).toBeLessThanOrEqual(TEXT_LIMIT);
+    expect(charged(text)).toBeGreaterThan(TEXT_LIMIT - 200);
+    expect(text).toMatch(/^e altri \d+$/m);
+    expect(text.endsWith(">Apri caccia</a>")).toBe(true);
   });
 
   it("counts every line break twice, as Apprise does before splitting a text for Telegram", () => {

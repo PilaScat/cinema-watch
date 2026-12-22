@@ -15,7 +15,7 @@ Versions follow the `vYYYY.MM.N` format. Each section is written before its tag.
 
 - **Alerts on over a hundred services**: Telegram, ntfy, Discord, Gotify, Pushover, email and the others of [Apprise](https://github.com/caronc/apprise), even several at once, in Settings or with the variable `APPRISE_URLS`. Every hunt can add its own. How to write an address is in [docs/notifications.md](docs/notifications.md).
 - **Send test says what went wrong**, destination by destination.
-- **Links instead of buttons**: Buy, Open hall and Open hunt are written at the end of the message, so they work on every service.
+- **Links instead of buttons**: Buy, Open hall and Open hunt are written at the end of the message, so they work on every service. On Telegram they are words to tap, on the others the address is written in full.
 - **Length of the film** in the showings of a film and on the page of a showing. For The Space and UCI also the total with the ads: The Space publishes the end time, UCI says in the description of the film how many minutes after the start it begins. The other circuits do not give it.
 - **Filters by format and language** in a cinema and in the showings of a film, with only the values on the programme. They stay when the day changes, in Show all and in Back.
 - **A ticket moves under Archived as soon as its showing ends**: after the length of the film and 35 minutes of ads, or three hours after the start when the length is not known. It is still deleted after a week.

@@ -43,10 +43,10 @@ describe("public address in alerts", () => {
     const huntId = config.hunts[0]?.id ?? "";
 
     await watcher.tick();
-    const lines = (harness.world.sent[0]?.text ?? "").split("\n");
+    const text = harness.world.sent[0]?.text ?? "";
 
-    expect(lines).toContain(`Apri sala: ${base}/showings/5116-575978?hunt=${huntId}`);
-    expect(lines).toContain(`Apri caccia: ${base}/hunts/${huntId}`);
+    expect(text).toContain(`<a href="${base}/showings/5116-575978?hunt=${huntId}">Apri sala</a>`);
+    expect(text).toContain(`<a href="${base}/hunts/${huntId}">Apri caccia</a>`);
   });
 });
 

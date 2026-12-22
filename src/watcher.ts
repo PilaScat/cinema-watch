@@ -28,7 +28,7 @@ import { HUNT_ID } from "./keys.js";
 import { createLogger, redact, type Logger } from "./log.js";
 import { expiredHistoryKeys, prunedState, releaseTag, versionCheckDue } from "./maintenance.js";
 import type { Config, Hunt, HuntEvent, HuntState, RoundMessage, State } from "./model.js";
-import { composeDigest, composeRound, type DigestEntry } from "./notify.js";
+import { composeDigest, composeRound, plainLink, telegramLink, type DigestEntry } from "./notify.js";
 import { renderPhotos } from "./photos.js";
 import { diffRound, snapshotOf } from "./round.js";
 import { roundEntries } from "./round-log.js";
@@ -573,12 +573,12 @@ export async function createWatcher(options: WatcherOptions): Promise<Watcher> {
     }
     const primary = destinations().addresses;
     const pictures = message.photoKeys.flatMap((key) => photos.get(key) ?? []);
-    return deliveryOf(await apprise.deliver([...new Set([...primary, ...extra])], { text: message.text, pictures }), primary);
+    return deliveryOf(await apprise.deliver([...new Set([...primary, ...extra])], { text: message.text, telegramText: message.telegramText, pictures }), primary);
   }
 
   async function sendTexts(texts: string[]): Promise<Delivery> {
     const deliveries: Delivery[] = [];
-    for (const text of texts) deliveries.push(await send({ text, photoKeys: [] }, new Map()));
+    for (const text of texts) deliveries.push(await send({ text, telegramText: text, photoKeys: [] }, new Map()));
     return { delivered: deliveries.every((delivery) => delivery.delivered), errors: deliveries.flatMap((delivery) => delivery.errors), pictureErrors: [] };
   }
 
@@ -847,10 +847,11 @@ export async function createWatcher(options: WatcherOptions): Promise<Watcher> {
     if (sentRecently("test")) return { ok: false, problems: [copy.errors.sentTooSoon] };
     const { addresses } = destinations();
     if (addresses.length === 0) return { ok: false, problems: [copy.errors.noDestination] };
-    const { test, link, links } = copy.messages;
-    const publicUrl = config.settings.publicUrl;
-    const lines = [test.header, test.body, ...(publicUrl === null ? [] : ["", link(links.openApp, escapeHtml(publicUrl))])];
-    const problems = problemsOf(outcomeOf(await apprise.deliver(addresses, { text: lines.join("\n"), pictures: [] }), (result) => result.error));
+    const { test, links } = copy.messages;
+    const { publicUrl } = config.settings;
+    const textWith = (write: typeof plainLink): string =>
+      [test.header, test.body, ...(publicUrl === null ? [] : ["", write({ label: links.openApp, url: publicUrl })])].join("\n");
+    const problems = problemsOf(outcomeOf(await apprise.deliver(addresses, { text: textWith(plainLink), telegramText: textWith(telegramLink), pictures: [] }), (result) => result.error));
     return { ok: problems.length === 0, problems };
   }
 
