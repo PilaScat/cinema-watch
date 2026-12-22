@@ -22,6 +22,7 @@ Base: `https://myuci---uci-backend-production-nfluwp7wga-oc.a.run.app/api`. Requ
 Each film in the programme carries `slug`, `title`, `poster` and `screens`, a list of objects whose key is the format (`IMAX`, `XL - INFINITY VISION`, `2D`) and whose value is the versions. A version has:
 
 - `language.name` and `duration` (`HH:MM`);
+- `description` of the film, whose last line says how long the ads are ("il film inizia circa 25 minuti dopo l'orario di inizio proiezione comunicato"); `ends_at` of a showing leaves them out;
 - `performances`, with `day` (cinema day), `starts_at` (`AAAA-MM-GG HH:MM:SS`), `actual_start_at` (`HH:MM`), `room` and `cart_link`.
 
 From `cart_link` (`/movies/{film}/acquista/{LocalId}/{EventId}/{PerformanceId}`) the app gets the three identifiers and the purchase link on `ucicinemas.it`. A showing without a `cart_link` in this format is discarded. The allowed slugs are `[a-z0-9-]` and the days are ISO dates: anything else is not sent as a request.

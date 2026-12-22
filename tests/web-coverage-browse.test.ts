@@ -197,7 +197,7 @@ describe("performance page", () => {
 
     const html = await (await instance.request(PERFORMANCE_PAGE)).text();
 
-    expect(html).toContain("SALA 1 IMAX · mar 15/12 20:30 · 2h 20min</p>");
+    expect(html).toContain("SALA 1 IMAX · mar 15/12 20:30 · 2h 20min, 2h 45min con la pubblicità</p>");
     expect(html).toMatch(/<li><span class="[^"]*">14,90\s€<\/span><\/li>/);
     expect(html).toMatch(/<li><span class="[^"]*">Over65 · 11,50\s€<\/span><\/li>/);
     expect(html).toMatch(/<li><span class="[^"]*">Under11 · 11,50\s€<\/span><\/li>/);
@@ -209,7 +209,7 @@ describe("performance page", () => {
 
     const html = await (await instance.request(PERFORMANCE_PAGE)).text();
 
-    expect(html).toContain("SALA 1 IMAX · mar 15/12 20:30 · 2h 20min<");
+    expect(html).toContain("SALA 1 IMAX · mar 15/12 20:30 · 2h 20min, 2h 45min con la pubblicità<");
     expect(html).not.toContain("14,90");
     expect(html).not.toContain("Over65");
   });
