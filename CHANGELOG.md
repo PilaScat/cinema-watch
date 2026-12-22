@@ -14,6 +14,7 @@ Versions follow the `vYYYY.MM.N` format. Each section is written before its tag.
 ### Fixes
 
 - **The preview of the seat map shows the price also when the hall has only one**, as most Webtic cinemas do (Notorious Rovigo among them). It was hidden.
+- **The showings of a film at an 18Tickets cinema open at once.** The page waited for every seat map, one request each 10 seconds: more than a minute with 12 showings. The seat map is now read when it is opened.
 - **On the phone a showing takes two lines**: the name of the hall no longer wraps in a narrow column.
 
 ### Security

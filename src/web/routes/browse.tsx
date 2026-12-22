@@ -5,6 +5,7 @@ import type { HistoryPoint } from "../../history.js";
 import type { HallView, VenueStatus } from "../../watcher.js";
 import type { CatalogMovie, IsoDay, Showing, Theatre } from "../../types.js";
 import type { Settings } from "../../model.js";
+import { chainOfSlug } from "../../circuits/index.js";
 import { byDistance } from "../../distance.js";
 import { localIdOfSlug } from "../../webtic-direct.js";
 import { normalizeTitle } from "../../uci.js";
@@ -290,7 +291,8 @@ export function registerBrowseRoutes(app: Hono<AppEnv>, deps: AppDeps): void {
     const ordered = [...(selected?.[1] ?? [])].sort((a, b) => a.time.localeCompare(b.time) || a.room.localeCompare(b.room));
     const showAll = c.req.query("all") === "1";
     const shown = showAll ? ordered : ordered.slice(0, MAX_SHOWINGS);
-    const views = await Promise.all(shown.slice(0, MAX_SHOWINGS).map((showing) => hallOf(deps, showing.key, undefined, showing.theatreSlug)));
+    const readable = chainOfSlug(slug) === "t18" ? 0 : MAX_SHOWINGS;
+    const views = await Promise.all(shown.slice(0, readable).map((showing) => hallOf(deps, showing.key, undefined, showing.theatreSlug)));
     const title = group?.title ?? movie;
     const huntQuery = queryString({ theatre: slug, movie });
     return renderPage(c, deps, {
@@ -320,7 +322,7 @@ export function registerBrowseRoutes(app: Hono<AppEnv>, deps: AppDeps): void {
                     previewUrl={`/showings/${showing.key}/preview?${queryString({ theatre: slug })}`}
                     showing={showing}
                     version={versions.size > 1 ? showing.movie.title : undefined}
-                    analysis={index < MAX_SHOWINGS ? (views[index]?.analysis ?? null) : undefined}
+                    analysis={index < readable ? (views[index]?.analysis ?? null) : undefined}
                     price={views[index] ? lowestPrice(views[index]) : null}
                   />
                 ))}
