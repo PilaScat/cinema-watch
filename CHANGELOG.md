@@ -6,7 +6,7 @@ Versions follow the `vYYYY.MM.N` format. Each section is written before its tag.
 
 ### Before updating
 
-- **The Telegram bot is replaced by Apprise.** The token and the chats already saved become destinations on their own at the first start, and the alerts keep arriving in the same chats. The bot only writes now: the buttons Refresh now, Mute for 24 h and Bought and the command `/refresh` are gone. The first two are on the home of the web UI, Bought on the page of the hunt.
+- **The Telegram bot is replaced by Apprise.** The token and the chats already saved become destinations on their own at the first start, and the alerts keep arriving in the same chats. The bot only writes now: the buttons Refresh now, Mute for 24 h and Bought and the command `/refresh` are gone. All three are on the page of the hunt, where Open hunt leads.
 - **`config.json` moves to version 6.** It migrates on its own and the old file stays next to it as `config.json.bak-v5`. v2026.12.2 and older refuse a version 6 file, and start without the saved tickets: copy the data folder before updating. How to go back is in [docs/operations.md](docs/operations.md#going-back-to-the-previous-version).
 - **A token in Settings with the chat in `TELEGRAM_CHAT_ID`, or the opposite, no longer works**: the two are read together from the same place. In that case add `tgram://TOKEN/CHAT` in Settings.
 - **`/api/status`**: `telegramConfigured` is now `notificationsConfigured`.

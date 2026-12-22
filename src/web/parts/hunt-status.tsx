@@ -1,12 +1,13 @@
 import type { Hunt, HuntState } from "../../model.js";
 import { ActionForm, Badge, Button, Card, LinkButton, PreviewButton, PreviewPanel, Rows, TextLink } from "../components.js";
 import { copy, formatDay, localized } from "../i18n.js";
+import { RoundActions } from "./hunt-actions.js";
 
 const ui = localized((all) => all.ui.hunts);
 const common = localized((all) => all.ui.common);
 
 
-export function StatusCards(props: { hunt: Hunt; state: HuntState | undefined; theatreNames: Record<string, string> }) {
+export function StatusCards(props: { hunt: Hunt; state: HuntState | undefined; theatreNames: Record<string, string>; now: number }) {
   const { hunt } = props;
   const showings = Object.values(props.state?.showings ?? {}).sort((a, b) => a.startsAt.localeCompare(b.startsAt));
   const pending = props.state?.pendingMovieSlugs ?? [];
@@ -17,6 +18,7 @@ export function StatusCards(props: { hunt: Hunt; state: HuntState | undefined; t
         title={ui.sections.status}
         actions={
           <>
+            <RoundActions hunt={hunt} state={props.state} now={props.now} muteSize="sm" />
             <ActionForm action={`/hunts/${hunt.id}/send`}>
               <Button label={ui.actions.send} icon="send" size="sm" variant="outline" />
             </ActionForm>

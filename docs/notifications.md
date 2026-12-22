@@ -48,7 +48,7 @@ For each hunt, a round with news produces two parts, in this order:
 |---|---|
 | Buy | The purchase page of the circuit. One per seat map, up to 3; with more than one each has its time, and its day if the days differ |
 | Open hall | The page of the showing in the web UI, with the good zone of the hunt. One per seat map, up to 3 |
-| Open hunt | The page of the hunt, with Bought; Refresh now and Mute for 24 h are on the home |
+| Open hunt | The page of the hunt, with Refresh now, Mute for 24 h and Bought |
 
 On Telegram the links are words to tap, with one line for each showing; the other services get the addresses written in full, since many of them show plain text. Telegram drops the link of a host without dots, such as `http://localhost:8080` or `http://cinema-watch:8080`: there the address is written in full too.
 

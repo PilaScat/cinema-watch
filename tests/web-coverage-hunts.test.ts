@@ -303,6 +303,37 @@ describe("hunt form when the cinemas cannot be read", () => {
 });
 
 describe("hunt status cards", () => {
+  it("refreshes and mutes the hunt from its page, and comes back to it", async () => {
+    const { instance, huntId, watcher } = await createWebApp(harness);
+    const page = `/hunts/${huntId}`;
+    const from = { origin: "http://localhost", referer: `http://localhost${page}` };
+
+    const before = await (await instance.request(page)).text();
+    const refreshed = await instance.request(`${page}/refresh`, post([], from));
+    const muted = await instance.request(`${page}/mute`, post([], from));
+    const after = await (await instance.request(page)).text();
+
+    expect(before).toContain(`action="${page}/refresh"`);
+    expect(before).toMatch(/<span data-label="true">Silenzia 24 h<\/span>/);
+    expect([refreshed.headers.get("location"), muted.headers.get("location")]).toEqual([page, page]);
+    expect(watcher.state().hunts[huntId]?.lastRun?.ok).toBe(true);
+    expect(after).toMatch(/<span data-label="true">Riattiva<\/span>/);
+    expect(after).not.toContain(`action="${page}/mute"`);
+  });
+
+  it.each([
+    ["paused", { enabled: false }],
+    ["archived", { archivedAt: "2026-11-30T10:00:00.000Z" }],
+  ])("has nothing to refresh or mute for a hunt that is %s", async (_state, change) => {
+    const { instance, huntId } = await createWebApp(harness, { mutate: (config) => Object.assign(config.hunts[0] ?? {}, change) });
+
+    const html = await (await instance.request(`/hunts/${huntId}`)).text();
+
+    expect(html).toContain(`action="/hunts/${huntId}/send"`);
+    expect(html).not.toContain(`action="/hunts/${huntId}/refresh"`);
+    expect(html).not.toContain(`action="/hunts/${huntId}/mute"`);
+  });
+
   it("says the seats were not read for showings found while Webtic was down, and offers no hall to pick", async () => {
     const { instance, watcher, huntId } = await createWebApp(harness);
     harness.world.failHost(WEBTIC_HOST, 500);
