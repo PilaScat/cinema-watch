@@ -515,8 +515,8 @@ export const en = {
     separator: SEPARATOR,
     link: (label: string, url: string): string => `${label}: ${url}`,
     links: {
-      buy: (time: string | null): string => (time === null ? "Buy" : `Buy ${time}`),
-      openHall: (time: string | null): string => (time === null ? "Open hall" : `Open hall ${time}`),
+      buy: (when: string | null): string => (when === null ? "Buy" : `Buy ${when}`),
+      openHall: (when: string | null): string => (when === null ? "Open hall" : `Open hall ${when}`),
       openHunt: "Open hunt",
       openApp: "Open cinema-watch",
     },

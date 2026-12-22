@@ -46,7 +46,7 @@ For each hunt, a round with news produces two parts, in this order:
 
 | Link | Where it goes |
 |---|---|
-| Buy | The purchase page of the circuit. One per seat map, up to 3, with the time if there is more than one |
+| Buy | The purchase page of the circuit. One per seat map, up to 3; with more than one each has its time, and its day if the days differ |
 | Open hall | The page of the showing in the web UI, with the good zone of the hunt. One per seat map, up to 3 |
 | Open hunt | The page of the hunt, with Bought; Refresh now and Mute for 24 h are on the home |
 

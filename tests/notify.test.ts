@@ -263,6 +263,19 @@ describe("composeRound links", () => {
     ]);
   });
 
+  it("writes the day too when the linked showings are on different days", () => {
+    const late = { time: "23:10", startsAt: "2026-12-15T23:10:00" };
+    const events = [created("k1", late), created("k2", { ...late, day: "2026-12-16", startsAt: "2026-12-16T23:10:00", cartUrl: "https://cart.example/2" })];
+
+    expect(linksOf(composeRound(events, context({ publicUrl: "https://cw.example" })))).toEqual([
+      "Acquista mar 15/12 23:10: https://cart.example/1",
+      "Acquista mer 16/12 23:10: https://cart.example/2",
+      "Apri sala mar 15/12 23:10: https://cw.example/showings/k1?hunt=abcd1234",
+      "Apri sala mer 16/12 23:10: https://cw.example/showings/k2?hunt=abcd1234",
+      "Apri caccia: https://cw.example/hunts/abcd1234",
+    ]);
+  });
+
   it("has no seat map and no purchase link when the seat map is missing", () => {
     expect(composeRound([created("k1", { seats: null })], context())).toEqual({
       text: "🎬 <b>Dune IMAX</b>\n\n<b>Nuovi spettacoli</b>\nmar 15/12 20:30 · Torino Lingotto · Sala 3 · IMAX · pianta non disponibile",

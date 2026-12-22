@@ -522,8 +522,8 @@ export const it: Copy = {
     separator: SEPARATOR,
     link: (label: string, url: string): string => `${label}: ${url}`,
     links: {
-      buy: (time: string | null): string => (time === null ? "Acquista" : `Acquista ${time}`),
-      openHall: (time: string | null): string => (time === null ? "Apri sala" : `Apri sala ${time}`),
+      buy: (when: string | null): string => (when === null ? "Acquista" : `Acquista ${when}`),
+      openHall: (when: string | null): string => (when === null ? "Apri sala" : `Apri sala ${when}`),
       openHunt: "Apri caccia",
       openApp: "Apri cinema-watch",
     },
