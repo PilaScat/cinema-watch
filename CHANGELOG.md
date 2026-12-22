@@ -2,12 +2,12 @@
 
 Versions follow the `vYYYY.MM.N` format. Each section is written before its tag. Sections up to v2026.10.15 are in Italian, as they were released; the later ones are in English.
 
-## v2026.12.4
+## v2026.12.3
 
 ### Before updating
 
 - **The Telegram bot is replaced by Apprise.** The token and the chats already saved become destinations on their own at the first start, and the alerts keep arriving in the same chats. The bot only writes now: the buttons Refresh now, Mute for 24 h and Bought and the command `/refresh` are gone. The first two are on the home of the web UI, Bought on the page of the hunt.
-- **`config.json` moves to version 6.** It migrates on its own and the old file stays next to it as `config.json.bak-v5`. v2026.12.3 and older refuse a version 6 file: copy the data folder before updating. How to go back is in [docs/operations.md](docs/operations.md#going-back-to-the-previous-version).
+- **`config.json` moves to version 6.** It migrates on its own and the old file stays next to it as `config.json.bak-v5`. v2026.12.2 and older refuse a version 6 file, and start without the saved tickets: copy the data folder before updating. How to go back is in [docs/operations.md](docs/operations.md#going-back-to-the-previous-version).
 - **A token in Settings with the chat in `TELEGRAM_CHAT_ID`, or the opposite, no longer works**: the two are read together from the same place. In that case add `tgram://TOKEN/CHAT` in Settings.
 - **`/api/status`**: `telegramConfigured` is now `notificationsConfigured`.
 
@@ -16,26 +16,17 @@ Versions follow the `vYYYY.MM.N` format. Each section is written before its tag.
 - **Alerts on over a hundred services**: Telegram, ntfy, Discord, Gotify, Pushover, email and the others of [Apprise](https://github.com/caronc/apprise), even several at once, in Settings or with the variable `APPRISE_URLS`. Every hunt can add its own. How to write an address is in [docs/notifications.md](docs/notifications.md).
 - **Send test says what went wrong**, destination by destination.
 - **Links instead of buttons**: Buy, Open hall and Open hunt are written at the end of the message, so they work on every service.
+- **Length of the film** in the showings of a film and on the page of a showing. For The Space and UCI also the total with the ads: The Space publishes the end time, UCI says in the description of the film how many minutes after the start it begins. The other circuits do not give it.
+- **Filters by format and language** in a cinema and in the showings of a film, with only the values on the programme. They stay when the day changes, in Show all and in Back.
+- **A ticket moves under Archived as soon as its showing ends**: after the length of the film and 35 minutes of ads, or three hours after the start when the length is not known. It is still deleted after a week.
+- **Reduced prices** on the page of a showing, for UCI and the Webtic cinemas that publish them (Under 12, Over 65, myUCI…).
+- **The lowest full price of each showing** in the list of a film, for every circuit that gives it.
 
 ### Changes
 
 - The text of an alert arrives before the seat maps, which no longer have a caption: a service that refuses pictures still gets the alert.
 - An alert is delivered when one of the main destinations takes it; the ones that failed are in the log.
 - Export with credentials and Export without credentials take the place of Export with token and without. Without `UI_PASSWORD` the addresses are always left out.
-
-### Project
-
-- The image carries Python 3.14 and Apprise 2.4.0, pinned with their hashes: it goes from 165 to 221 MB. Dependabot follows them too.
-
-## v2026.12.3
-
-### New
-
-- **Length of the film** in the showings of a film and on the page of a showing. For The Space and UCI also the total with the ads: The Space publishes the end time, UCI says in the description of the film how many minutes after the start it begins. The other circuits do not give it.
-- **Filters by format and language** in a cinema and in the showings of a film, with only the values on the programme. They stay when the day changes, in Show all and in Back.
-- **A ticket moves under Archived as soon as its showing ends**: after the length of the film and 35 minutes of ads, or three hours after the start when the length is not known. It is still deleted after a week. Going back to an older version loses the saved tickets, unless `tickets.json` is copied first.
-- **Reduced prices** on the page of a showing, for UCI and the Webtic cinemas that publish them (Under 12, Over 65, myUCI…).
-- **The lowest full price of each showing** in the list of a film, for every circuit that gives it.
 
 ### Fixes
 
@@ -49,6 +40,7 @@ Versions follow the `vYYYY.MM.N` format. Each section is written before its tag.
 
 ### Project
 
+- The image carries Python 3.14 and Apprise 2.4.0, pinned with their hashes: it goes from 165 to 221 MB. Dependabot follows them too.
 - **`hono` 5.0.3 and `@hono/node-server` 2.1.12.** The signature of the session cookie now covers its name too: with `UI_PASSWORD` set, everyone signed in has to sign in again once after the update.
 - The image starts from Alpine 3.25. Development tools updated.
 - Mutation tests no longer draw the pictures of the halls, and cover `src/webtic.ts` too.
