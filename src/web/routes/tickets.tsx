@@ -185,7 +185,7 @@ export function registerTicketsRoutes(app: Hono<AppEnv>, deps: AppDeps): void {
   app.get("/tickets", async (c) => {
     const tickets = await watcher.tickets.list();
     const current = tickets.filter((ticket) => !finished(ticket, now()));
-    const archived = tickets.filter((ticket) => finished(ticket, now())).reverse();
+    const archived = tickets.filter((ticket) => finished(ticket, now())).sort((a, b) => showtimeOf(b) - showtimeOf(a));
     const walletReady = watcher.config().settings.wallet !== null;
     const notice = noticeOf(c);
     return renderPage(c, deps, {

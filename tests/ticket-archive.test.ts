@@ -131,7 +131,7 @@ describe("archived tickets", () => {
 
   it("move under Archived when the showing ends, the latest first, and stay there a week", async () => {
     const { instance, watcher } = await createWebApp(harness);
-    await save([ticket, { ...ticket, id: "secondsecond", time: "21:00", code: "B" }, { ...ticket, id: "laterlaterla", day: "2026-12-26", code: "C" }]);
+    await save([ticket, { ...ticket, id: "sameshowings", seat: "10", code: "D" }, { ...ticket, id: "secondsecond", time: "21:00", code: "B" }, { ...ticket, id: "laterlaterla", day: "2026-12-26", code: "C" }]);
     await watcher.tick();
     const sections = async (): Promise<string[][]> => {
       const html = await (await instance.request("/tickets")).text();
@@ -140,11 +140,11 @@ describe("archived tickets", () => {
     };
 
     harness.set(STARTS + 175 * MINUTE - 1);
-    expect(await sections()).toEqual([[ticket.id, "secondsecond", "laterlaterla"], []]);
+    expect(await sections()).toEqual([[ticket.id, "sameshowings", "secondsecond", "laterlaterla"], []]);
     harness.set(STARTS + 175 * MINUTE);
-    expect(await sections()).toEqual([["secondsecond", "laterlaterla"], [ticket.id]]);
+    expect(await sections()).toEqual([["secondsecond", "laterlaterla"], [ticket.id, "sameshowings"]]);
     harness.set(STARTS + 205 * MINUTE);
-    expect(await sections()).toEqual([["laterlaterla"], ["secondsecond", ticket.id]]);
+    expect(await sections()).toEqual([["laterlaterla"], ["secondsecond", ticket.id, "sameshowings"]]);
     expect(await (await instance.request("/tickets")).text()).toContain("Archiviati</summary>");
     harness.set(STARTS + 7 * 24 * HOUR + 30 * MINUTE + 1);
     expect(await sections()).toEqual([["laterlaterla"], []]);
