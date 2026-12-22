@@ -129,7 +129,7 @@ A release is an annotated tag `vAAAA.MM.N`, which starts `release.yml`: verifica
 | `PGID` | `100` | Group that owns the data folder and runs the app. |
 | `PORT` | `8790` | Port of the web UI. |
 | `DATA_DIR` | `/data` | Folder for configuration, state, seat maps, trend and log. |
-| `UI_PASSWORD` | empty | Password of the web UI. Empty: no password, whoever reaches the port changes the settings, and the destinations stay out of the export. It must be set if the port is reachable from outside the home network. |
+| `UI_PASSWORD` | empty | Password of the web UI. Empty: no password, whoever reaches the port changes the settings, and the credentials stay out of the export. It must be set if the port is reachable from outside the home network. |
 | `TRUST_PROXY` | empty | With `1` the app takes the client IP from the last value of `X-Forwarded-For`, the one added by the proxy, for the lockout of login attempts. Needed only with the password, behind a reverse proxy. |
 | `APPRISE_URLS` | empty | Destinations of the alerts, separated by a space or a comma. Used only if Settings has none. |
 | `TELEGRAM_TOKEN`, `TELEGRAM_CHAT_ID` | empty | Bot token and chat of a single Telegram destination. Used only together, if Settings and `APPRISE_URLS` have none. |

@@ -443,7 +443,7 @@ export const en = {
         fail: "Sending the test failed.",
       },
       backup: {
-        withoutPassword: "Without UI_PASSWORD the destinations stay out of the export.",
+        withoutPassword: "Without UI_PASSWORD the credentials stay out of the export.",
         config: "Configuration",
         configHint: "Paste the JSON or choose a file",
         file: "File",

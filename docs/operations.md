@@ -65,7 +65,7 @@ The backup is a copy of the data folder (`/data` in the container). Writes are a
 
 Seat maps are downloaded again on their own; without `history/` the trend starts from zero. To restore, put the folder back in its place with `config.json` at `600` permissions; the container fixes the owner at start.
 
-`config.json` can also be exported from Settings, Export and import section, with Export without credentials or Export with credentials: the addresses of the destinations and the Google Wallet key. Without `UI_PASSWORD` the addresses are left out of both. The import validates the whole file before replacing the configuration (limit 1 MB); a file without credentials keeps the current ones, those of each hunt too. If `config.json` is not valid at start, the app does not overwrite it: it makes a copy `config.json.bak-<code>` and asks to fix or delete it.
+`config.json` can also be exported from Settings, Export and import section, with Export without credentials or Export with credentials: the addresses of the destinations and the Google Wallet key. Without `UI_PASSWORD` there is only the one without credentials. The import validates the whole file before replacing the configuration (limit 1 MB); a file without credentials keeps the current ones, those of each hunt too. If `config.json` is not valid at start, the app does not overwrite it: it makes a copy `config.json.bak-<code>` and asks to fix or delete it.
 
 ## Turning off or archiving a hunt
 

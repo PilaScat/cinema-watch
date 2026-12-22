@@ -285,14 +285,14 @@ describe("Google Wallet credentials", () => {
     const { config } = await createWebApp(harness, { mutate: (settings) => (settings.settings.wallet = wallet) });
     const { wallet: dropped, ...oldSettings } = config.settings;
 
-    const exported = exportConfig(config, { addresses: false, wallet: false });
+    const exported = exportConfig(config, { credentials: false });
     const imported = importConfig(config, exported);
     const migrated = parseConfig({ ...config, schemaVersion: 4, settings: oldSettings });
     const badKey = parseConfig({ ...config, settings: { ...config.settings, wallet: { ...wallet, privateKey: "nope" } } });
 
     expect(dropped).toEqual(wallet);
     expect(exported).not.toContain("PRIVATE KEY");
-    expect(exportConfig(config, { addresses: false, wallet: true })).toContain("PRIVATE KEY");
+    expect(exportConfig(config, { credentials: true })).toContain("PRIVATE KEY");
     expect(imported.ok ? imported.config.settings.wallet : null).toEqual(wallet);
     expect(migrated.ok ? migrated.config.settings.wallet : "failed").toBeNull();
     expect(badKey.ok ? [] : issueLines(badKey.issues, copy.validation)).toEqual(["settings.wallet.privateKey: chiave privata in formato PEM"]);

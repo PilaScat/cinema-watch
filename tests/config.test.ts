@@ -492,8 +492,8 @@ describe("home and radius", () => {
 describe("exportConfig and importConfig", () => {
   const LF = String.fromCharCode(10);
 
-  const ALL = { addresses: true, wallet: true };
-  const NOTHING = { addresses: false, wallet: false };
+  const ALL = { credentials: true };
+  const NOTHING = { credentials: false };
   const WALLET = { issuerId: "3388000000022222222", clientEmail: "cw@example.iam.gserviceaccount.com", privateKey: "-----BEGIN PRIVATE KEY-----\nQUJD\n-----END PRIVATE KEY-----\n" };
 
   function withSecrets(address: string, wallet: Config["settings"]["wallet"] = null): Config {
@@ -516,14 +516,10 @@ describe("exportConfig and importConfig", () => {
     expect(config).toEqual(withSecrets(MINE, WALLET));
   });
 
-  it("exports only what is asked", () => {
+  it("exports the addresses and the Google key when asked", () => {
     const config = withSecrets(MINE, WALLET);
 
     expect(JSON.parse(exportConfig(config, ALL))).toEqual(config);
-    expect(exportConfig(config, { addresses: false, wallet: true })).toContain("PRIVATE KEY");
-    expect(exportConfig(config, { addresses: false, wallet: true })).not.toContain(TOKEN);
-    expect(exportConfig(config, { addresses: true, wallet: false })).toContain(TOKEN);
-    expect(exportConfig(config, { addresses: true, wallet: false })).not.toContain("PRIVATE KEY");
   });
 
   it("keeps the current addresses and key when the file has none, hunt by hunt", () => {

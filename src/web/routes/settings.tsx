@@ -323,7 +323,7 @@ function SettingsPage(props: {
         <Card title={ui.sections.backup}>
           <div class="mb-4 flex flex-wrap gap-2">
             <LinkButton href="/settings/export?credentials=0" label={ui.actions.exportWithout} icon="download" variant="outline" />
-            <LinkButton href="/settings/export?credentials=1" label={ui.actions.exportWith} icon="download" variant="outline" />
+            {props.hasPassword ? <LinkButton href="/settings/export?credentials=1" label={ui.actions.exportWith} icon="download" variant="outline" /> : null}
           </div>
           {props.hasPassword ? null : <p class="mb-4 text-xs text-muted">{ui.backup.withoutPassword}</p>}
           <form method="post" action="/settings/import" enctype="multipart/form-data" class="flex flex-col gap-4">
@@ -419,8 +419,7 @@ export function registerSettingsRoutes(app: Hono<AppEnv>, deps: AppDeps): void {
   });
 
   app.get("/settings/export", (c) => {
-    const complete = c.req.query("credentials") === "1";
-    const text = watcher.exportConfig({ addresses: complete && hasPassword, wallet: complete });
+    const text = watcher.exportConfig({ credentials: hasPassword && c.req.query("credentials") === "1" });
     return c.body(text, 200, {
       "content-type": "application/json; charset=utf-8",
       "content-disposition": `attachment; filename="${EXPORT_NAME}"`,

@@ -445,7 +445,7 @@ export const it: Copy = {
         fail: "Invio della prova non riuscito.",
       },
       backup: {
-        withoutPassword: "Senza UI_PASSWORD le destinazioni restano fuori dall'esportazione.",
+        withoutPassword: "Senza UI_PASSWORD le credenziali restano fuori dall'esportazione.",
         config: "Configurazione",
         configHint: "Incollare il JSON o scegliere un file",
         file: "File",

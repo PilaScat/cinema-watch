@@ -35,7 +35,7 @@ describe("watcher services for the web UI", () => {
   it("exports without the addresses and imports keeping the current ones", async () => {
     const config = await harness.seed();
     const watcher = await harness.watcher();
-    const exported = watcher.exportConfig({ addresses: false, wallet: false });
+    const exported = watcher.exportConfig({ credentials: false });
     const changed = JSON.parse(exported) as typeof config;
     changed.settings.albumSize = 5;
 

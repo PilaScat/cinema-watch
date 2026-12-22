@@ -26,7 +26,7 @@ Versions follow the `vYYYY.MM.N` format. Each section is written before its tag.
 
 - The text of an alert arrives before the seat maps, which no longer have a caption: a service that refuses pictures still gets the alert.
 - An alert is delivered when one of the main destinations takes it; the ones that failed are in the log.
-- Export with credentials and Export without credentials take the place of Export with token and without. Without `UI_PASSWORD` the addresses are always left out.
+- Export with credentials and Export without credentials take the place of Export with token and without. Without `UI_PASSWORD` the credentials, the Google Wallet key included, are always left out.
 
 ### Fixes
 
