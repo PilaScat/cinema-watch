@@ -86,7 +86,7 @@ export function DayTabs(props: { days: Array<{ day: string; label: string }>; se
   );
 }
 
-export function ShowingRow(props: { href: string; previewUrl: string; showing: Showing; analysis: SeatAnalysis | null | undefined; version?: string }) {
+export function ShowingRow(props: { href: string; previewUrl: string; showing: Showing; analysis: SeatAnalysis | null | undefined; price?: string | null; version?: string }) {
   const ui = copy.ui.theatres;
   const { showing, analysis } = props;
   return (
@@ -99,6 +99,7 @@ export function ShowingRow(props: { href: string; previewUrl: string; showing: S
         {props.version ? <span class="text-sm text-muted">{props.version}</span> : null}
       </a>
       <span class="flex flex-wrap items-center gap-x-4 text-sm">
+        {props.price ? <span>{props.price}</span> : null}
         {analysis ? (
           <>
             <span>{ui.free(analysis.free)}</span>
@@ -120,15 +121,15 @@ export function ShowingRow(props: { href: string; previewUrl: string; showing: S
   );
 }
 
-export function HallPreview(props: { dark: string; light: string; analysis: SeatAnalysis; best: string[]; tiers: string[] }) {
+export function HallPreview(props: { dark: string; light: string; analysis: SeatAnalysis; best: string[]; prices: string[] }) {
   const ui = copy.ui.theatres;
   return (
     <div class="mt-3 rounded-lg border border-border bg-background p-3">
       <p class="mb-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
         <span>{ui.free(props.analysis.free)}</span>
         <span class={props.analysis.freeInZone > 0 ? "font-semibold text-gold" : "text-muted"}>{ui.freeGood(props.analysis.freeInZone)}</span>
-        {props.tiers.map((tier) => (
-          <span class="text-muted">{tier}</span>
+        {props.prices.map((price) => (
+          <span class="text-muted">{price}</span>
         ))}
       </p>
       <HallPair dark={props.dark} light={props.light} />

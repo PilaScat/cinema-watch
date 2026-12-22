@@ -198,7 +198,9 @@ describe("performance page", () => {
     const html = await (await instance.request(PERFORMANCE_PAGE)).text();
 
     expect(html).toContain("SALA 1 IMAX · mar 15/12 20:30 · 2h 20min</p>");
-    expect(html).toMatch(/<li><span class="[^"]*">da 14,90\s€<\/span><\/li>/);
+    expect(html).toMatch(/<li><span class="[^"]*">14,90\s€<\/span><\/li>/);
+    expect(html).toMatch(/<li><span class="[^"]*">Over65 11,50\s€<\/span><\/li>/);
+    expect(html).toMatch(/<li><span class="[^"]*">Under11 11,50\s€<\/span><\/li>/);
   });
 
   it("leaves the price out of the heading when Webtic gives none", async () => {
@@ -208,7 +210,8 @@ describe("performance page", () => {
     const html = await (await instance.request(PERFORMANCE_PAGE)).text();
 
     expect(html).toContain("SALA 1 IMAX · mar 15/12 20:30 · 2h 20min<");
-    expect(html).not.toContain("da 14,90");
+    expect(html).not.toContain("14,90");
+    expect(html).not.toContain("Over65");
   });
 
   it("charts the trend and the history of a showing that was followed", async () => {

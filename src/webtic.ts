@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { ApiShapeError } from "./errors.js";
 import { hallKey } from "./keys.js";
-import type { Hall, Occupancy, PerformanceInfo, PriceTier, Seat } from "./types.js";
+import type { Hall, Occupancy, PerformanceInfo, PriceReduction, PriceTier, Seat } from "./types.js";
 
 export const HALL_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
@@ -36,7 +36,11 @@ export const sectorPriceSchema = z.object({
 
 export type SectorPrices = z.infer<typeof sectorPriceSchema>;
 
+type TicketPrice = z.infer<typeof priceSchema>;
+
 const FULL_PRICE_TYPE = 1;
+const TARIFF_WORDS = ["TOP", "WEB"];
+const WORDS_OF_THE_SALE = /\b(?:TOP|WEB|CLAS|PLUS|VIP)\b/gi;
 
 function capitalized(text: string): string {
   return text.charAt(0).toUpperCase() + text.slice(1).toLowerCase();
@@ -46,12 +50,48 @@ function inCents(price: number): number {
   return Math.round(price * 100) / 100;
 }
 
-function tierPrice(sector: SectorPrices): number | null {
-  const prices = (sector.Prices ?? []).filter((price) => (price.TotalPrice ?? 0) > 0);
-  const full = prices.filter((price) => price.PriceType === FULL_PRICE_TYPE).flatMap((price) => price.TotalPrice ?? []);
-  const all = prices.flatMap((price) => price.TotalPrice ?? []);
-  const chosen = full.length > 0 ? full : all;
-  return chosen.length > 0 ? inCents(Math.max(...chosen)) : null;
+function amountOf(price: TicketPrice): number {
+  return inCents(price.TotalPrice ?? 0);
+}
+
+function fullPrice(sector: SectorPrices): TicketPrice | null {
+  const prices = (sector.Prices ?? []).filter((price) => amountOf(price) > 0);
+  const full = prices.filter((price) => price.PriceType === FULL_PRICE_TYPE);
+  const [highest] = (full.length > 0 ? full : prices).sort((a, b) => amountOf(b) - amountOf(a));
+  return highest ?? null;
+}
+
+function tariffOf(price: TicketPrice): string[] {
+  const words = (price.PriceDescription ?? "").toUpperCase().split(/[^A-Z0-9]+/);
+  return TARIFF_WORDS.filter((word) => words.includes(word));
+}
+
+function reducedPrices(sector: SectorPrices): TicketPrice[] {
+  const full = fullPrice(sector);
+  if (full === null) return [];
+  const cheaper = (sector.Prices ?? []).filter((price) => amountOf(price) > 0 && amountOf(price) < amountOf(full));
+  const sameTariff = cheaper.filter((price) => tariffOf(full).every((word) => tariffOf(price).includes(word)));
+  return sameTariff.length > 0 ? sameTariff : cheaper;
+}
+
+function reductionName(price: TicketPrice): string {
+  const name = (price.PriceDescription ?? "")
+    .replace(WORDS_OF_THE_SALE, " ")
+    .replace(/\s+/g, " ")
+    .replace(/ (?=[:;,.])/g, "")
+    .replace(/^[-:;, ]+|[-:;, ]+$/g, "");
+  return /\p{Ll}/u.test(name) ? name : capitalized(name);
+}
+
+export function priceReductions(sectors: SectorPrices[]): PriceReduction[] {
+  const amounts = new Map<string, Set<number>>();
+  for (const price of sectors.flatMap(reducedPrices)) {
+    const name = reductionName(price);
+    if (name !== "") amounts.set(name, (amounts.get(name) ?? new Set<number>()).add(amountOf(price)));
+  }
+  return [...amounts]
+    .map(([name, prices]) => ({ name, price: Math.min(...prices), varies: prices.size > 1 }))
+    .sort((a, b) => a.price - b.price || a.name.localeCompare(b.name, "it"));
 }
 
 function sectorLabel(sector: SectorPrices): string {
@@ -69,9 +109,10 @@ function tierName(sector: SectorPrices): string {
 export function priceTiers(sectors: SectorPrices[]): PriceTier[] {
   const tiers = new Map<string, PriceTier>();
   for (const sector of sectors) {
-    const price = tierPrice(sector);
+    const full = fullPrice(sector);
     const id = sector.SectorId ?? "";
-    if (id === "" || price === null) continue;
+    if (id === "" || full === null) continue;
+    const price = amountOf(full);
     const known = tiers.get(id);
     if (!known || price < known.price) tiers.set(id, { sector: id, name: tierName(sector), price });
   }
