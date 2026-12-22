@@ -2,6 +2,7 @@ import type { Hono } from "hono";
 import type { Hunt, HuntState } from "../../model.js";
 import { backTo, renderPage, type AppDeps, type AppEnv } from "../app.js";
 import { ActionForm, Badge, Button, Card, cx, displayClass, Empty, LinkButton, Notice, PageHeader, type Tone } from "../components.js";
+import { RoundActions } from "../parts/hunt-actions.js";
 import { windowEnded } from "../../watcher-rules.js";
 import { copy, formatDay, formatTime } from "../i18n.js";
 
@@ -28,7 +29,6 @@ function HuntCard(props: { hunt: Hunt; state: HuntState | undefined; theatres: R
   const showings = Object.values(state?.showings ?? {});
   const withSeats = showings.filter((showing) => showing.seats?.ok === true).length;
   const badge = stateBadge(hunt, state, now);
-  const muted = state?.mutedUntil !== undefined && state.mutedUntil !== null && state.mutedUntil > now;
   const pending = state?.pendingMovieSlugs.length ?? 0;
   const active = hunt.enabled && hunt.archivedAt === null;
   return (
@@ -46,16 +46,7 @@ function HuntCard(props: { hunt: Hunt; state: HuntState | undefined; theatres: R
           </p>
         </div>
         <div class="flex flex-wrap items-center gap-2">
-          {active ? (
-            <ActionForm action={`/hunts/${hunt.id}/refresh`}>
-              <Button label={actions.refresh} icon="refreshCw" size="sm" />
-            </ActionForm>
-          ) : null}
-          {active ? (
-            <ActionForm action={`/hunts/${hunt.id}/${muted ? "resume" : "mute"}`}>
-              <Button label={muted ? actions.resume : actions.mute} icon={muted ? "bell" : "bellOff"} size="icon" variant="outline" />
-            </ActionForm>
-          ) : null}
+          <RoundActions hunt={hunt} state={state} now={now} muteSize="icon" />
           {hunt.archivedAt !== null ? (
             <ActionForm action={`/hunts/${hunt.id}/restore`}>
               <Button label={ui.restore} icon="refreshCw" size="sm" variant="outline" />

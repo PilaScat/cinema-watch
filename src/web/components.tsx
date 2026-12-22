@@ -71,7 +71,7 @@ export function Card(props: { title?: string; actions?: Child; children?: Child;
       {props.title || props.actions ? (
         <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
           {props.title ? <h2 class={displayClass}>{props.title}</h2> : <span />}
-          {props.actions ? <div class="flex items-center gap-2">{props.actions}</div> : null}
+          {props.actions ? <div class="flex flex-wrap items-center gap-2">{props.actions}</div> : null}
         </div>
       ) : null}
       {props.children}

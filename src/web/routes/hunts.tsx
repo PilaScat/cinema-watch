@@ -68,7 +68,7 @@ export function registerHuntsRoutes(app: Hono<AppEnv>, deps: AppDeps): void {
           ) : null}
           {hunt ? (
             <div class="mb-4 flex flex-col gap-4">
-              <StatusCards hunt={hunt} state={watcher.state().hunts[hunt.id]} theatreNames={theatreNames} />
+              <StatusCards hunt={hunt} state={watcher.state().hunts[hunt.id]} theatreNames={theatreNames} now={(deps.now ?? Date.now)()} />
             </div>
           ) : null}
           <HuntFormBody
