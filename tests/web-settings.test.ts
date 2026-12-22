@@ -1,10 +1,10 @@
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { addressId } from "../src/apprise-address.js";
 import type { Config } from "../src/model.js";
 import { createApp } from "../src/web/app.js";
 import { FAKE_TOKEN } from "./support/fake-world.js";
-import { createHarness, PRIMARY_CHAT, type Harness } from "./support/harness.js";
-import { fakeBotToken } from "./support/tokens.js";
+import { createHarness, PRIMARY, type Harness } from "./support/harness.js";
 import { createWebApp, scriptTags, askingFor } from "./support/web.js";
 
 const publicDir = fileURLToPath(new URL("../src/web/public/", import.meta.url));
@@ -21,10 +21,10 @@ afterEach(async () => {
   await harness.dispose();
 });
 
-async function app() {
+async function app(env: NodeJS.ProcessEnv = {}) {
   const config = await harness.seed();
   const watcher = await harness.watcher();
-  const instance = askingFor(await createApp({ watcher, version: "v2026.10.1", dataDir: harness.dataDir, env: {}, now: () => harness.now(), publicDir, assetsDir }), "it");
+  const instance = askingFor(await createApp({ watcher, version: "v2026.10.1", dataDir: harness.dataDir, env, now: () => harness.now(), publicDir, assetsDir }), "it");
   return { instance, watcher, config };
 }
 
@@ -34,8 +34,6 @@ function post(entries: Record<string, string> = {}, headers: Record<string, stri
 
 function settingsForm(overrides: Record<string, string> = {}): Record<string, string> {
   return {
-    token: "",
-    chatId: PRIMARY_CHAT,
     publicUrl: "",
     interval: "5",
     quietFrom: "",
@@ -59,7 +57,7 @@ function multipart(fields: Record<string, string | File>) {
 }
 
 describe("settings page", () => {
-  it("never writes the token in the page, only its last digits in the placeholder", async () => {
+  it("never writes an address in the page, only its service and its last characters", async () => {
     const { instance } = await app();
 
     const response = await instance.request("/settings");
@@ -67,12 +65,11 @@ describe("settings page", () => {
 
     expect(response.status).toBe(200);
     expect(html).not.toContain(FAKE_TOKEN);
-    expect(html).toContain(`Impostato, termina con ${FAKE_TOKEN.slice(-4)}`);
-    expect(html).toMatch(/name="token"[^>]*type="password"/);
-    expect(html).toMatch(/name="chatId"[^>]*value="4242"/);
+    expect(html).toContain("Elimina Telegram …4242");
+    expect(html).toMatch(/<textarea[^>]*name="destinations"[^>]*><\/textarea>/);
   });
 
-  it("keeps the token when the field stays empty and saves the other values", async () => {
+  it("keeps the destinations when the field stays empty and saves the other values", async () => {
     const { instance, watcher } = await app();
 
     const response = await instance.request(
@@ -83,7 +80,7 @@ describe("settings page", () => {
 
     expect(response.status).toBe(303);
     expect(response.headers.get("location")).toBe("/settings?saved=1");
-    expect(settings.telegram.token).toBe(FAKE_TOKEN);
+    expect(settings.notifications).toEqual([PRIMARY]);
     expect(settings.defaultIntervalMinutes).toBe(9);
     expect(settings.albumSize).toBe(4);
     expect(settings.quietHours).toEqual({ from: "23:00", to: "07:00" });
@@ -92,36 +89,32 @@ describe("settings page", () => {
     expect(await (await instance.request("/settings?saved=1")).text()).toContain("Impostazioni salvate.");
   });
 
-  it("replaces the token with a new one and removes it on request", async () => {
+  it("adds destinations and deletes the chosen ones", async () => {
     const { instance, watcher } = await app();
-    const replacement = `987654321:${"a".repeat(35)}`;
 
-    await instance.request("/settings", post(settingsForm({ token: replacement })));
-    const replaced = watcher.config().settings.telegram.token;
-    const page = await (await instance.request("/settings")).text();
-    await instance.request("/settings", post(settingsForm({ clearToken: "1" })));
+    await instance.request("/settings", post(settingsForm({ destinations: `ntfy://home\n${PRIMARY}` })));
+    const added = watcher.config().settings.notifications;
+    await instance.request("/settings", post(settingsForm({ removeDestination: addressId(PRIMARY) })));
 
-    expect(replaced).toBe(replacement);
-    expect(page).not.toContain(replacement);
-    expect(watcher.config().settings.telegram.token).toBeNull();
-    expect(await (await instance.request("/settings")).text()).toContain("Nessun token");
+    expect(added).toEqual([PRIMARY, "ntfy://home"]);
+    expect(watcher.config().settings.notifications).toEqual(["ntfy://home"]);
   });
 
   it("shows each error next to its field and keeps the typed values", async () => {
     const { instance, watcher } = await app();
 
-    const response = await instance.request("/settings", post(settingsForm({ albumSize: "0", interval: "12", token: "non-un-token", quietFrom: "22:00" })));
+    const response = await instance.request("/settings", post(settingsForm({ albumSize: "0", interval: "12", destinations: "not-an-address", quietFrom: "22:00" })));
     const html = await response.text();
 
     expect(response.status).toBe(400);
     expect(html).toContain("intero da 1 a 10");
-    expect(html).toContain("formato del token non valido");
+    expect(html).toContain("un indirizzo del tipo ntfy://argomento, senza spazi");
     expect(html).toContain("formato HH:MM");
     expect(html).toMatch(/name="albumSize"[^>]*value="0"/);
     expect(html).toMatch(/name="interval"[^>]*value="12"/);
-    expect(html).not.toContain("non-un-token");
+    expect(html).not.toContain("not-an-address");
     expect(watcher.config().settings.albumSize).toBe(3);
-    expect(watcher.config().settings.telegram.token).toBe(FAKE_TOKEN);
+    expect(watcher.config().settings.notifications).toEqual([PRIMARY]);
   });
 
   it("changes the default zone only when its numbers are filled", async () => {
@@ -137,7 +130,7 @@ describe("settings page", () => {
   });
 });
 
-describe("telegram test", () => {
+describe("test message", () => {
   it("sends the test message and shows the outcome", async () => {
     const { instance } = await app();
 
@@ -146,63 +139,71 @@ describe("telegram test", () => {
 
     expect(response.status).toBe(303);
     expect(response.headers.get("location")).toBe("/settings?test=ok");
-    expect(harness.world.telegram.map((call) => `${call.method}:${call.chatId}`)).toEqual([`sendMessage:${PRIMARY_CHAT}`]);
-    expect(harness.world.telegram[0]?.text).toContain("Prova di cinema-watch");
+    expect(harness.world.sent.map((call) => call.address)).toEqual([PRIMARY]);
+    expect(harness.world.sent[0]?.text).toContain("Prova di cinema-watch");
     expect(page).toContain("Messaggio di prova inviato.");
   });
 
-  it("says under the public URL when Telegram refused it as a button", async () => {
-    await harness.seed((config) => {
-      config.settings.publicUrl = "https://cw.example";
-    });
-    const original = harness.world.fetch;
-    harness.world.fetch = (input, init) => {
-      const body = typeof init?.body === "string" ? init.body : "";
-      if (body.includes("reply_markup")) return Promise.resolve(new Response(JSON.stringify({ ok: false, error_code: 400, description: "Bad Request" }), { status: 400 }));
-      return original(input, init);
-    };
-    const watcher = await harness.watcher();
-    const instance = askingFor(await createApp({ watcher, version: "v2026.10.1", dataDir: harness.dataDir, env: {}, now: () => harness.now(), publicDir, assetsDir }), "it");
+  it("says in the page why it failed, without the address", async () => {
+    const { instance } = await app();
+    harness.world.refuse();
 
-    await instance.request("/settings/test", post());
-    const page = await (await instance.request("/settings")).text();
+    const page = await (await instance.request("/settings/test", post())).text();
 
-    expect(page).toContain("Telegram non lo accetta come pulsante: i link vanno nel testo");
+    expect(page).toContain("Invio della prova non riuscito.");
+    expect(page).toContain("Telegram …4242: Failed to send to ***: refused");
+    expect(page).not.toContain(FAKE_TOKEN);
   });
 
-  it("reports a failure when Telegram is not configured", async () => {
+  it("reports a failure without a destination", async () => {
     const { instance } = await app();
-    await instance.request("/settings", post(settingsForm({ clearToken: "1", chatId: "" })));
+    await instance.request("/settings", post(settingsForm({ removeDestination: addressId(PRIMARY) })));
 
-    const response = await instance.request("/settings/test", post());
-    const page = await (await instance.request(response.headers.get("location") ?? "")).text();
+    const page = await (await instance.request("/settings/test", post())).text();
 
-    expect(response.headers.get("location")).toBe("/settings?test=fail");
     expect(page).toContain("Invio della prova non riuscito.");
+    expect(page).toContain("Nessuna destinazione");
   });
 });
 
 describe("export and import", () => {
-  it("exports without the token by default and with it on request", async () => {
-    const { instance } = await app();
+  const WALLET = { issuerId: "3388000000022222222", clientEmail: "cw@example.iam.gserviceaccount.com", privateKey: "-----BEGIN PRIVATE KEY-----\nQUJD\n-----END PRIVATE KEY-----\n" };
 
-    const without = await instance.request("/settings/export?token=0");
-    const withToken = await instance.request("/settings/export?token=1");
-    const stripped = JSON.parse(await without.text()) as Config;
-    const full = JSON.parse(await withToken.text()) as Config;
+  async function exported(env: NodeJS.ProcessEnv, credentials: "0" | "1") {
+    const { instance } = await createWebApp(harness, { env, mutate: (config) => (config.settings.wallet = WALLET) });
+    const login = env.UI_PASSWORD === undefined ? null : await instance.request("/login", post({ password: env.UI_PASSWORD }));
+    const headers = { cookie: login?.headers.get("set-cookie")?.split(";")[0] ?? "" };
+    const response = await instance.request(`/settings/export?credentials=${credentials}`, { headers });
+    const page = await (await instance.request("/settings", { headers })).text();
+    return { response, page, config: JSON.parse(await response.text()) as Config };
+  }
 
-    expect(without.headers.get("content-disposition")).toBe('attachment; filename="cinema-watch-config.json"');
-    expect(without.headers.get("content-type")).toContain("application/json");
-    expect(stripped.settings.telegram.token).toBeNull();
-    expect(full.settings.telegram.token).toBe(FAKE_TOKEN);
-    expect(stripped.hunts).toHaveLength(1);
+  it("exports without credentials by default and with them on request, behind the password", async () => {
+    const env = { UI_PASSWORD: "a long password" };
+    const without = await exported(env, "0");
+    const complete = await exported(env, "1");
+
+    expect(without.response.headers.get("content-disposition")).toBe('attachment; filename="cinema-watch-config.json"');
+    expect(without.response.headers.get("content-type")).toContain("application/json");
+    expect([without.config.settings.notifications, without.config.settings.wallet]).toEqual([[], null]);
+    expect([complete.config.settings.notifications, complete.config.settings.wallet]).toEqual([[PRIMARY], WALLET]);
+    expect(without.config.hunts).toHaveLength(1);
+    expect(complete.page).not.toContain("Senza UI_PASSWORD");
+  });
+
+  it("never exports the addresses without a password, and says so", async () => {
+    const complete = await exported({}, "1");
+
+    expect(complete.config.settings.notifications).toEqual([]);
+    expect(complete.config.settings.wallet).toEqual(WALLET);
+    expect(complete.page).toContain("Senza UI_PASSWORD le destinazioni restano fuori dall&#39;esportazione.");
   });
 
   it("imports a valid configuration from the text area", async () => {
     const { instance, watcher, config } = await app();
     const next = structuredClone(config);
     next.settings.albumSize = 7;
-    next.settings.telegram.token = null;
+    next.settings.notifications = [];
 
     const response = await instance.request("/settings/import", multipart({ config: JSON.stringify(next) }));
     const html = await response.text();
@@ -210,7 +211,7 @@ describe("export and import", () => {
     expect(response.status).toBe(200);
     expect(html).toContain("Configurazione importata.");
     expect(watcher.config().settings.albumSize).toBe(7);
-    expect(watcher.config().settings.telegram.token).toBe(FAKE_TOKEN);
+    expect(watcher.config().settings.notifications).toEqual([PRIMARY]);
   });
 
   it("imports a valid configuration from a file", async () => {
@@ -263,61 +264,47 @@ describe("settings page in general", () => {
     const statuses = await Promise.all(["/settings", "/settings/test", "/settings/import"].map(async (path) => (await instance.request(path, post(settingsForm(), {}))).status));
 
     expect(statuses).toEqual([403, 403, 403]);
-    expect(harness.world.telegram).toEqual([]);
-    expect(watcher.config().settings.telegram.token).toBe(FAKE_TOKEN);
+    expect(harness.world.sent).toEqual([]);
+    expect(watcher.config().settings.notifications).toEqual([PRIMARY]);
   });
 });
 
-describe("telegram values from the environment", () => {
-  const ENV_TOKEN = fakeBotToken(987654321, "e");
+describe("destinations from the environment", () => {
+  const noDestinations = (config: Config): void => {
+    config.settings.notifications = [];
+  };
 
-  async function envApp(env: NodeJS.ProcessEnv) {
-    return createWebApp(harness, {
-      env,
-      mutate: (config) => {
-        config.settings.telegram = { token: null, chatId: null };
-      },
-    });
-  }
-
-  it("says the token and the chat come from the environment without writing the token", async () => {
-    const { instance } = await envApp({ TELEGRAM_TOKEN: ENV_TOKEN, TELEGRAM_CHAT_ID: "-100777" });
+  it.each([
+    ["APPRISE_URLS", { APPRISE_URLS: "ntfy://my-topic" }, "ntfy …opic, da APPRISE_URLS"],
+    ["TELEGRAM_TOKEN", { TELEGRAM_TOKEN: FAKE_TOKEN, TELEGRAM_CHAT_ID: "-100777" }, "Telegram …0777, da TELEGRAM_TOKEN"],
+  ])("are listed as fixed when they come from %s", async (_variable, env, line) => {
+    const { instance } = await createWebApp(harness, { env, mutate: noDestinations });
 
     const html = await (await instance.request("/settings")).text();
 
-    expect(html).not.toContain(ENV_TOKEN);
-    expect(html).toMatch(new RegExp(`name="token"[^>]*placeholder="Dalle variabili d&#39;ambiente [(]…${ENV_TOKEN.slice(-4)}[)]"`));
-    expect(html).toMatch(/name="chatId"[^>]*value=""[^>]*placeholder="Dalle variabili d&#39;ambiente \(-100777\)"/);
-    expect(html.match(/Un valore qui lo sostituisce/g)).toHaveLength(2);
-    expect(html).not.toContain("Nessun token");
+    expect(html).toContain(line);
+    expect(html).toContain("Un valore qui lo sostituisce");
+    expect(html).not.toContain("removeDestination");
+    expect(html).not.toContain(FAKE_TOKEN);
+    expect(html).not.toContain("my-topic");
   });
 
-  it("keeps saying Nessun token when neither the UI nor the environment has one", async () => {
-    const { instance } = await envApp({});
+  it("are left out when the UI has its own", async () => {
+    const { instance } = await createWebApp(harness, { env: { APPRISE_URLS: "ntfy://my-topic" } });
 
     const html = await (await instance.request("/settings")).text();
 
-    expect(html).toContain("Nessun token");
-    expect(html).not.toContain("Dalle variabili d&#39;ambiente");
+    expect(html).toContain("Elimina Telegram …4242");
+    expect(html).not.toContain("APPRISE_URLS");
   });
 
-  it("prefers the value saved in the UI over the environment", async () => {
-    const { instance } = await createWebApp(harness, { env: { TELEGRAM_TOKEN: ENV_TOKEN, TELEGRAM_CHAT_ID: "-100777" } });
+  it("are not there without variables either", async () => {
+    const { instance } = await createWebApp(harness, { mutate: noDestinations });
 
     const html = await (await instance.request("/settings")).text();
 
-    expect(html).toContain(`Impostato, termina con ${FAKE_TOKEN.slice(-4)}`);
-    expect(html).toMatch(/name="chatId"[^>]*value="4242"/);
-    expect(html).not.toContain("Dalle variabili d&#39;ambiente");
-  });
-
-  it("reports the source of each value from the watcher", async () => {
-    await harness.seed((config) => {
-      config.settings.telegram = { token: null, chatId: "4242" };
-    });
-
-    expect((await harness.watcher({ env: { TELEGRAM_TOKEN: ENV_TOKEN, TELEGRAM_CHAT_ID: "-100777" } })).telegramSource()).toEqual({ token: "env", chatId: "config" });
-    expect((await harness.watcher({ env: {} })).telegramSource()).toEqual({ token: null, chatId: "config" });
+    expect(html).toContain("Una per riga, ad esempio ntfy://argomento");
+    expect(html).not.toContain("removeDestination");
   });
 });
 

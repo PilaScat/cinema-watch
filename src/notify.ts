@@ -1,16 +1,13 @@
 import { copy } from "./copy.js";
 import { escapeHtml, formatDay, formatEur, formatGroup, formatTime } from "./format.js";
-import type { Hunt, HuntEvent, InlineButton, OutgoingMessage, SeatSummary, ShowingSnapshot } from "./model.js";
+import type { Hunt, HuntEvent, RoundMessage, SeatSummary, ShowingSnapshot } from "./model.js";
 import type { SeatGroup } from "./types.js";
 
-export const TELEGRAM_TEXT_LIMIT = 4096;
-export const TELEGRAM_CAPTION_LIMIT = 1024;
+export const TEXT_LIMIT = 4096;
 
 export interface ComposeContext {
   hunt: Hunt;
-  chats: { primary: string; extra: string[] };
   publicUrl: string | null;
-  openAsButton: boolean;
   albumSize: number;
   theatreNames: Record<string, string>;
 }
@@ -67,11 +64,7 @@ function rankedPhotoShowings(events: HuntEvent[], albumSize: number): ShowingSna
   return [...unique.values()].slice(0, albumSize);
 }
 
-export function selectPhotoKeys(events: HuntEvent[], albumSize: number): string[] {
-  return rankedPhotoShowings(events, albumSize).map((showing) => showing.key);
-}
-
-const MAX_BUY_BUTTONS = 3;
+const MAX_LINKED_SHOWINGS = 3;
 
 interface Section {
   title: string;
@@ -89,13 +82,13 @@ function dayTime(showing: ShowingSnapshot): string {
 }
 
 function seatsPart(showing: ShowingSnapshot): string {
-  if (!showing.seats) return copy.telegram.noPlan;
-  return copy.telegram.seats(showing.seats.free, showing.seats.freeInZone);
+  if (!showing.seats) return copy.messages.noPlan;
+  return copy.messages.seats(showing.seats.free, showing.seats.freeInZone);
 }
 
 function showingLine(showing: ShowingSnapshot, context: ComposeContext, tail: string | null): string {
   const parts = [
-    copy.telegram.showingLine(
+    copy.messages.showingLine(
       formatDay(showing.day),
       showing.time,
       theatreName(showing.theatreSlug, context),
@@ -104,8 +97,8 @@ function showingLine(showing: ShowingSnapshot, context: ComposeContext, tail: st
     ),
   ];
   if (tail !== null) parts.push(tail);
-  if (showing.priceFrom !== null) parts.push(copy.telegram.price(formatEur(showing.priceFrom)));
-  return parts.join(copy.telegram.separator);
+  if (showing.priceFrom !== null) parts.push(copy.messages.price(formatEur(showing.priceFrom)));
+  return parts.join(copy.messages.separator);
 }
 
 function ofKind<K extends HuntEvent["kind"]>(
@@ -120,11 +113,11 @@ function ofKind<K extends HuntEvent["kind"]>(
 
 function bestLine(groups: SeatGroup[]): string[] {
   if (groups.length === 0) return [];
-  return [copy.telegram.best(groups.map((group) => escapeHtml(formatGroup(group))).join(", "))];
+  return [copy.messages.best(groups.map((group) => escapeHtml(formatGroup(group))).join(", "))];
 }
 
 function buildSections(events: HuntEvent[], context: ComposeContext): Section[] {
-  const { sections } = copy.telegram;
+  const { sections } = copy.messages;
   const freed = ofKind(events, "seatsFreed", (event) => event.showing).map((event) => [
     showingLine(event.showing, context, seatsPart(event.showing)),
     ...bestLine(event.groups),
@@ -134,11 +127,11 @@ function buildSections(events: HuntEvent[], context: ComposeContext): Section[] 
     ...bestLine(event.showing.seats?.best ?? []),
   ]);
   const lastSeats = ofKind(events, "lastSeats", (event) => event.showing).map((event) => [
-    showingLine(event.showing, context, copy.telegram.lastSeats(event.freeInZone)),
+    showingLine(event.showing, context, copy.messages.lastSeats(event.freeInZone)),
     ...bestLine(event.showing.seats?.best ?? []),
   ]);
   const moved = ofKind(events, "moved", (event) => event.to).map((event) => [
-    copy.telegram.moved(
+    copy.messages.moved(
       dayTime(event.from),
       dayTime(event.to),
       theatreName(event.to.theatreSlug, context),
@@ -150,7 +143,7 @@ function buildSections(events: HuntEvent[], context: ComposeContext): Section[] 
   ]);
   const movies = events
     .filter((event): event is EventOf<"movieAppeared"> => event.kind === "movieAppeared")
-    .map((event) => [copy.telegram.movieAppeared(escapeHtml(event.movie.title), theatreName(event.theatreSlug, context))]);
+    .map((event) => [copy.messages.movieAppeared(escapeHtml(event.movie.title), theatreName(event.theatreSlug, context))]);
   return [
     { title: sections.freed, items: freed },
     { title: sections.created, items: created },
@@ -161,6 +154,10 @@ function buildSections(events: HuntEvent[], context: ComposeContext): Section[] 
   ].filter((section) => section.items.length > 0);
 }
 
+function telegramLength(text: string): number {
+  return text.length + text.split("\n").length - 1;
+}
+
 function renderText(sections: Section[], kept: number, header: string, footer: string[], omitted: number): string {
   const lines = [header];
   let remaining = kept;
@@ -168,9 +165,9 @@ function renderText(sections: Section[], kept: number, header: string, footer: s
     if (remaining === 0) break;
     const items = section.items.slice(0, remaining);
     remaining -= items.length;
-    lines.push("", copy.telegram.sectionTitle(section.title), ...items.flat());
+    lines.push("", copy.messages.sectionTitle(section.title), ...items.flat());
   }
-  if (omitted > 0) lines.push(copy.telegram.more(omitted));
+  if (omitted > 0) lines.push(copy.messages.more(omitted));
   if (footer.length > 0) lines.push("", ...footer);
   return lines.join("\n");
 }
@@ -179,93 +176,36 @@ function fitText(sections: Section[], header: string, footer: string[]): string 
   const total = sections.reduce((sum, section) => sum + section.items.length, 0);
   let kept = total;
   let text = renderText(sections, kept, header, footer, 0);
-  while (text.length > TELEGRAM_TEXT_LIMIT && kept > 0) {
+  while (telegramLength(text) > TEXT_LIMIT && kept > 0) {
     kept--;
     text = renderText(sections, kept, header, footer, total - kept);
   }
   return text;
 }
 
-function hallUrl(showing: ShowingSnapshot, publicUrl: string, huntId: string): string {
-  return `${publicUrl.replace(/\/+$/, "")}/showings/${showing.key}?hunt=${encodeURIComponent(huntId)}`;
+function linkLines(photos: ShowingSnapshot[], context: ComposeContext): string[] {
+  const { links } = copy.messages;
+  const line = (label: string, url: string): string => copy.messages.link(label, escapeHtml(url));
+  const linked = photos.slice(0, MAX_LINKED_SHOWINGS);
+  const timeOf = (showing: ShowingSnapshot): string | null => (linked.length === 1 ? null : showing.time);
+  const buy = linked.map((showing) => line(links.buy(timeOf(showing)), showing.cartUrl));
+  if (context.publicUrl === null) return buy;
+  const base = context.publicUrl.replace(/\/+$/, "");
+  const huntId = encodeURIComponent(context.hunt.id);
+  const halls = linked.map((showing) => line(links.openHall(timeOf(showing)), `${base}/showings/${showing.key}?hunt=${huntId}`));
+  return [...buy, ...halls, line(links.openHunt, `${base}/hunts/${huntId}`)];
 }
 
-function captionFor(showing: ShowingSnapshot): string {
-  const characters = Array.from(showing.movieTitle);
-  const build = (): string =>
-    copy.telegram.caption(
-      escapeHtml(characters.join("")),
-      formatDay(showing.day),
-      showing.time,
-      escapeHtml(showing.room),
-      escapeHtml(showing.format),
-      seatsPart(showing),
-    );
-  let caption = build();
-  while (caption.length > TELEGRAM_CAPTION_LIMIT && characters.length > 0) {
-    characters.pop();
-    caption = build();
-  }
-  return caption;
-}
-
-function buildKeyboard(photos: ShowingSnapshot[], context: ComposeContext): InlineButton[][] | null {
-  const { buttons } = copy.telegram;
-  const rows: InlineButton[][] = [];
-  const buy = photos.slice(0, MAX_BUY_BUTTONS);
-  if (buy.length > 0) {
-    rows.push(
-      buy.map((showing) => ({
-        text: buttons.buy(buy.length === 1 ? null : showing.time),
-        url: showing.cartUrl,
-      })),
-    );
-  }
-  const [first] = photos;
-  if (context.publicUrl !== null && context.openAsButton && first) {
-    rows.push([{ text: buttons.openHall, url: hallUrl(first, context.publicUrl, context.hunt.id) }]);
-  }
-  return rows.length === 0 ? null : rows;
-}
-
-function photoMessages(photos: ShowingSnapshot[], chatId: string): OutgoingMessage[] {
-  const [only] = photos;
-  if (photos.length === 1 && only) {
-    return [{ kind: "photo", chatId, showingKey: only.key, caption: captionFor(only) }];
-  }
-  if (photos.length > 1) {
-    return [
-      {
-        kind: "album",
-        chatId,
-        items: photos.map((showing) => ({ showingKey: showing.key, caption: captionFor(showing) })),
-      },
-    ];
-  }
-  return [];
-}
-
-export function composeRound(events: HuntEvent[], context: ComposeContext): OutgoingMessage[] {
-  if (events.length === 0) return [];
+export function composeRound(events: HuntEvent[], context: ComposeContext): RoundMessage | null {
+  if (events.length === 0) return null;
   const photos = rankedPhotoShowings(events, context.albumSize);
-  const publicUrl = context.publicUrl;
-  const footer =
-    publicUrl !== null && !context.openAsButton
-      ? photos.map((showing) => copy.telegram.openHall(escapeHtml(hallUrl(showing, publicUrl, context.hunt.id))))
-      : [];
-  const text = fitText(
-    buildSections(events, context),
-    copy.telegram.huntHeader(escapeHtml(context.hunt.name)),
-    footer,
-  );
-  const keyboard = buildKeyboard(photos, context);
-  const chats = [...new Set([context.chats.primary, ...context.chats.extra])];
-  return chats.flatMap((chatId): OutgoingMessage[] => [...photoMessages(photos, chatId), { kind: "text", chatId, text, keyboard }]);
+  const header = copy.messages.huntHeader(escapeHtml(context.hunt.name));
+  return { text: fitText(buildSections(events, context), header, linkLines(photos, context)), photoKeys: photos.map((showing) => showing.key) };
 }
 
 function withMutedSuffix(line: string, entry: DigestEntry): string {
   if (entry.mutedUntil === null) return line;
-  return `${line}${copy.telegram.separator}${copy.telegram.digest.mutedUntil(formatTime(entry.mutedUntil))}`;
+  return `${line}${copy.messages.separator}${copy.messages.digest.mutedUntil(formatTime(entry.mutedUntil))}`;
 }
 
 function bestShowing(showings: ShowingSnapshot[]): ShowingSnapshot | null {
@@ -280,15 +220,15 @@ function bestLines(entry: DigestEntry): string[] {
   const showing = bestShowing(entry.showings);
   const group = showing?.seats?.best[0];
   if (!showing || !group) return [];
-  const parts = [dayTime(showing), escapeHtml(showing.room), copy.telegram.best(escapeHtml(formatGroup(group)))];
-  if (showing.priceFrom !== null) parts.push(copy.telegram.price(formatEur(showing.priceFrom)));
-  return [parts.join(copy.telegram.separator)];
+  const parts = [dayTime(showing), escapeHtml(showing.room), copy.messages.best(escapeHtml(formatGroup(group)))];
+  if (showing.priceFrom !== null) parts.push(copy.messages.price(formatEur(showing.priceFrom)));
+  return [parts.join(copy.messages.separator)];
 }
 
 function digestLine(entry: DigestEntry): string {
   const withSeats = entry.showings.filter((showing) => showing.seats?.ok === true).length;
   return withMutedSuffix(
-    copy.telegram.digest.huntLine(escapeHtml(entry.hunt.name), entry.showings.length, withSeats),
+    copy.messages.digest.huntLine(escapeHtml(entry.hunt.name), entry.showings.length, withSeats),
     entry,
   );
 }
@@ -298,7 +238,7 @@ function chunkLines(header: string, lines: string[]): string[] {
   let current: string[] = [];
   const render = (body: string[]): string => `${header}\n\n${body.join("\n")}`;
   for (const line of lines) {
-    if (current.length > 0 && render([...current, line]).length > TELEGRAM_TEXT_LIMIT) {
+    if (current.length > 0 && telegramLength(render([...current, line])) > TEXT_LIMIT) {
       chunks.push(render(current));
       current = [];
     }
@@ -309,5 +249,5 @@ function chunkLines(header: string, lines: string[]): string[] {
 }
 
 export function composeDigest(entries: DigestEntry[]): string[] {
-  return chunkLines(copy.telegram.digest.header, entries.flatMap((entry) => [digestLine(entry), ...bestLines(entry)]));
+  return chunkLines(copy.messages.digest.header, entries.flatMap((entry) => [digestLine(entry), ...bestLines(entry)]));
 }

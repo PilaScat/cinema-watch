@@ -3,6 +3,7 @@ import { createHunt, defaultConfig } from "../src/config.js";
 import type { Config, Hunt, HuntEvent, HuntState, ShowingSnapshot, State } from "../src/model.js";
 import { emptyHuntState } from "../src/round.js";
 import type { HuntObservation } from "../src/runner.js";
+import type { AppriseResult } from "../src/apprise.js";
 import { emptyState } from "../src/state.js";
 import {
   deliveryOf,
@@ -21,7 +22,6 @@ import {
   MANUAL_REFRESH_MS,
   nextRunAt,
   refreshedRecently,
-  urlButtonsAccepted,
 } from "../src/watcher-rules.js";
 
 const MINUTE = 60_000;
@@ -191,31 +191,26 @@ describe("hallsToReconfirm", () => {
   });
 });
 
-describe("urlButtonsAccepted", () => {
-  it("trusts the last check for the same URL, otherwise only https", () => {
-    expect(urlButtonsAccepted(null, null)).toBe(false);
-    expect(urlButtonsAccepted("https://a.example", null)).toBe(true);
-    expect(urlButtonsAccepted("http://192.168.1.20:8790", null)).toBe(false);
-    expect(urlButtonsAccepted("https://a.example", { url: "https://a.example", accepted: false })).toBe(false);
-    expect(urlButtonsAccepted("http://b.example", { url: "http://b.example", accepted: true })).toBe(true);
-    expect(urlButtonsAccepted("https://a.example", { url: "https://other.example", accepted: false })).toBe(true);
-  });
-});
-
 describe("deliveryOf", () => {
-  const ok = { ok: true, messageIds: [1], error: null };
-  const failed = (error: string | null) => ({ ok: false, messageIds: [], error });
+  const sent = (address: string): AppriseResult => ({ address, error: null, pictureError: null });
+  const main = ["tgram://token/1", "ntfy://home"];
 
-  it("is delivered when only extra chats failed, and keeps every error", () => {
-    expect(deliveryOf(["p", "x"], [ok, failed("chat not found")], "p", "?")).toEqual({ delivered: true, errors: ["chat not found"] });
+  it("is delivered when one of the main destinations took the text, and names who failed", () => {
+    expect(deliveryOf([{ ...sent("tgram://token/1"), error: "chat not found" }, sent("ntfy://home")], main)).toEqual({ delivered: true, errors: ["Telegram: chat not found"], pictureErrors: [] });
   });
 
-  it("is not delivered when the primary chat failed, and names unknown errors", () => {
-    expect(deliveryOf(["p", "x"], [failed(null), ok], "p", "sconosciuto")).toEqual({ delivered: false, errors: ["sconosciuto"] });
+  it("is not delivered when only an extra destination took it", () => {
+    const results = [...main.map((address) => ({ ...sent(address), error: "refused" })), sent("ntfy://friends")];
+
+    expect(deliveryOf(results, main)).toEqual({ delivered: false, errors: ["Telegram: refused", "ntfy: refused"], pictureErrors: [] });
   });
 
-  it("is delivered with no failures", () => {
-    expect(deliveryOf(["p"], [ok], "p", "?")).toEqual({ delivered: true, errors: [] });
+  it("is delivered when only the seat maps failed, and says it apart", () => {
+    expect(deliveryOf([{ ...sent("ntfy://home"), pictureError: "attachment too big" }], main)).toEqual({ delivered: true, errors: [], pictureErrors: ["ntfy: attachment too big"] });
+  });
+
+  it("is not delivered without destinations", () => {
+    expect(deliveryOf([], main)).toEqual({ delivered: false, errors: [], pictureErrors: [] });
   });
 });
 
@@ -224,19 +219,19 @@ describe("errorWarningDue", () => {
 
   const failing = { errorSince: at - ERROR_WARNING_AFTER_MS };
 
-  it("warns once a Rome day, only with errors, a chat and no mute", () => {
-    expect(errorWarningDue(huntState(failing), ["x"], at, "p")).toBe(true);
-    expect(errorWarningDue(huntState(failing), [], at, "p")).toBe(false);
-    expect(errorWarningDue(huntState(failing), ["x"], at, null)).toBe(false);
-    expect(errorWarningDue(huntState({ ...failing, mutedUntil: at + 1 }), ["x"], at, "p")).toBe(false);
-    expect(errorWarningDue(huntState({ ...failing, errorNotifiedDay: "2026-12-01" }), ["x"], at, "p")).toBe(false);
-    expect(errorWarningDue(huntState({ ...failing, errorNotifiedDay: "2026-11-30" }), ["x"], at, "p")).toBe(true);
+  it("warns once a Rome day, only with errors, a destination and no mute", () => {
+    expect(errorWarningDue(huntState(failing), ["x"], at, true)).toBe(true);
+    expect(errorWarningDue(huntState(failing), [], at, true)).toBe(false);
+    expect(errorWarningDue(huntState(failing), ["x"], at, false)).toBe(false);
+    expect(errorWarningDue(huntState({ ...failing, mutedUntil: at + 1 }), ["x"], at, true)).toBe(false);
+    expect(errorWarningDue(huntState({ ...failing, errorNotifiedDay: "2026-12-01" }), ["x"], at, true)).toBe(false);
+    expect(errorWarningDue(huntState({ ...failing, errorNotifiedDay: "2026-11-30" }), ["x"], at, true)).toBe(true);
   });
 
   it("waits until the errors have lasted 30 minutes", () => {
-    expect(errorWarningDue(huntState(), ["x"], at, "p")).toBe(false);
-    expect(errorWarningDue(huntState({ errorSince: at }), ["x"], at, "p")).toBe(false);
-    expect(errorWarningDue(huntState({ errorSince: at - ERROR_WARNING_AFTER_MS + 1 }), ["x"], at, "p")).toBe(false);
+    expect(errorWarningDue(huntState(), ["x"], at, true)).toBe(false);
+    expect(errorWarningDue(huntState({ errorSince: at }), ["x"], at, true)).toBe(false);
+    expect(errorWarningDue(huntState({ errorSince: at - ERROR_WARNING_AFTER_MS + 1 }), ["x"], at, true)).toBe(false);
     expect(ERROR_WARNING_AFTER_MS).toBe(30 * 60_000);
   });
 });
@@ -273,21 +268,19 @@ describe("digestDue", () => {
     draft.settings.digest = { enabled: true, time: "20:00" };
   });
   const evening = Date.parse("2026-12-01T19:00:00Z");
-  const telegram = { chatId: "p", canSend: true };
 
   it("is due from the digest time, once a Rome day", () => {
-    expect(digestDue(cfg, emptyState(), evening, telegram)).toBe(true);
-    expect(digestDue(cfg, emptyState(), evening - 1, telegram)).toBe(false);
-    expect(digestDue(cfg, { ...emptyState(), lastDigestDate: "2026-12-01" }, evening, telegram)).toBe(false);
-    expect(digestDue(cfg, { ...emptyState(), lastDigestDate: "2026-11-30" }, evening, telegram)).toBe(true);
+    expect(digestDue(cfg, emptyState(), evening, true)).toBe(true);
+    expect(digestDue(cfg, emptyState(), evening - 1, true)).toBe(false);
+    expect(digestDue(cfg, { ...emptyState(), lastDigestDate: "2026-12-01" }, evening, true)).toBe(false);
+    expect(digestDue(cfg, { ...emptyState(), lastDigestDate: "2026-11-30" }, evening, true)).toBe(true);
   });
 
-  it("is never due when disabled, without a chat or when Telegram cannot send", () => {
+  it("is never due when disabled or without a destination", () => {
     const disabled = config((draft) => {
       draft.settings.digest = { enabled: false, time: "20:00" };
     });
-    expect(digestDue(disabled, emptyState(), evening, telegram)).toBe(false);
-    expect(digestDue(cfg, emptyState(), evening, { chatId: null, canSend: true })).toBe(false);
-    expect(digestDue(cfg, emptyState(), evening, { chatId: "p", canSend: false })).toBe(false);
+    expect(digestDue(disabled, emptyState(), evening, true)).toBe(false);
+    expect(digestDue(cfg, emptyState(), evening, false)).toBe(false);
   });
 });

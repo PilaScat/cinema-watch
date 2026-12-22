@@ -1,10 +1,11 @@
 import type { Hono } from "hono";
-import { issueLines, type TelegramSource } from "../../config.js";
+import { issueLines, type Destinations } from "../../config.js";
 import { isLocale, LOCALE_NAMES, LOCALES } from "../../i18n/index.js";
 import type { Config, Settings } from "../../model.js";
 import { pageContext, renderPage, type AppDeps, type AppEnv } from "../app.js";
 import { Button, Card, cx, Field, FilePicker, inputClass, LinkButton, Notice, PageHeader, textareaClass, textLinkClass, type Tone } from "../components.js";
 import { copy, localized } from "../i18n.js";
+import { changedDestinations, destinationChangeOf, DestinationFields, NO_CHANGE, type DestinationChange } from "../parts/destinations.js";
 import {
   absoluteSummary,
   bodyText,
@@ -32,10 +33,9 @@ type PageContext = Parameters<typeof renderPage>[0];
 
 const ui = localized((all) => all.ui.settings);
 const EXPORT_NAME = "cinema-watch-config.json";
-const TOKEN_TAIL = 4;
 
 interface SettingsValues {
-  chatId: string;
+  destinations: DestinationChange;
   publicUrl: string;
   interval: string;
   quietFrom: string;
@@ -61,7 +61,7 @@ interface PageNotice {
 
 function valuesOfSettings(settings: Settings): SettingsValues {
   return {
-    chatId: settings.telegram.chatId ?? "",
+    destinations: NO_CHANGE,
     publicUrl: settings.publicUrl ?? "",
     interval: String(settings.defaultIntervalMinutes),
     quietFrom: settings.quietHours?.from ?? "",
@@ -82,7 +82,7 @@ function valuesOfSettings(settings: Settings): SettingsValues {
 
 function valuesOfBody(body: FormBody): SettingsValues {
   return {
-    chatId: bodyText(body, "chatId"),
+    destinations: destinationChangeOf(body),
     publicUrl: bodyText(body, "publicUrl"),
     interval: bodyText(body, "interval"),
     quietFrom: bodyText(body, "quietFrom"),
@@ -131,10 +131,9 @@ interface WalletChange {
   key: string;
 }
 
-function settingsOfValues(values: SettingsValues, tokenChange: { token: string; clear: boolean }, base: Settings, walletChange: WalletChange): Settings {
-  const token = tokenChange.clear ? null : tokenChange.token === "" ? base.telegram.token : tokenChange.token;
+function settingsOfValues(values: SettingsValues, base: Settings, walletChange: WalletChange): Settings {
   return {
-    telegram: { token, chatId: optionalText(values.chatId) },
+    notifications: changedDestinations(base.notifications, values.destinations),
     publicUrl: optionalText(values.publicUrl),
     defaultIntervalMinutes: numberOf(values.interval),
     quietHours: values.quietFrom === "" && values.quietTo === "" ? null : { from: values.quietFrom, to: values.quietTo },
@@ -152,8 +151,7 @@ function settingsOfValues(values: SettingsValues, tokenChange: { token: string; 
 }
 
 const SETTINGS_FIELDS: Record<string, string> = {
-  "telegram.token": "token",
-  "telegram.chatId": "chatId",
+  notifications: "destinations",
   publicUrl: "publicUrl",
   defaultIntervalMinutes: "interval",
   "quietHours.from": "quietFrom",
@@ -178,23 +176,11 @@ function settingsFieldOf(rest: string): string | null {
   return SETTINGS_FIELDS[head] ?? null;
 }
 
-interface TelegramView {
-  token: string | null;
-  chatId: string | null;
-  source: { token: TelegramSource; chatId: TelegramSource };
-}
-
-function tokenPlaceholder(telegram: TelegramView): string {
-  if (telegram.token === null) return ui.fields.tokenEmptyPlaceholder;
-  const tail = telegram.token.slice(-TOKEN_TAIL);
-  return telegram.source.token === "env" ? ui.fields.tokenFromEnv(tail) : ui.fields.tokenPlaceholder(tail);
-}
-
 function SettingsPage(props: {
   values: SettingsValues;
   errors: FieldErrors;
-  telegram: TelegramView;
-  urlRefused: boolean;
+  destinations: Destinations;
+  hasPassword: boolean;
   walletEmail: string | null;
   zoneKept: string | undefined;
   notice: PageNotice | null;
@@ -227,31 +213,19 @@ function SettingsPage(props: {
       ) : null}
       <div class="flex flex-col gap-4">
         <form method="post" action="/settings" class="flex flex-col gap-4">
-          <Card title={ui.sections.telegram} actions={<Button label={ui.actions.test} icon="send" size="sm" variant="outline" form="settings-test" />}>
+          <Card title={ui.sections.destinations} actions={<Button label={ui.actions.test} icon="send" size="sm" variant="outline" form="settings-test" />}>
             <FormGrid>
-              <TextField
-                name="token"
-                label={ui.fields.token}
-                value=""
-                type="password"
-                placeholder={tokenPlaceholder(props.telegram)}
-                hint={props.telegram.source.token === "env" ? ui.fields.envHint : ui.fields.tokenHint}
-                error={fieldError["token"]}
-                autocomplete="off"
-              />
-              <TextField
-                name="chatId"
-                label={ui.fields.chatId}
-                value={values.chatId}
-                placeholder={props.telegram.source.chatId === "env" && props.telegram.chatId !== null ? ui.fields.chatIdFromEnv(props.telegram.chatId) : undefined}
-                hint={props.telegram.source.chatId === "env" ? ui.fields.envHint : ui.fields.chatIdHint}
-                error={fieldError["chatId"]}
-              />
               <Wide>
-                <CheckBox name="clearToken" value="1" label={ui.fields.clearToken} checked={false} />
+                <DestinationFields
+                  saved={props.destinations.source === "config" ? props.destinations.addresses : []}
+                  removed={values.destinations.removed}
+                  fromEnv={props.destinations.source === "config" ? undefined : props.destinations}
+                  hint={props.destinations.source === null || props.destinations.source === "config" ? undefined : ui.fields.envHint}
+                  error={fieldError["destinations"]}
+                />
               </Wide>
               <Wide>
-                <TextField name="publicUrl" label={ui.fields.publicUrl} value={values.publicUrl} type="url" hint={props.urlRefused ? ui.fields.publicUrlRefused : ui.fields.publicUrlHint} error={fieldError["publicUrl"]} />
+                <TextField name="publicUrl" label={ui.fields.publicUrl} value={values.publicUrl} type="url" hint={ui.fields.publicUrlHint} error={fieldError["publicUrl"]} />
               </Wide>
             </FormGrid>
           </Card>
@@ -348,9 +322,10 @@ function SettingsPage(props: {
         <form id="settings-test" method="post" action="/settings/test" />
         <Card title={ui.sections.backup}>
           <div class="mb-4 flex flex-wrap gap-2">
-            <LinkButton href="/settings/export?token=0" label={ui.actions.exportWithout} icon="download" variant="outline" />
-            <LinkButton href="/settings/export?token=1" label={ui.actions.exportWith} icon="download" variant="outline" />
+            <LinkButton href="/settings/export?credentials=0" label={ui.actions.exportWithout} icon="download" variant="outline" />
+            <LinkButton href="/settings/export?credentials=1" label={ui.actions.exportWith} icon="download" variant="outline" />
           </div>
+          {props.hasPassword ? null : <p class="mb-4 text-xs text-muted">{ui.backup.withoutPassword}</p>}
           <form method="post" action="/settings/import" enctype="multipart/form-data" class="flex flex-col gap-4">
             <div class="flex min-w-0 flex-col gap-1.5">
               <label for="config" class="text-sm font-semibold">
@@ -378,10 +353,7 @@ function SettingsPage(props: {
 export function registerSettingsRoutes(app: Hono<AppEnv>, deps: AppDeps): void {
   const watcher = deps.watcher;
 
-  function urlRefused(config: Config): boolean {
-    const check = watcher.state().publicUrlCheck;
-    return check !== null && check.url === config.settings.publicUrl && !check.accepted;
-  }
+  const hasPassword = (deps.env.UI_PASSWORD?.trim() ?? "") !== "";
 
   function page(
     c: PageContext,
@@ -398,8 +370,8 @@ export function registerSettingsRoutes(app: Hono<AppEnv>, deps: AppDeps): void {
         <SettingsPage
           values={options.values ?? valuesOfSettings(config.settings)}
           errors={options.errors ?? noErrors()}
-          telegram={{ token: watcher.botToken(), chatId: watcher.primaryChat(), source: watcher.telegramSource() }}
-          urlRefused={urlRefused(config)}
+          destinations={watcher.destinations()}
+          hasPassword={hasPassword}
           walletEmail={config.settings.wallet?.clientEmail ?? null}
           zoneKept={zone ? ui.fields.zoneKept(zone.rows, zone.seats) : undefined}
           notice={options.notice ?? null}
@@ -415,13 +387,11 @@ export function registerSettingsRoutes(app: Hono<AppEnv>, deps: AppDeps): void {
     const notice: PageNotice | null =
       test === "ok"
         ? { tone: "success", text: ui.test.ok }
-        : test === "fail"
-          ? { tone: "danger", text: ui.test.fail }
-          : c.req.query("saved") === "1"
-            ? { tone: "success", text: ui.saved }
-            : c.req.query("wallet") === "deleted"
-              ? { tone: "success", text: ui.walletDeleted }
-              : null;
+        : c.req.query("saved") === "1"
+          ? { tone: "success", text: ui.saved }
+          : c.req.query("wallet") === "deleted"
+            ? { tone: "success", text: ui.walletDeleted }
+            : null;
     return page(c, { notice });
   });
 
@@ -436,7 +406,7 @@ export function registerSettingsRoutes(app: Hono<AppEnv>, deps: AppDeps): void {
     const body = await c.req.parseBody({ all: true });
     const values = valuesOfBody(body);
     const walletChange = { key: bodyText(body, "walletKey") };
-    const settings = settingsOfValues(values, { token: bodyText(body, "token"), clear: bodyValues(body, "clearToken").length > 0 }, config.settings, walletChange);
+    const settings = settingsOfValues(values, config.settings, walletChange);
     const result = await watcher.saveConfig({ ...config, settings });
     if (result.ok) return c.redirect("/settings?saved=1", 303);
     return page(c, { status: 400, values, errors: splitErrors(issueLines(result.issues, copy.validation), "settings.", settingsFieldOf) });
@@ -444,11 +414,13 @@ export function registerSettingsRoutes(app: Hono<AppEnv>, deps: AppDeps): void {
 
   app.post("/settings/test", async (c) => {
     const result = await watcher.sendTest();
-    return c.redirect(`/settings?test=${result.ok ? "ok" : "fail"}`, 303);
+    if (result.ok) return c.redirect("/settings?test=ok", 303);
+    return page(c, { notice: { tone: "danger", text: ui.test.fail, lines: result.problems } });
   });
 
   app.get("/settings/export", (c) => {
-    const text = watcher.exportConfig(c.req.query("token") === "1");
+    const complete = c.req.query("credentials") === "1";
+    const text = watcher.exportConfig({ addresses: complete && hasPassword, wallet: complete });
     return c.body(text, 200, {
       "content-type": "application/json; charset=utf-8",
       "content-disposition": `attachment; filename="${EXPORT_NAME}"`,

@@ -1,6 +1,9 @@
+import type { AppriseResult } from "./apprise.js";
+import { serviceOf } from "./apprise-address.js";
 import { huntInterval } from "./config.js";
+import { copy } from "./copy.js";
 import { romeNow, romeToday, timeInRange } from "./dates.js";
-import type { Config, Hunt, HuntEvent, HuntState, SentResult, State } from "./model.js";
+import type { Config, Hunt, HuntEvent, HuntState, State } from "./model.js";
 import type { DigestEntry } from "./notify.js";
 import type { HuntObservation } from "./runner.js";
 import { huntStateOf } from "./state.js";
@@ -13,6 +16,7 @@ export const ERROR_WARNING_AFTER_MS = 30 * MINUTE;
 export interface Delivery {
   delivered: boolean;
   errors: string[];
+  pictureErrors: string[];
 }
 
 export function isActive(hunt: Hunt): boolean {
@@ -75,23 +79,27 @@ export function hallsToReconfirm(hunt: Hunt, previous: HuntState, observation: H
   return [...new Set([...previous.hallsToReconfirm, ...changed])].sort();
 }
 
-export function urlButtonsAccepted(publicUrl: string | null, check: State["publicUrlCheck"]): boolean {
-  if (publicUrl === null) return false;
-  if (check !== null && check.url === publicUrl) return check.accepted;
-  return publicUrl.startsWith("https://");
+function failuresOf(results: AppriseResult[], reasonOf: (result: AppriseResult) => string | null): string[] {
+  return results.flatMap((result) => {
+    const reason = reasonOf(result);
+    return reason === null ? [] : [copy.errors.source(serviceOf(result.address), reason)];
+  });
 }
 
-export function deliveryOf(chats: string[], results: SentResult[], primary: string | null, unknownError: string): Delivery {
-  const failures = results.flatMap((result, index) => (result.ok ? [] : [{ chatId: chats[index], error: result.error ?? unknownError }]));
-  return { delivered: failures.every((failure) => failure.chatId !== primary), errors: failures.map((failure) => failure.error) };
+export function deliveryOf(results: AppriseResult[], primary: string[]): Delivery {
+  return {
+    delivered: results.some((result) => result.error === null && primary.includes(result.address)),
+    errors: failuresOf(results, (result) => result.error),
+    pictureErrors: failuresOf(results, (result) => result.pictureError),
+  };
 }
 
 export function errorSinceOf(previous: HuntState, failed: boolean, at: number): number | null {
   return failed ? (previous.errorSince ?? at) : null;
 }
 
-export function errorWarningDue(huntState: HuntState, errors: string[], at: number, chatId: string | null): boolean {
-  if (errors.length === 0 || chatId === null || isMuted(huntState, at)) return false;
+export function errorWarningDue(huntState: HuntState, errors: string[], at: number, canSend: boolean): boolean {
+  if (errors.length === 0 || !canSend || isMuted(huntState, at)) return false;
   if (huntState.errorSince === null || at - huntState.errorSince < ERROR_WARNING_AFTER_MS) return false;
   return huntState.errorNotifiedDay !== romeToday(new Date(at));
 }
@@ -105,9 +113,9 @@ export function digestEntries(config: Config, state: State, onlyDigest: boolean)
     });
 }
 
-export function digestDue(config: Config, state: State, at: number, telegram: { chatId: string | null; canSend: boolean }): boolean {
+export function digestDue(config: Config, state: State, at: number, canSend: boolean): boolean {
   const digest = config.settings.digest;
-  if (!digest.enabled || telegram.chatId === null || !telegram.canSend) return false;
+  if (!digest.enabled || !canSend) return false;
   const rome = romeNow(new Date(at));
   return rome.time >= digest.time && state.lastDigestDate !== rome.day;
 }

@@ -12,7 +12,7 @@ import type {
   Zone,
 } from "./types.js";
 
-export const CONFIG_SCHEMA_VERSION = 5;
+export const CONFIG_SCHEMA_VERSION = 6;
 export const STATE_SCHEMA_VERSION = 2;
 
 export type AbsoluteZone = Extract<Zone, { kind: "absolute" }>;
@@ -53,11 +53,11 @@ export interface Hunt {
   intervalMinutes: number | null;
   lastSeatsThreshold: number;
   notify: NotifyFlags;
-  extraChatIds: string[];
+  extraNotifications: string[];
 }
 
 export interface Settings {
-  telegram: { token: string | null; chatId: string | null };
+  notifications: string[];
   publicUrl: string | null;
   defaultIntervalMinutes: number;
   quietHours: { from: HhMm; to: HhMm } | null;
@@ -139,7 +139,6 @@ export interface State {
   lastVersionCheckAt: number | null;
   latestVersion: string | null;
   historyDays: Record<string, IsoDay>;
-  publicUrlCheck: { url: string; accepted: boolean } | null;
 }
 
 export interface ObservedShowing {
@@ -171,19 +170,7 @@ export interface RoundResult {
   events: HuntEvent[];
 }
 
-export interface InlineButton {
+export interface RoundMessage {
   text: string;
-  url?: string;
-  callbackData?: string;
-}
-
-export type OutgoingMessage =
-  | { kind: "photo"; chatId: string; showingKey: string; caption: string }
-  | { kind: "album"; chatId: string; items: Array<{ showingKey: string; caption: string }> }
-  | { kind: "text"; chatId: string; text: string; keyboard: InlineButton[][] | null };
-
-export interface SentResult {
-  ok: boolean;
-  messageIds: number[];
-  error: string | null;
+  photoKeys: string[];
 }

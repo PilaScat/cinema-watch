@@ -1,3 +1,4 @@
+import { copy } from "../src/copy.js";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { Config, Hunt } from "../src/model.js";
 import { fixture } from "./support/fake-world.js";
@@ -116,7 +117,7 @@ describe("hunt form variants", () => {
         weekdays: [5, 6],
         languages: ["ITA", "ENG"],
         intervalMinutes: 7,
-        extraChatIds: ["-1001234", "@canale_test"],
+        extraNotifications: ["ntfy://my-friends"],
         formats: ["IMAX", "Dolby Cinema"],
         zone: { kind: "relative", rowsFromPercent: 30, rowsToPercent: 70, centerPercent: 50 },
       }),
@@ -133,7 +134,8 @@ describe("hunt form variants", () => {
     expect(html).not.toMatch(/name="weekday" value="1" checked/);
     expect(html).toMatch(/name="languages"[^>]*value="ITA, ENG"/);
     expect(html).toMatch(/name="interval"[^>]*value="7"/);
-    expect(html).toContain("-1001234\n@canale_test");
+    expect(html).toContain("Elimina ntfy …ends");
+    expect(html).not.toContain("my-friends");
     expect(html).toMatch(/name="format" value="Dolby Cinema" checked/);
     expect(html).toMatch(/name="zoneFrom"[^>]*value="30"/);
     expect(html).toMatch(/name="zoneTo"[^>]*value="70"/);
@@ -201,12 +203,12 @@ describe("hunt form errors", () => {
     expect(title.indexOf("almeno una parola")).toBeGreaterThan(title.indexOf('name="movieWords"'));
   });
 
-  it("shows errors for a blank name, bad times, repeated weekdays, a bad interval and bad chats", async () => {
+  it("shows errors for a blank name, bad times, repeated weekdays, a bad interval and bad destinations", async () => {
     const { instance, watcher } = await createWebApp(harness);
 
     const response = await instance.request(
       "/hunts",
-      post(huntForm({ name: "", timeFrom: "7pm", weekday: ["3", "3"], interval: "0", threshold: "-1", extraChats: "not a chat\n@ok_one" })),
+      post(huntForm({ name: "", timeFrom: "7pm", weekday: ["3", "3"], interval: "0", threshold: "-1", destinations: "not-an-address\nntfy://good" })),
     );
     const html = await response.text();
 
@@ -217,10 +219,10 @@ describe("hunt form errors", () => {
     expect(html).toContain("giorni ripetuti");
     expect(html).toContain("intero da 1 a 1440");
     expect(html).toContain("intero da 0 a 500");
-    expect(html).toContain("numero o @nome");
-    expect(html.indexOf("numero o @nome")).toBeGreaterThan(html.indexOf('name="extraChats"'));
+    expect(html).toContain(copy.validation.addressFormat);
+    expect(html.indexOf(copy.validation.addressFormat)).toBeGreaterThan(html.indexOf('name="destinations"'));
     expect(html).toMatch(/name="timeFrom"[^>]*value="7pm"/);
-    expect(html).toContain("not a chat\n@ok_one");
+    expect(html).not.toContain("not-an-address");
   });
 
   it("shows an error next to the zone when its percentages are invalid", async () => {

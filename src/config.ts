@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { z } from "zod";
+import { addressProblem, splitAddresses, telegramAddress } from "./apprise-address.js";
 import { CONFIG_SCHEMA_VERSION, type Config, type Hunt, type Settings } from "./model.js";
 import { copy } from "./copy.js";
 import { LOCALES, type Copy } from "./i18n/index.js";
@@ -8,7 +9,7 @@ import { StoreError, type createStore } from "./store.js";
 import { HALL_KEY, HUNT_ID, isT18Host, SLUG } from "./keys.js";
 
 export const DEFAULT_SETTINGS: Settings = {
-  telegram: { token: null, chatId: null },
+  notifications: [],
   publicUrl: null,
   defaultIntervalMinutes: 5,
   quietHours: null,
@@ -64,7 +65,7 @@ export function createHunt(input: HuntInput, settings: Settings, random: () => n
       movieAppeared: true,
       digest: true,
     },
-    extraChatIds: [],
+    extraNotifications: [],
     ...input,
   };
 }
@@ -78,36 +79,29 @@ function filled(value: string | null | undefined): string | null {
   return trimmed === "" ? null : trimmed;
 }
 
-export function effectiveTelegram(
-  config: Config,
-  env: NodeJS.ProcessEnv,
-): { token: string | null; chatId: string | null } {
-  const { token, chatId } = config.settings.telegram;
-  return {
-    token: filled(token) ?? filled(env["TELEGRAM_TOKEN"]),
-    chatId: filled(chatId) ?? filled(env["TELEGRAM_CHAT_ID"]),
-  };
+export type NotificationSource = "config" | "APPRISE_URLS" | "TELEGRAM_TOKEN" | null;
+
+export interface Destinations {
+  addresses: string[];
+  source: NotificationSource;
 }
 
-export type TelegramSource = "config" | "env" | null;
-
-function sourceOf(saved: string | null, fromEnv: string | undefined): TelegramSource {
-  if (filled(saved) !== null) return "config";
-  return filled(fromEnv) === null ? null : "env";
-}
-
-export function telegramSource(config: Config, env: NodeJS.ProcessEnv): { token: TelegramSource; chatId: TelegramSource } {
-  const { token, chatId } = config.settings.telegram;
-  return { token: sourceOf(token, env["TELEGRAM_TOKEN"]), chatId: sourceOf(chatId, env["TELEGRAM_CHAT_ID"]) };
+export function effectiveDestinations(config: Config, env: NodeJS.ProcessEnv): Destinations {
+  const saved = config.settings.notifications;
+  if (saved.length > 0) return { addresses: saved, source: "config" };
+  const fromApprise = splitAddresses(env["APPRISE_URLS"] ?? "");
+  if (fromApprise.length > 0) return { addresses: [...new Set(fromApprise)], source: "APPRISE_URLS" };
+  const token = filled(env["TELEGRAM_TOKEN"]);
+  const chatId = filled(env["TELEGRAM_CHAT_ID"]);
+  if (token === null || chatId === null) return { addresses: [], source: null };
+  return { addresses: [telegramAddress(token, chatId)], source: "TELEGRAM_TOKEN" };
 }
 
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
-const TOKEN_FORMAT = /^\d{6,}:[A-Za-z0-9_-]{30,}$/;
 const ISSUER_ID = /^\d{6,30}$/;
 const SERVICE_EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const PRIVATE_KEY = /^-----BEGIN PRIVATE KEY-----[A-Za-z0-9+/=\s]+-----END PRIVATE KEY-----\s*$/;
 const MAX_KEY_LENGTH = 5000;
-const CHAT_ID = /^(-?\d+|@[A-Za-z0-9_]{5,})$/;
 
 function isRealDay(value: string): boolean {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
@@ -147,7 +141,6 @@ function intIn(min: number, max: number) {
 const seatNumber = z.number().int(say("integerFromOne")).min(1, say("integerFromOne"));
 const slug = z.string().regex(SLUG, say("slugFormat"));
 const time = z.string().regex(TIME, say("timeFormat"));
-const chatId = z.string().regex(CHAT_ID, say("chatIdFormat"));
 const percent = intIn(0, 100);
 
 const relativeZone = z
@@ -203,7 +196,15 @@ const dayTime = z
   .refine((range) => range.from !== null || range.to !== null, say("emptyDayTime"));
 
 const MAX_THEATRES = 100;
-const MAX_EXTRA_CHATS = 20;
+const MAX_ADDRESSES = 20;
+const MAX_ADDRESS_LENGTH = 500;
+
+const address = z
+  .string()
+  .max(MAX_ADDRESS_LENGTH, say("addressLength", MAX_ADDRESS_LENGTH))
+  .refine((value) => addressProblem(value) !== "format", say("addressFormat"))
+  .refine((value) => addressProblem(value) !== "readsFile", say("addressReadsFile"));
+const addresses = z.array(address).max(MAX_ADDRESSES, say("tooManyAddresses", MAX_ADDRESSES));
 
 const huntSchema = z.strictObject({
   id: z.string().regex(HUNT_ID, say("idFormat")),
@@ -239,7 +240,7 @@ const huntSchema = z.strictObject({
     movieAppeared: z.boolean(),
     digest: z.boolean(),
   }),
-  extraChatIds: z.array(chatId).max(MAX_EXTRA_CHATS, say("tooManyChats", MAX_EXTRA_CHATS)),
+  extraNotifications: addresses,
 }).superRefine((hunt, ctx) => {
   for (const day of Object.keys(hunt.dayTimes)) {
     if (hunt.weekdays !== null && !hunt.weekdays.includes(Number(day))) {
@@ -249,10 +250,7 @@ const huntSchema = z.strictObject({
 });
 
 const settingsSchema = z.strictObject({
-  telegram: z.strictObject({
-    token: z.string().regex(TOKEN_FORMAT, say("tokenFormat")).nullable(),
-    chatId: chatId.nullable(),
-  }),
+  notifications: addresses,
   publicUrl: z.string().refine(isPublicUrl, say("publicUrlFormat")).nullable(),
   defaultIntervalMinutes: intIn(1, 1440),
   quietHours: z.strictObject({ from: time, to: time }).nullable(),
@@ -350,13 +348,33 @@ function toVersion5(json: Record<string, unknown>): Record<string, unknown> {
   return { ...json, schemaVersion: 5, settings: isRecord(settings) ? { language: "it", wallet: null, ...settings } : settings };
 }
 
+function toVersion6(json: Record<string, unknown>): Record<string, unknown> {
+  const { telegram, ...settings } = isRecord(json["settings"]) ? json["settings"] : {};
+  const saved = isRecord(telegram) ? telegram : {};
+  const token = typeof saved["token"] === "string" ? filled(saved["token"]) : null;
+  const addressesOf = (chats: unknown[]): string[] => (token === null ? [] : chats.flatMap((chat) => (typeof chat === "string" && filled(chat) !== null ? [telegramAddress(token, chat.trim())] : [])));
+  const huntToVersion6 = (hunt: unknown): unknown => {
+    if (!isRecord(hunt)) return hunt;
+    const { extraChatIds, ...kept } = hunt;
+    return { extraNotifications: addressesOf(Array.isArray(extraChatIds) ? extraChatIds : []), ...kept };
+  };
+  return {
+    ...json,
+    schemaVersion: 6,
+    settings: isRecord(json["settings"]) ? { notifications: addressesOf([saved["chatId"]]), ...settings } : json["settings"],
+    hunts: Array.isArray(json["hunts"]) ? json["hunts"].map(huntToVersion6) : json["hunts"],
+  };
+}
+
+function schemaVersionOf(json: Record<string, unknown>): unknown {
+  return json["schemaVersion"] === undefined ? 1 : json["schemaVersion"];
+}
+
+const UPGRADES: Array<(json: Record<string, unknown>) => Record<string, unknown>> = [toVersion2, toVersion3, toVersion4, toVersion5, toVersion6];
+
 export function migrateConfig(json: unknown): unknown {
   if (!isRecord(json)) return json;
-  const versioned = json["schemaVersion"] === undefined ? { ...json, schemaVersion: 1 } : json;
-  const second = versioned["schemaVersion"] === 1 ? toVersion2(versioned) : versioned;
-  const third = second["schemaVersion"] === 2 ? toVersion3(second) : second;
-  const fourth = third["schemaVersion"] === 3 ? toVersion4(third) : third;
-  return fourth["schemaVersion"] === 4 ? toVersion5(fourth) : fourth;
+  return UPGRADES.reduce<Record<string, unknown>>((config, upgrade, index) => (config["schemaVersion"] === index + 1 ? upgrade(config) : config), { ...json, schemaVersion: schemaVersionOf(json) });
 }
 
 export function parseConfig(json: unknown): ParseResult {
@@ -382,13 +400,36 @@ export function parseConfig(json: unknown): ParseResult {
   return { ok: false, issues };
 }
 
-export function exportConfig(config: Config, options: { includeToken: boolean }): string {
+export interface ExportOptions {
+  addresses: boolean;
+  wallet: boolean;
+}
+
+export function exportConfig(config: Config, include: ExportOptions): string {
   const clone = structuredClone(config);
-  if (!options.includeToken) {
-    clone.settings.telegram.token = null;
-    clone.settings.wallet = null;
+  if (!include.addresses) {
+    clone.settings.notifications = [];
+    for (const hunt of clone.hunts) hunt.extraNotifications = [];
   }
+  if (!include.wallet) clone.settings.wallet = null;
   return JSON.stringify(clone, null, 2);
+}
+
+function isMissing(value: unknown): boolean {
+  return value === undefined || value === null || (Array.isArray(value) && value.length === 0);
+}
+
+function withCurrentSecrets(json: unknown, current: Config): unknown {
+  if (!isRecord(json) || !isRecord(json["settings"])) return json;
+  const { hunts } = json;
+  const settings = json["settings"];
+  const kept = { notifications: current.settings.notifications, wallet: current.settings.wallet };
+  const missing = Object.fromEntries(Object.entries(kept).filter(([key]) => isMissing(settings[key])));
+  const huntWithCurrent = (hunt: unknown): unknown => {
+    if (!isRecord(hunt) || !isMissing(hunt["extraNotifications"])) return hunt;
+    return { ...hunt, extraNotifications: current.hunts.find((known) => known.id === hunt["id"])?.extraNotifications ?? [] };
+  };
+  return { ...json, settings: { ...settings, ...missing }, hunts: Array.isArray(hunts) ? hunts.map(huntWithCurrent) : hunts };
 }
 
 const IMPORT_LIMIT_BYTES = 1024 * 1024;
@@ -401,16 +442,7 @@ export function importConfig(current: Config, text: string): ParseResult {
   } catch {
     return { ok: false, issues: [{ path: null, message: say("invalidJson") }] };
   }
-  if (isRecord(raw) && isRecord(raw["settings"]) && isRecord(raw["settings"]["telegram"])) {
-    const telegram = raw["settings"]["telegram"];
-    if (telegram["token"] === undefined || telegram["token"] === null) {
-      telegram["token"] = current.settings.telegram.token;
-    }
-  }
-  if (isRecord(raw) && isRecord(raw["settings"]) && (raw["settings"]["wallet"] === undefined || raw["settings"]["wallet"] === null)) {
-    raw["settings"]["wallet"] = current.settings.wallet;
-  }
-  return parseConfig(raw);
+  return parseConfig(withCurrentSecrets(migrateConfig(raw), current));
 }
 
 export class ConfigError extends Error {
@@ -438,7 +470,19 @@ async function rejectConfig(store: Store, detail: string): Promise<never> {
   throw new ConfigError(copy.storage.configRejected(detail, backupName ?? copy.storage.backupNotDone, CONFIG_FILE));
 }
 
-export async function loadConfig(store: Store, options: { createIfMissing: boolean } = { createIfMissing: true }): Promise<Config> {
+export interface LoadOptions {
+  createIfMissing?: boolean;
+  upgradeFile?: boolean;
+}
+
+async function upgradeFile(store: Store, raw: unknown, config: Config): Promise<void> {
+  const version = isRecord(raw) ? schemaVersionOf(raw) : CONFIG_SCHEMA_VERSION;
+  if (version === CONFIG_SCHEMA_VERSION) return;
+  await store.backup(CONFIG_FILE, `v${String(version)}`);
+  await saveConfig(store, config);
+}
+
+export async function loadConfig(store: Store, options: LoadOptions = {}): Promise<Config> {
   let raw: unknown;
   try {
     raw = await store.readJson(CONFIG_FILE);
@@ -447,12 +491,15 @@ export async function loadConfig(store: Store, options: { createIfMissing: boole
     throw error;
   }
   if (raw === null) {
-    if (!options.createIfMissing) throw new ConfigError(copy.storage.configMissing(CONFIG_FILE));
+    if (options.createIfMissing === false) throw new ConfigError(copy.storage.configMissing(CONFIG_FILE));
     const config = defaultConfig();
     await saveConfig(store, config);
     return config;
   }
   const result = parseConfig(raw);
-  if (result.ok) return result.config;
+  if (result.ok) {
+    if (options.upgradeFile !== false) await upgradeFile(store, raw, result.config);
+    return result.config;
+  }
   return rejectConfig(store, copy.storage.configInvalid(CONFIG_FILE, issueLines(result.issues, copy.validation).join("; ")));
 }

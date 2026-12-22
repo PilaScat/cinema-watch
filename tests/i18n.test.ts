@@ -142,7 +142,6 @@ describe("choice of the language", () => {
 describe("language of the messages", () => {
   const settingsForm = (overrides: Record<string, string> = {}): Record<string, string> => ({
     token: "",
-    chatId: "4242",
     publicUrl: "",
     interval: "5",
     quietFrom: "",
@@ -166,7 +165,7 @@ describe("language of the messages", () => {
 
     expect(page).toContain("Language of the messages");
     expect(page).toContain('<option value="it" selected="">Italiano</option>');
-    expect(harness.world.telegram[0]?.text).toContain("Prova di cinema-watch");
+    expect(harness.world.sent[0]?.text).toContain("Prova di cinema-watch");
   });
 
   it("changes as soon as the setting is saved, without touching the language of the page", async () => {
@@ -178,8 +177,8 @@ describe("language of the messages", () => {
 
     expect(saved.status).toBe(303);
     expect(watcher.config().settings.language).toBe("en");
-    expect(harness.world.telegram[0]?.text).toContain("cinema-watch test");
-    expect(harness.world.telegram[0]?.text).toContain("The alerts of the hunts will arrive in this chat.");
+    expect(harness.world.sent[0]?.text).toContain("cinema-watch test");
+    expect(harness.world.sent[0]?.text).toContain("The alerts of the hunts will arrive here.");
     expect(page).toContain('<html lang="it">');
   });
 
@@ -199,7 +198,7 @@ describe("language of the messages", () => {
     const watcher = await harness.watcher();
 
     await watcher.tick();
-    const texts = harness.world.telegram.map((call) => call.text ?? call.caption ?? "").join(" | ");
+    const texts = harness.world.sent.map((call) => call.text).join(" | ");
 
     expect(texts).toContain("New showings");
     expect(texts).not.toContain("Nuovi spettacoli");

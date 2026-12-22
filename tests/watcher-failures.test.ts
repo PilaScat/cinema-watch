@@ -16,7 +16,7 @@ afterEach(async () => {
 });
 
 function sentMessages(): number {
-  return harness.world.telegram.filter((call) => call.method.startsWith("send")).length;
+  return harness.world.sent.length;
 }
 
 describe("a failing disk", () => {
@@ -65,14 +65,15 @@ describe("a round that breaks after the alert went out", () => {
 
   function breakStateWhileSending(): void {
     let broken = false;
-    interceptFetch(harness, (url, passthrough) => {
-      if (url.pathname.includes("/send") && !broken) {
+    const { apprise } = harness.world;
+    harness.world.apprise = (call) => {
+      if (!broken) {
         broken = true;
         rmSync(statePath(), { force: true });
         mkdirSync(statePath());
       }
-      return passthrough();
-    });
+      return apprise(call);
+    };
   }
 
   function repairStateOnRoundError(line: string): void {

@@ -1,21 +1,8 @@
 import { describe, expect, it } from "vitest";
-import {
-  TELEGRAM_CAPTION_LIMIT,
-  TELEGRAM_TEXT_LIMIT,
-  composeDigest,
-  composeRound,
-  selectPhotoKeys,
-} from "../src/notify.js";
+import { TEXT_LIMIT, composeDigest, composeRound } from "../src/notify.js";
 import type { ComposeContext, DigestEntry } from "../src/notify.js";
-import type { Hunt, HuntEvent, OutgoingMessage, SeatSummary, ShowingSnapshot } from "../src/model.js";
+import type { Hunt, HuntEvent, RoundMessage, SeatSummary, ShowingSnapshot } from "../src/model.js";
 import type { SeatGroup } from "../src/types.js";
-
-describe("limits", () => {
-  it("match the Telegram API", () => {
-    expect(TELEGRAM_TEXT_LIMIT).toBe(4096);
-    expect(TELEGRAM_CAPTION_LIMIT).toBe(1024);
-  });
-});
 
 function group(row: string, from: number, to: number, score = 1): SeatGroup {
   const seatIds: string[] = [];
@@ -70,7 +57,7 @@ function hunt(overrides: Partial<Hunt> = {}): Hunt {
     intervalMinutes: null,
     lastSeatsThreshold: 4,
     notify: { newShowings: true, seatsFreed: true, lastSeats: true, cancelled: true, moved: true, movieAppeared: true, digest: true },
-    extraChatIds: [],
+    extraNotifications: [],
     ...overrides,
   };
 }
@@ -78,9 +65,7 @@ function hunt(overrides: Partial<Hunt> = {}): Hunt {
 function context(overrides: Partial<ComposeContext> = {}): ComposeContext {
   return {
     hunt: hunt(),
-    chats: { primary: "100", extra: [] },
     publicUrl: null,
-    openAsButton: true,
     albumSize: 3,
     theatreNames: { torino: "Torino Lingotto" },
     ...overrides,
@@ -91,10 +76,11 @@ function created(key: string, extra: Partial<ShowingSnapshot> = {}): HuntEvent {
   return { kind: "newShowing", showing: showing({ key, ...extra }) };
 }
 
-describe("selectPhotoKeys", () => {
-  it("returns nothing without events", () => {
-    expect(selectPhotoKeys([], 3)).toEqual([]);
-  });
+function photoKeysOf(events: HuntEvent[], albumSize: number): string[] {
+  return composeRound(events, context({ albumSize }))?.photoKeys ?? [];
+}
+
+describe("seat maps of a round", () => {
   it("puts seatsFreed first, then freeInZone, then best score, then start time", () => {
     const events: HuntEvent[] = [
       created("late-low", { startsAt: "2026-12-16T20:00:00", seats: seats({ freeInZone: 2 }) }),
@@ -103,11 +89,11 @@ describe("selectPhotoKeys", () => {
       created("most", { seats: seats({ freeInZone: 20 }) }),
       { kind: "seatsFreed", showing: showing({ key: "freed", seats: seats({ freeInZone: 1 }) }), groups: [group("H", 9, 10)] },
     ];
-    expect(selectPhotoKeys(events, 10)).toEqual(["freed", "most", "high-score", "early-low", "late-low"]);
+    expect(photoKeysOf(events, 10)).toEqual(["freed", "most", "high-score", "early-low", "late-low"]);
   });
   it("limits to album size", () => {
     const events = [created("a"), created("b", { startsAt: "2026-12-15T21:00:00" }), created("c", { startsAt: "2026-12-15T22:00:00" })];
-    expect(selectPhotoKeys(events, 2)).toEqual(["a", "b"]);
+    expect(photoKeysOf(events, 2)).toEqual(["a", "b"]);
   });
   it("keeps keys unique", () => {
     const events: HuntEvent[] = [
@@ -115,7 +101,7 @@ describe("selectPhotoKeys", () => {
       { kind: "seatsFreed", showing: showing({ key: "a" }), groups: [] },
       created("a"),
     ];
-    expect(selectPhotoKeys(events, 5)).toEqual(["a"]);
+    expect(photoKeysOf(events, 5)).toEqual(["a"]);
   });
   it("ignores showings without seat data, cancelled, appeared and empty last seats", () => {
     const events: HuntEvent[] = [
@@ -125,24 +111,24 @@ describe("selectPhotoKeys", () => {
       { kind: "lastSeats", showing: showing({ key: "empty" }), freeInZone: 0 },
       { kind: "lastSeats", showing: showing({ key: "few" }), freeInZone: 2 },
     ];
-    expect(selectPhotoKeys(events, 5)).toEqual(["few"]);
+    expect(photoKeysOf(events, 5)).toEqual(["few"]);
   });
   it("uses the destination of a moved showing", () => {
     const events: HuntEvent[] = [{ kind: "moved", from: showing({ key: "old" }), to: showing({ key: "new" }) }];
-    expect(selectPhotoKeys(events, 5)).toEqual(["new"]);
+    expect(photoKeysOf(events, 5)).toEqual(["new"]);
   });
   it("treats a showing without best groups as lowest score", () => {
     const events = [created("none", { seats: seats({ best: [] }) }), created("some")];
-    expect(selectPhotoKeys(events, 5)).toEqual(["some", "none"]);
+    expect(photoKeysOf(events, 5)).toEqual(["some", "none"]);
   });
 });
 
-function texts(messages: OutgoingMessage[]): Array<Extract<OutgoingMessage, { kind: "text" }>> {
-  return messages.filter((message): message is Extract<OutgoingMessage, { kind: "text" }> => message.kind === "text");
+function textOf(message: RoundMessage | null): string {
+  return message?.text ?? "";
 }
 
-function firstText(messages: OutgoingMessage[]): string {
-  return texts(messages)[0]?.text ?? "";
+function linksOf(message: RoundMessage | null): string[] {
+  return textOf(message).split("\n").filter((line) => line.includes("https://"));
 }
 
 function normalize(value: string): string {
@@ -151,45 +137,24 @@ function normalize(value: string): string {
 
 describe("composeRound basics", () => {
   it("returns nothing without events", () => {
-    expect(composeRound([], context())).toEqual([]);
+    expect(composeRound([], context())).toBeNull();
   });
 
-  it("writes to each chat once even when an extra chat repeats another", () => {
-    const messages = composeRound([created("k1")], context({ chats: { primary: "100", extra: ["100", "-200", "-200"] } }));
-    expect(messages.map((message) => `${message.kind}:${message.chatId}`)).toEqual([
-      "photo:100",
-      "text:100",
-      "photo:-200",
-      "text:-200",
-    ]);
-  });
-
-  it("sends photo and text for one new showing", () => {
-    const messages = composeRound([created("k1")], context());
-    expect(messages).toEqual([
-      {
-        kind: "photo",
-        chatId: "100",
-        showingKey: "k1",
-        caption: "<b>Dune</b>\nmar 15/12 20:30 · Sala 3 · IMAX\n40 liberi, 8 nella zona buona",
-      },
-      {
-        kind: "text",
-        chatId: "100",
-        text: "🎬 <b>Dune IMAX</b>\n\n<b>Nuovi spettacoli</b>\nmar 15/12 20:30 · Torino Lingotto · Sala 3 · IMAX · 40 liberi, 8 nella zona buona\nMigliori: H 9-11",
-        keyboard: [[{ text: "Acquista", url: "https://cart.example/1" }]],
-      },
-    ]);
+  it("writes one text with the purchase link and names the seat map to attach", () => {
+    expect(composeRound([created("k1")], context())).toEqual({
+      text: "🎬 <b>Dune IMAX</b>\n\n<b>Nuovi spettacoli</b>\nmar 15/12 20:30 · Torino Lingotto · Sala 3 · IMAX · 40 liberi, 8 nella zona buona\nMigliori: H 9-11\n\nAcquista: https://cart.example/1",
+      photoKeys: ["k1"],
+    });
   });
 
   it("adds the price when known", () => {
-    const text = normalize(firstText(composeRound([created("k1", { priceFrom: 14.9 })], context())));
+    const text = normalize(textOf(composeRound([created("k1", { priceFrom: 14.9 })], context())));
     expect(text).toContain("40 liberi, 8 nella zona buona · da 14,90 €");
   });
 
   it("escapes HTML in best groups", () => {
     const event: HuntEvent = { kind: "seatsFreed", showing: showing(), groups: [group("<A", 1, 3)] };
-    expect(firstText(composeRound([event], context()))).toContain("\nMigliori: &lt;A 1-3");
+    expect(textOf(composeRound([event], context()))).toContain("\nMigliori: &lt;A 1-3");
   });
 
   it("lists freed seats with the best groups", () => {
@@ -198,15 +163,15 @@ describe("composeRound basics", () => {
       showing: showing(),
       groups: [group("H", 9, 11), group("G", 8, 10)],
     };
-    expect(firstText(composeRound([event], context()))).toBe(
-      "🎬 <b>Dune IMAX</b>\n\n<b>Posti liberati</b>\nmar 15/12 20:30 · Torino Lingotto · Sala 3 · IMAX · 40 liberi, 8 nella zona buona\nMigliori: H 9-11, G 8-10",
+    expect(textOf(composeRound([event], context()))).toBe(
+      "🎬 <b>Dune IMAX</b>\n\n<b>Posti liberati</b>\nmar 15/12 20:30 · Torino Lingotto · Sala 3 · IMAX · 40 liberi, 8 nella zona buona\nMigliori: H 9-11, G 8-10\n\nAcquista: https://cart.example/1",
     );
   });
 
   it("omits the best line when no groups are given", () => {
-    const text = firstText(composeRound([{ kind: "seatsFreed", showing: showing(), groups: [] }], context()));
+    const text = textOf(composeRound([{ kind: "seatsFreed", showing: showing(), groups: [] }], context()));
     expect(text).toBe(
-      "🎬 <b>Dune IMAX</b>\n\n<b>Posti liberati</b>\nmar 15/12 20:30 · Torino Lingotto · Sala 3 · IMAX · 40 liberi, 8 nella zona buona",
+      "🎬 <b>Dune IMAX</b>\n\n<b>Posti liberati</b>\nmar 15/12 20:30 · Torino Lingotto · Sala 3 · IMAX · 40 liberi, 8 nella zona buona\n\nAcquista: https://cart.example/1",
     );
   });
 
@@ -220,7 +185,7 @@ describe("composeRound basics", () => {
       created("n1", { time: "22:00", startsAt: "2026-12-15T22:00:00" }),
       { kind: "seatsFreed", showing: showing({ key: "f" }), groups: [group("H", 9, 10)] },
     ];
-    expect(firstText(composeRound(events, context({ albumSize: 1 })))).toBe(
+    expect(textOf(composeRound(events, context({ albumSize: 1 })))).toBe(
       [
         "🎬 <b>Dune IMAX</b>",
         "",
@@ -246,129 +211,79 @@ describe("composeRound basics", () => {
         "",
         "<b>Film comparsi</b>",
         "Tenet a Torino Lingotto: da confermare nella pagina della caccia",
+        "",
+        "Acquista: https://cart.example/1",
       ].join("\n"),
     );
   });
 
   it("says when the last seats in the zone are gone", () => {
-    const text = firstText(composeRound([{ kind: "lastSeats", showing: showing(), freeInZone: 0 }], context()));
+    const text = textOf(composeRound([{ kind: "lastSeats", showing: showing(), freeInZone: 0 }], context()));
     expect(text).toContain("mar 15/12 20:30 · Torino Lingotto · Sala 3 · IMAX · zona buona esaurita");
   });
 
   it("falls back to the slug for an unknown theatre", () => {
-    const text = firstText(composeRound([created("k1")], context({ theatreNames: {} })));
+    const text = textOf(composeRound([created("k1")], context({ theatreNames: {} })));
     expect(text).toContain("mar 15/12 20:30 · torino · Sala 3");
   });
 });
 
-describe("composeRound photos and keyboards", () => {
-  it("sends an album then text when several showings qualify", () => {
-    const times = ["20:00", "20:30", "21:00", "21:30", "22:00"];
-    const events = times.map((time, index) =>
-      created(`k${index}`, {
-        cartUrl: `https://cart.example/${index}`,
-        time,
-        startsAt: `2026-12-15T${time}:00`,
-      }),
-    );
-    const messages = composeRound(events, context({ albumSize: 3 }));
-    expect(messages).toHaveLength(2);
-    expect(messages[0]).toEqual({
-      kind: "album",
-      chatId: "100",
-      items: [
-        { showingKey: "k0", caption: "<b>Dune</b>\nmar 15/12 20:00 · Sala 3 · IMAX\n40 liberi, 8 nella zona buona" },
-        { showingKey: "k1", caption: "<b>Dune</b>\nmar 15/12 20:30 · Sala 3 · IMAX\n40 liberi, 8 nella zona buona" },
-        { showingKey: "k2", caption: "<b>Dune</b>\nmar 15/12 21:00 · Sala 3 · IMAX\n40 liberi, 8 nella zona buona" },
-      ],
+describe("composeRound links", () => {
+  const times = ["20:00", "20:30", "21:00", "21:30", "22:00"];
+  const evening = times.map((time, index) => created(`k${index}`, { cartUrl: `https://cart.example/${index}`, time, startsAt: `2026-12-15T${time}:00` }));
+
+  it("gives every showing a line, and a purchase link with its time to the ones with a seat map", () => {
+    const message = composeRound(evening, context({ albumSize: 2 }));
+
+    expect(message?.photoKeys).toEqual(["k0", "k1"]);
+    expect(textOf(message).split("\n").filter((line) => line.startsWith("mar 15/12"))).toHaveLength(5);
+    expect(linksOf(message)).toEqual(["Acquista 20:00: https://cart.example/0", "Acquista 20:30: https://cart.example/1"]);
+  });
+
+  it("links three showings at most, even with more seat maps", () => {
+    const message = composeRound(evening, context({ albumSize: 5 }));
+
+    expect(message?.photoKeys).toHaveLength(5);
+    expect(linksOf(message)).toHaveLength(3);
+  });
+
+  it("adds the hall and the hunt with a public URL, tolerating trailing slashes", () => {
+    expect(linksOf(composeRound([created("k1")], context({ publicUrl: "https://cw.example//" })))).toEqual([
+      "Acquista: https://cart.example/1",
+      "Apri sala: https://cw.example/showings/k1?hunt=abcd1234",
+      "Apri caccia: https://cw.example/hunts/abcd1234",
+    ]);
+  });
+
+  it("writes the time next to each hall when there are more", () => {
+    expect(linksOf(composeRound(evening, context({ publicUrl: "https://cw.example", albumSize: 2 }))).slice(2)).toEqual([
+      "Apri sala 20:00: https://cw.example/showings/k0?hunt=abcd1234",
+      "Apri sala 20:30: https://cw.example/showings/k1?hunt=abcd1234",
+      "Apri caccia: https://cw.example/hunts/abcd1234",
+    ]);
+  });
+
+  it("has no seat map and no purchase link when the seat map is missing", () => {
+    expect(composeRound([created("k1", { seats: null })], context())).toEqual({
+      text: "🎬 <b>Dune IMAX</b>\n\n<b>Nuovi spettacoli</b>\nmar 15/12 20:30 · Torino Lingotto · Sala 3 · IMAX · pianta non disponibile",
+      photoKeys: [],
     });
-    const text = texts(messages)[0];
-    expect(text?.text.split("\n").filter((line) => line.startsWith("mar 15/12"))).toHaveLength(5);
-    expect(text?.keyboard).toEqual([
-      [
-        { text: "Acquista 20:00", url: "https://cart.example/0" },
-        { text: "Acquista 20:30", url: "https://cart.example/1" },
-        { text: "Acquista 21:00", url: "https://cart.example/2" },
-      ],
-    ]);
   });
 
-  it("sends the same messages to the extra chats", () => {
-    const messages = composeRound([created("k1")], context({ chats: { primary: "100", extra: ["200", "300"] } }));
-    expect(messages.map((message) => `${message.kind}:${message.chatId}`)).toEqual([
-      "photo:100",
-      "text:100",
-      "photo:200",
-      "text:200",
-      "photo:300",
-      "text:300",
-    ]);
-    expect(texts(messages)[1]?.keyboard).toEqual([
-      [{ text: "Acquista", url: "https://cart.example/1" }],
-    ]);
-  });
-
-  it("skips photos and the buy row when the seat map is missing", () => {
-    const messages = composeRound([created("k1", { seats: null })], context());
-    expect(messages).toEqual([
-      {
-        kind: "text",
-        chatId: "100",
-        text: "🎬 <b>Dune IMAX</b>\n\n<b>Nuovi spettacoli</b>\nmar 15/12 20:30 · Torino Lingotto · Sala 3 · IMAX · pianta non disponibile",
-        keyboard: null,
-      },
-    ]);
-  });
-
-  it("sends only text, without buttons, when films just appeared", () => {
+  it("has only the text when films just appeared, with the hunt to confirm them", () => {
     const event: HuntEvent = { kind: "movieAppeared", movie: { slug: "tenet", title: "Tenet", poster: null }, theatreSlug: "torino" };
-    expect(composeRound([event], context())).toEqual([
-      {
-        kind: "text",
-        chatId: "100",
-        text: "🎬 <b>Dune IMAX</b>\n\n<b>Film comparsi</b>\nTenet a Torino Lingotto: da confermare nella pagina della caccia",
-        keyboard: null,
-      },
-    ]);
+    const text = "🎬 <b>Dune IMAX</b>\n\n<b>Film comparsi</b>\nTenet a Torino Lingotto: da confermare nella pagina della caccia";
+
+    expect(composeRound([event], context())).toEqual({ text, photoKeys: [] });
+    expect(composeRound([event], context({ publicUrl: "https://cw.example" }))).toEqual({ text: `${text}\n\nApri caccia: https://cw.example/hunts/abcd1234`, photoKeys: [] });
   });
 
-  it("escapes HTML in names and titles", () => {
-    const messages = composeRound(
-      [created("k1", { movieTitle: "<script>&" })],
-      context({ hunt: hunt({ name: "<script>&" }), theatreNames: { torino: "A&B" } }),
-    );
-    expect(messages[0]).toMatchObject({ kind: "photo", caption: expect.stringContaining("<b>&lt;script&gt;&amp;</b>\n") });
-    expect(firstText(messages)).toContain("🎬 <b>&lt;script&gt;&amp;</b>");
-    expect(firstText(messages)).toContain("· A&amp;B ·");
-  });
+  it("escapes HTML in names, titles and links", () => {
+    const text = textOf(composeRound([created("k1", { cartUrl: "https://cart.example/?a=1&b=2" })], context({ hunt: hunt({ name: "<script>&" }), theatreNames: { torino: "A&B" } })));
 
-  it("truncates long titles to fit the caption limit without cutting entities", () => {
-    const messages = composeRound([created("k1", { movieTitle: "&".repeat(2000) })], context());
-    const photo = messages[0];
-    const caption = photo?.kind === "photo" ? photo.caption : "";
-    expect(caption.length).toBeLessThanOrEqual(1024);
-    expect(caption).toMatch(/^<b>(&amp;)+<\/b>\nmar 15\/12 20:30 · Sala 3 · IMAX\n40 liberi, 8 nella zona buona$/);
-  });
-});
-
-describe("composeRound hall link", () => {
-  it("adds Apri sala as a button, tolerating a trailing slash", () => {
-    const text = texts(composeRound([created("k1")], context({ publicUrl: "https://cw.example/" })))[0];
-    expect(text?.keyboard).toEqual([
-      [{ text: "Acquista", url: "https://cart.example/1" }],
-      [{ text: "Apri sala", url: "https://cw.example/showings/k1?hunt=abcd1234" }],
-    ]);
-    expect(text?.text).not.toContain("Apri sala");
-  });
-
-  it("adds Apri sala to the text when not a button", () => {
-    const text = texts(composeRound([created("k1")], context({ publicUrl: "https://cw.example", openAsButton: false })))[0];
-    expect(text?.text.endsWith("40 liberi, 8 nella zona buona\nMigliori: H 9-11\n\nApri sala: https://cw.example/showings/k1?hunt=abcd1234")).toBe(true);
-    expect(text?.keyboard).toEqual([[{ text: "Acquista", url: "https://cart.example/1" }]]);
-  });
-
-  it("adds no hall link without a public URL", () => {
-    expect(firstText(composeRound([created("k1")], context({ openAsButton: false })))).not.toContain("Apri sala");
+    expect(text).toContain("🎬 <b>&lt;script&gt;&amp;</b>");
+    expect(text).toContain("· A&amp;B ·");
+    expect(text).toContain("Acquista: https://cart.example/?a=1&amp;b=2");
   });
 });
 
@@ -383,23 +298,35 @@ describe("composeRound size limit", () => {
     });
   });
 
-  it("truncates at a whole line and counts the omitted showings", () => {
-    const messages = composeRound(many, context({ publicUrl: "https://cw.example", openAsButton: false, albumSize: 3 }));
-    const text = firstText(messages);
-    expect(text.length).toBeLessThanOrEqual(4096);
+  const charged = (text: string): number => text.length + text.split("\n").length - 1;
+
+  it("is the one of Telegram", () => {
+    expect(TEXT_LIMIT).toBe(4096);
+  });
+
+  it("truncates at a whole line, keeps the links and counts the omitted showings", () => {
+    const text = textOf(composeRound(many, context({ publicUrl: "https://cw.example", albumSize: 3 })));
     const lines = text.split("\n");
     const shown = lines.filter((line) => line.startsWith("mar 15/12")).length;
     const omitted = Number(/^e altri (\d+)$/m.exec(text)?.[1]);
+
+    expect(charged(text)).toBeLessThanOrEqual(TEXT_LIMIT);
     expect(shown).toBeGreaterThan(0);
-    expect(omitted).toBeGreaterThan(0);
     expect(shown + omitted).toBe(64);
-    expect(lines.slice(-3)).toEqual([
-      "Apri sala: https://cw.example/showings/k0?hunt=abcd1234",
-      "Apri sala: https://cw.example/showings/k1?hunt=abcd1234",
-      "Apri sala: https://cw.example/showings/k2?hunt=abcd1234",
-    ]);
-    expect(lines[lines.length - 4]).toBe("");
-    expect(lines[lines.length - 5]).toBe(`e altri ${omitted}`);
+    expect(lines.slice(-9, -7)).toEqual([`e altri ${omitted}`, ""]);
+    expect(lines.slice(-7).map((line) => line.split(":")[0])).toEqual(["Acquista 10", "Acquista 10", "Acquista 10", "Apri sala 10", "Apri sala 10", "Apri sala 10", "Apri caccia"]);
+  });
+
+  it("counts every line break twice, as Apprise does before splitting a text for Telegram", () => {
+    const lineBreaks = 64;
+    const sized = (room: string): string => textOf(composeRound(many.slice(0, 30).map((event) => (event.kind === "newShowing" ? { ...event, showing: { ...event.showing, room } } : event)), context()));
+    const full = sized("Sala 3");
+    const longest = Array.from({ length: 80 }, (_, extra) => sized("S".repeat(6 + extra))).filter((text) => !text.includes("e altri")).at(-1) ?? "";
+
+    expect(full).not.toContain("e altri");
+    expect(longest.split("\n").length - 1).toBeGreaterThan(lineBreaks - 5);
+    expect(charged(longest)).toBeLessThanOrEqual(TEXT_LIMIT);
+    expect(charged(longest) + 30).toBeGreaterThan(TEXT_LIMIT);
   });
 });
 
@@ -414,7 +341,7 @@ function digestEntries(): DigestEntry[] {
   ];
 }
 
-describe("telegram style", () => {
+describe("style of the messages", () => {
   it("starts every text with one emoji and never uses exclamation marks", () => {
     const events: HuntEvent[] = [
       created("a"),
@@ -422,11 +349,7 @@ describe("telegram style", () => {
       { kind: "cancelled", showing: showing({ key: "c" }) },
       { kind: "movieAppeared", movie: { slug: "t", title: "T", poster: null }, theatreSlug: "torino" },
     ];
-    const messages = texts(composeRound(events, context({ publicUrl: "https://cw.example" })));
-    const all = [
-      ...messages.map((message) => message.text),
-      ...composeDigest(digestEntries()),
-    ];
+    const all = [textOf(composeRound(events, context({ publicUrl: "https://cw.example" }))), ...composeDigest(digestEntries())];
     expect(all).toHaveLength(2);
     for (const text of all) {
       expect(text).toMatch(/^\p{Extended_Pictographic}/u);
@@ -487,7 +410,7 @@ describe("composeDigest", () => {
     expect(composeDigest([])).toEqual([]);
   });
 
-  it("splits at whole lines above the Telegram limit", () => {
+  it("splits at whole lines above the limit of a text", () => {
     const entries: DigestEntry[] = Array.from({ length: 200 }, (_, index) => ({
       hunt: hunt({ id: "abcd1234", name: `Caccia numero ${String(index).padStart(3, "0")} con un nome lungo` }),
       showings: [],
@@ -497,7 +420,7 @@ describe("composeDigest", () => {
     expect(chunks.length).toBeGreaterThan(1);
     const lines: string[] = [];
     for (const chunk of chunks) {
-      expect(chunk.length).toBeLessThanOrEqual(4096);
+      expect(chunk.length + chunk.split("\n").length - 1).toBeLessThanOrEqual(TEXT_LIMIT);
       expect(chunk.startsWith("🗓 Riepilogo delle cacce\n\n")).toBe(true);
       lines.push(...chunk.split("\n").slice(2));
     }

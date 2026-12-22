@@ -19,5 +19,5 @@ export function ticketCardPng(ticket: TicketDraft, texts: Copy, format: Formatte
 export function ticketCaption(ticket: TicketDraft, texts: Copy, format: Formatters): string {
   const labels = texts.ui.tickets.card;
   const place = [ticket.theatre, ticket.room, ticket.row === "" ? "" : `${labels.row} ${ticket.row}`, ticket.seat === "" ? "" : `${labels.seat} ${ticket.seat}`].filter((part) => part !== "");
-  return texts.telegram.ticketCaption(escapeHtml(ticket.title), whenOf(ticket, format), escapeHtml(place.join(SEPARATOR)));
+  return texts.messages.ticketCaption(escapeHtml(ticket.title), whenOf(ticket, format), escapeHtml(place.join(SEPARATOR)));
 }

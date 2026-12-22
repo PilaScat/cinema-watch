@@ -95,7 +95,7 @@ describe("round log", () => {
     expect([eventDetail(moved), eventDetail(appeared), eventDetail(created)]).toEqual(["mar 15/12 20:30 → mer 16/12 21:00", "Dune", "mar 15/12 20:30"]);
   });
 
-  it("writes the round, its events, changed halls, new seat types and redacted Telegram errors", () => {
+  it("writes the round, its events, changed halls, new seat types and redacted sending errors", () => {
     const hunt = createHunt({ name: "Dune", theatres: ["t"], movie: { kind: "slug", slugs: ["m"] } }, defaultConfig().settings, () => 0.5);
     const observation: HuntObservation = {
       round: { now: new Date(0), showings: [], daysWithShowings: [], daysChecked: [], allKeys: [], moviesSeen: [] },

@@ -31,7 +31,7 @@ const hunt: Hunt = {
   intervalMinutes: null,
   lastSeatsThreshold: 10,
   notify: { newShowings: true, seatsFreed: true, lastSeats: true, cancelled: true, moved: true, movieAppeared: true, digest: true },
-  extraChatIds: [],
+  extraNotifications: [],
 };
 
 function showing(performanceId: number, overrides: Partial<Showing> = {}): Showing {

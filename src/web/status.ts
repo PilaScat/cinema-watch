@@ -17,7 +17,7 @@ export interface Status {
   status: "ok";
   version: string;
   latestVersion: string | null;
-  telegramConfigured: boolean;
+  notificationsConfigured: boolean;
   activeHunts: number;
   showings: number;
   withSeats: number;
@@ -47,7 +47,7 @@ export function statusOf(watcher: Watcher, version: string, now: number): Status
     status: "ok",
     version,
     latestVersion: state.latestVersion,
-    telegramConfigured: watcher.telegramConfigured(),
+    notificationsConfigured: watcher.destinations().addresses.length > 0,
     activeHunts: active.length,
     showings: active.reduce((sum, hunt) => sum + hunt.showings, 0),
     withSeats: active.reduce((sum, hunt) => sum + hunt.withSeats, 0),

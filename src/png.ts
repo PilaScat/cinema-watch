@@ -11,7 +11,7 @@ const FONT_FILES = [
   "BebasNeue-Regular.ttf",
 ];
 const DEFAULT_SCALE = 2;
-export const TELEGRAM_PHOTO_WIDTH = 1280;
+export const PICTURE_WIDTH = 1280;
 const DEFAULT_FONT_FAMILY = "Barlow";
 
 export interface SvgToPngOptions {

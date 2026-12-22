@@ -77,6 +77,7 @@ export function registerHuntsRoutes(app: Hono<AppEnv>, deps: AppDeps): void {
             theatres={theatres}
             settings={watcher.config().settings}
             movies={movies}
+            savedDestinations={page.base.extraNotifications}
             zoneKept={zone ? ui.fields.zoneKept(zone.rows, zone.seats) : undefined}
             action={withFrom(hunt ? `/hunts/${hunt.id}` : "/hunts", fromOf(c))}
             restore={restore}

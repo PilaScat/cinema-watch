@@ -33,15 +33,15 @@ describe("quiet hours", () => {
 });
 
 describe("what a hunt can list", () => {
-  it("accepts 100 cinemas and 20 extra chats, and refuses more", () => {
+  it("accepts 100 cinemas and 20 extra destinations, and refuses more", () => {
     const config = defaultConfig();
     const slugs = Array.from({ length: 101 }, (_, index) => `cinema-${index}`);
-    const chats = Array.from({ length: 21 }, (_, index) => String(1000 + index));
-    const withLists = (theatres: string[], extraChatIds: string[]) => parseConfig({ ...config, hunts: [{ ...duneHunt(config), theatres, extraChatIds }] });
+    const addresses = Array.from({ length: 21 }, (_, index) => `ntfy://topic${index}`);
+    const withLists = (theatres: string[], extraNotifications: string[]) => parseConfig({ ...config, hunts: [{ ...duneHunt(config), theatres, extraNotifications }] });
 
-    expect(withLists(slugs.slice(0, 100), chats.slice(0, 20)).ok).toBe(true);
+    expect(withLists(slugs.slice(0, 100), addresses.slice(0, 20)).ok).toBe(true);
     expect(withLists(slugs, []).ok).toBe(false);
-    expect(withLists(["uci-cinemas-verona"], chats).ok).toBe(false);
+    expect(withLists(["uci-cinemas-verona"], addresses).ok).toBe(false);
   });
 });
 
@@ -90,7 +90,7 @@ describe("in the watcher", () => {
     await harness.dispose();
   });
 
-  const sent = (): number => harness.world.telegram.filter((call) => call.method.startsWith("send")).length;
+  const sent = (): number => harness.world.sent.length;
 
   it("a hunt with an empty language list follows every language", async () => {
     await harness.seed((config) => {

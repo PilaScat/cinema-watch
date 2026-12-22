@@ -1,6 +1,7 @@
 import type { Context, Hono } from "hono";
 import { formatters } from "../../format.js";
 import { createGuardedFetch } from "../../http.js";
+import { serviceOf } from "../../apprise-address.js";
 import { copyFor } from "../../i18n/index.js";
 import { ticketCaption, ticketCardPng } from "../../tickets/card.js";
 import { finished, showtimeOf, TICKET_KEEP_DAYS, ticketDraftSchema, type Ticket, type TicketDraft, type TicketField } from "../../tickets/model.js";
@@ -99,7 +100,7 @@ function ReviewPage(props: { drafts: DraftValues[]; notice: PageNotice | null })
   );
 }
 
-function TicketCard(props: { ticket: Ticket; walletReady: boolean }) {
+function TicketCard(props: { ticket: Ticket; walletReady: boolean; services: string }) {
   const { ticket } = props;
   const image = `/tickets/${ticket.id}/card.png`;
   const alt = ui.card.alt(ticket.title, ticket.row, ticket.seat);
@@ -132,9 +133,11 @@ function TicketCard(props: { ticket: Ticket; walletReady: boolean }) {
             <Icon name="share2" />
             <span>{ui.actions.share}</span>
           </button>
-          <ActionForm action={`/tickets/${ticket.id}/telegram`}>
-            <Button label={ui.actions.telegram} icon="send" variant="outline" confirm={ui.actions.confirmTelegram} />
-          </ActionForm>
+          {props.services === "" ? null : (
+            <ActionForm action={`/tickets/${ticket.id}/send`}>
+              <Button label={ui.actions.send} icon="send" variant="outline" confirm={ui.actions.confirmSend(props.services)} />
+            </ActionForm>
+          )}
           <ActionForm action={`/tickets/${ticket.id}/delete`} class="ml-auto">
             <Button label={ui.actions.delete} icon="trash2" variant="danger" confirm={copy.ui.common.actions.confirmDelete} />
           </ActionForm>
@@ -187,6 +190,7 @@ export function registerTicketsRoutes(app: Hono<AppEnv>, deps: AppDeps): void {
     const current = tickets.filter((ticket) => !finished(ticket, now()));
     const archived = tickets.filter((ticket) => finished(ticket, now())).sort((a, b) => showtimeOf(b) - showtimeOf(a));
     const walletReady = watcher.config().settings.wallet !== null;
+    const services = [...new Set(watcher.destinations().addresses.map(serviceOf))].join(", ");
     const notice = noticeOf(c);
     return renderPage(c, deps, {
       title: ui.title,
@@ -216,14 +220,14 @@ export function registerTicketsRoutes(app: Hono<AppEnv>, deps: AppDeps): void {
                 <p class="text-xs text-muted">{ui.upload.hint}</p>
               </form>
             </Card>
-            {current.length === 0 ? <Empty text={ui.empty} hint={ui.emptyHint} /> : current.map((ticket) => <TicketCard ticket={ticket} walletReady={walletReady} />)}
+            {current.length === 0 ? <Empty text={ui.empty} hint={ui.emptyHint} /> : current.map((ticket) => <TicketCard ticket={ticket} walletReady={walletReady} services={services} />)}
           </div>
           {archived.length > 0 ? (
             <details class="mt-8">
               <summary class={cx("cursor-pointer text-muted", displayClass)}>{ui.archived}</summary>
               <div class="mt-4 grid gap-4">
                 {archived.map((ticket) => (
-                  <TicketCard ticket={ticket} walletReady={walletReady} />
+                  <TicketCard ticket={ticket} walletReady={walletReady} services={services} />
                 ))}
               </div>
             </details>
@@ -291,11 +295,11 @@ export function registerTicketsRoutes(app: Hono<AppEnv>, deps: AppDeps): void {
     return c.json(link, "url" in link ? 200 : 502, { "cache-control": "private, no-store" });
   });
 
-  app.post("/tickets/:id/telegram", async (c) => {
+  app.post("/tickets/:id/send", async (c) => {
     const ticket = await ticketOf(c);
     if (ticket === null) return c.notFound();
     const language = watcher.config().settings.language;
-    const sent = await watcher.sendPhoto(ticketCardPng(ticket, copyFor(language), formatters(language)), ticketCaption(ticket, copyFor(language), formatters(language)));
+    const sent = await watcher.sendTicket(ticketCardPng(ticket, copyFor(language), formatters(language)), ticketCaption(ticket, copyFor(language), formatters(language)));
     return c.redirect(`/tickets?sent=${sent.ok ? "ok" : "fail"}`, 303);
   });
 

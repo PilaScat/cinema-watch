@@ -106,6 +106,11 @@ describe("secretsOf", () => {
     expect(secrets.map((secret) => secret.length)).toEqual(secrets.map((secret) => secret.length).sort((a, b) => b - a));
   });
 
+  it("lists a bot token whole too, so that a minimum length does not leave its number out", () => {
+    expect(secretsOf(telegramAddress(TOKEN, "4242"), 12)).toContain(TOKEN);
+    expect(secretsOf(telegramAddress(TOKEN, "4242"), 12)).not.toContain("123456789");
+  });
+
   it("lists a password both as written and decoded", () => {
     expect(secretsOf("ntfys://user:p%40ss%2Fword@host/topic")).toEqual(expect.arrayContaining(["p%40ss%2Fword", "p@ss/word", "user", "topic"]));
   });

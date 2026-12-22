@@ -58,12 +58,12 @@ describe("hunts on an 18Tickets cinema", () => {
 
     await watcher.tick();
 
-    const photo = harness.world.telegram.find((call) => call.method === "sendPhoto");
-    const summary = harness.world.telegram.find((call) => call.method === "sendMessage");
-    expect(photo?.photos).toBe(1);
+    const photo = harness.world.sent.find((call) => call.pictures > 0);
+    const summary = harness.world.sent.find((call) => call.pictures === 0);
+    expect(photo?.pictures).toBe(1);
     expect(summary?.text).toContain("Sala 1");
     expect(summary?.text).toContain("Andromeda Roma");
-    expect(JSON.stringify(summary?.replyMarkup)).toContain(CART);
+    expect(summary?.text).toContain(CART);
     const id = watcher.config().hunts[0]?.id ?? "";
     expect(watcher.state().hunts[id]?.lastRun).toMatchObject({ ok: true, showings: 1 });
     expect(watcher.state().hunts[id]?.showings[SHOWING]).toMatchObject({ hallKey: `${SLUG}-${T18_THEATER}`, room: "Sala 1" });
@@ -94,7 +94,7 @@ describe("hunts on an 18Tickets cinema", () => {
       await watcher.tick();
     }
 
-    expect(harness.world.telegram.some((call) => call.text?.includes("Annullati") === true)).toBe(true);
+    expect(harness.world.sent.some((call) => call.text.includes("Annullati") === true)).toBe(true);
   });
 
   it("names 18Tickets as the source when the programming cannot be read", async () => {

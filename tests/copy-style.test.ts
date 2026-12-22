@@ -3,7 +3,7 @@ import { copyFor, LOCALES } from "../src/i18n/index.js";
 
 const EMOJI = /\p{Extended_Pictographic}/u;
 const EMOJI_ALL = /\p{Extended_Pictographic}/gu;
-const EMOJI_KEYS = new Set(["telegram.huntHeader", "telegram.digest.header", "telegram.test.header", "telegram.ticketCaption", "errors.huntFailed"]);
+const EMOJI_KEYS = new Set(["messages.huntHeader", "messages.digest.header", "messages.test.header", "messages.ticketCaption", "errors.huntFailed"]);
 
 const SHARED = new Set([
   "ui.common.appName",
@@ -18,7 +18,6 @@ const SHARED = new Set([
   "ui.theatres.filterPlaceholder",
   "ui.theatres.luxe",
   "ui.search.resultsTitle",
-  "ui.settings.sections.telegram",
   "ui.settings.sections.wallet",
   "ui.settings.fields.walletIssuerId",
   "ui.tickets.fields.title",
@@ -84,9 +83,9 @@ describe("copy style", () => {
   });
 
   it("flags an allowed key without its emoji or with two", () => {
-    expect(violations({ errors: { huntFailed: "senza" }, telegram: { huntHeader: "🎬🎬 due" } })).toEqual([
+    expect(violations({ errors: { huntFailed: "senza" }, messages: { huntHeader: "🎬🎬 due" } })).toEqual([
       "errors.huntFailed: needs exactly one leading emoji",
-      "telegram.huntHeader: needs exactly one leading emoji",
+      "messages.huntHeader: needs exactly one leading emoji",
     ]);
   });
 });

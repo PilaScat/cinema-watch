@@ -2,7 +2,8 @@ import { ISO_DAY } from "../../keys.js";
 import { byDistance } from "../../distance.js";
 import type { Hunt, NotifyFlags, Settings } from "../../model.js";
 import type { Theatre } from "../../types.js";
-import { Button, Card, Field, inputClass, Notice, textareaClass } from "../components.js";
+import { Button, Card, Field, inputClass, Notice } from "../components.js";
+import { changedDestinations, destinationChangeOf, DestinationFields, NO_CHANGE, type DestinationChange } from "./destinations.js";
 import {
   bodyText,
   bodyValues,
@@ -54,7 +55,7 @@ export interface HuntValues {
   interval: string;
   threshold: string;
   notify: string[];
-  extraChats: string;
+  destinations: DestinationChange;
   enabled: boolean;
 }
 
@@ -88,7 +89,7 @@ export function valuesOfHunt(hunt: Hunt): HuntValues {
     interval: hunt.intervalMinutes === null ? "" : String(hunt.intervalMinutes),
     threshold: String(hunt.lastSeatsThreshold),
     notify: NOTIFY_KEYS.filter((key) => hunt.notify[key]),
-    extraChats: hunt.extraChatIds.join("\n"),
+    destinations: NO_CHANGE,
     enabled: hunt.enabled,
   };
 }
@@ -131,7 +132,7 @@ export function valuesOfBody(body: FormBody): HuntValues {
     interval: bodyText(body, "interval"),
     threshold: bodyText(body, "threshold"),
     notify: bodyValues(body, "notify"),
-    extraChats: bodyText(body, "extraChats"),
+    destinations: destinationChangeOf(body),
     enabled: bodyValues(body, "enabled").length > 0,
   };
 }
@@ -182,7 +183,7 @@ export function huntOfValues(values: HuntValues, base: Hunt): Hunt {
     intervalMinutes: nullableNumber(values.interval),
     lastSeatsThreshold: numberOf(values.threshold),
     notify,
-    extraChatIds: splitList(values.extraChats),
+    extraNotifications: changedDestinations(base.extraNotifications, values.destinations),
   };
 }
 
@@ -200,7 +201,7 @@ const HUNT_FIELDS: Record<string, string> = {
   together: "together",
   intervalMinutes: "interval",
   lastSeatsThreshold: "threshold",
-  extraChatIds: "extraChats",
+  extraNotifications: "destinations",
 };
 
 export function huntFieldOf(rest: string): string | null {
@@ -322,6 +323,7 @@ export function HuntFormBody(props: {
   theatres: Theatre[] | null;
   settings: Settings;
   movies: ListedMovie[] | null;
+  savedDestinations: string[];
   zoneKept: string | undefined;
   action: string;
   restore: boolean;
@@ -455,19 +457,9 @@ export function HuntFormBody(props: {
             </Group>
           </Wide>
           <Wide>
-            <label for="extraChats" class="mb-1.5 block text-sm font-semibold">
-              {ui.fields.extraChats}
-            </label>
-            <textarea
-              id="extraChats"
-              name="extraChats"
-              rows={3}
-              class={textareaClass}
-            >
-              {values.extraChats}
-            </textarea>
-            <p class="mt-1.5 text-xs text-muted">{ui.fields.extraChatsHint}</p>
-            {fieldError["extraChats"] ? <p class="mt-1.5 text-xs font-semibold text-danger">{fieldError["extraChats"]}</p> : null}
+            <Group legend={ui.fields.destinations}>
+              <DestinationFields saved={props.savedDestinations} removed={values.destinations.removed} error={fieldError["destinations"]} />
+            </Group>
           </Wide>
           <Wide>
             <CheckBox name="enabled" value="1" label={ui.fields.enabled} checked={values.enabled} />
