@@ -2,6 +2,17 @@
 
 Versions follow the `vYYYY.MM.N` format. Each section is written before its tag. Sections up to v2026.10.15 are in Italian, as they were released; the later ones are in English.
 
+## v2026.12.3
+
+### Security
+
+- **Vite 8.4.4 and `semver` 7.8.6** (development only): the advisory on the Vite development server and the one on the parsing of long version ranges.
+
+### Project
+
+- **`hono` 5.0.3 and `@hono/node-server` 2.1.12.** The signature of the session cookie now covers its name too: with `UI_PASSWORD` set, everyone signed in has to sign in again once after the update.
+- The image starts from Alpine 3.25. Development tools updated.
+
 ## v2026.12.2
 
 ### New
