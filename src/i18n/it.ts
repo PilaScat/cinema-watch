@@ -475,23 +475,8 @@ export const it: Copy = {
     subtitle: (theatre: string, room: string, day: string, time: string): string =>
       [theatre, room, `${day} ${time}`].join(SEPARATOR),
   },
-  callbacks: {
-    refreshing: "Aggiornamento in corso",
-    tooSoon: "Aggiornata meno di 30 s fa",
-    sentTooSoon: "Inviato meno di 30 s fa",
-    refreshed: "Aggiornato",
-    noNews: "Nessuna novità",
-    muted: "Silenziata per 24 h",
-    bought: "Caccia archiviata",
-    restored: "Caccia ripristinata",
-    resumed: "Avvisi riattivati",
-    alreadyActive: "Caccia già attiva",
-    datesEnded: "Date finite: si cambiano dalla pagina della caccia",
-    primaryOnly: "Solo dalla chat principale",
-    notFound: "Caccia non trovata",
-    conflict: "Un altro programma legge gli aggiornamenti di questo bot",
-  },
   errors: {
+    sentTooSoon: "Inviato meno di 30 s fa",
     huntFailed: (name: string, detail: string): string => `⚠️ <b>${name}</b>: lettura non riuscita\n${detail}`,
     telegramUnknown: "Errore di Telegram senza descrizione",
     telegramNotConfigured: "Telegram non configurato",
@@ -517,8 +502,6 @@ export const it: Copy = {
   },
   telegram: {
     huntHeader: (name: string): string => `🎬 <b>${name}</b>`,
-    archived: (name: string): string => `📦 <b>${name}</b>: caccia archiviata`,
-    mutedNotice: (name: string, time: string): string => `🔕 <b>${name}</b>: silenziata fino alle ${time}`,
     sections: {
       freed: "Posti liberati",
       created: "Nuovi spettacoli",
@@ -548,11 +531,6 @@ export const it: Copy = {
       buy: (time: string | null): string => (time === null ? "Acquista" : `Acquista ${time}`),
       openHall: "Apri sala",
       openApp: "Apri cinema-watch",
-      refresh: "Aggiorna ora",
-      mute: "Silenzia 24 h",
-      bought: "Acquistato",
-      restore: "Ripristina",
-      resume: "Riattiva",
     },
     caption: (title: string, day: string, time: string, room: string, format: string, seats: string): string =>
       `<b>${title}</b>\n${day} ${time}${SEPARATOR}${room}${SEPARATOR}${format}\n${seats}`,
@@ -567,13 +545,6 @@ export const it: Copy = {
     test: {
       header: "✅ Prova di cinema-watch",
       body: "Gli avvisi delle cacce arriveranno in questa chat.",
-    },
-    noNews: {
-      header: "🔄 Nessuna novità",
-      huntLine: (name: string, showings: number, freeInZone: number): string =>
-        showings === 0
-          ? `<b>${name}</b>: nessuno spettacolo`
-          : `<b>${name}</b>: ${showings} ${showings === 1 ? "spettacolo" : "spettacoli"}, ${freeInZone} liberi nella zona buona`,
     },
   },
   validation: {

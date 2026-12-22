@@ -6,8 +6,6 @@ import type { SeatGroup } from "./types.js";
 export const TELEGRAM_TEXT_LIMIT = 4096;
 export const TELEGRAM_CAPTION_LIMIT = 1024;
 
-export type CallbackAction = "refresh" | "mute" | "bought" | "restore" | "resume";
-
 export interface ComposeContext {
   hunt: Hunt;
   chats: { primary: string; extra: string[] };
@@ -21,21 +19,6 @@ export interface DigestEntry {
   hunt: Hunt;
   showings: ShowingSnapshot[];
   mutedUntil: number | null;
-}
-
-const ACTION_PREFIX: Record<CallbackAction, string> = { refresh: "a", mute: "m", bought: "b", restore: "r", resume: "u" };
-
-export function callbackData(action: CallbackAction, huntId: string): string {
-  return `${ACTION_PREFIX[action]}:${huntId}`;
-}
-
-const ACTION_BY_PREFIX: Record<string, CallbackAction> = { a: "refresh", m: "mute", b: "bought", r: "restore", u: "resume" };
-
-export function parseCallbackData(data: string): { action: CallbackAction; huntId: string } | null {
-  const match = /^([ambru]):([a-z0-9]{8})$/.exec(data);
-  const action = ACTION_BY_PREFIX[match?.[1] ?? ""];
-  const huntId = match?.[2];
-  return action && huntId ? { action, huntId } : null;
 }
 
 interface PhotoCandidate {
@@ -226,14 +209,8 @@ function captionFor(showing: ShowingSnapshot): string {
   return caption;
 }
 
-function buildKeyboard(
-  photos: ShowingSnapshot[],
-  context: ComposeContext,
-  primary: boolean,
-): InlineButton[][] {
+function buildKeyboard(photos: ShowingSnapshot[], context: ComposeContext): InlineButton[][] | null {
   const { buttons } = copy.telegram;
-  const huntId = context.hunt.id;
-  const refresh: InlineButton = { text: buttons.refresh, callbackData: callbackData("refresh", huntId) };
   const rows: InlineButton[][] = [];
   const buy = photos.slice(0, MAX_BUY_BUTTONS);
   if (buy.length > 0) {
@@ -246,18 +223,9 @@ function buildKeyboard(
   }
   const [first] = photos;
   if (context.publicUrl !== null && context.openAsButton && first) {
-    rows.push([{ text: buttons.openHall, url: hallUrl(first, context.publicUrl, huntId) }]);
+    rows.push([{ text: buttons.openHall, url: hallUrl(first, context.publicUrl, context.hunt.id) }]);
   }
-  if (primary) {
-    rows.push([
-      refresh,
-      { text: buttons.mute, callbackData: callbackData("mute", huntId) },
-      { text: buttons.bought, callbackData: callbackData("bought", huntId) },
-    ]);
-  } else {
-    rows.push([refresh]);
-  }
-  return rows;
+  return rows.length === 0 ? null : rows;
 }
 
 function photoMessages(photos: ShowingSnapshot[], chatId: string): OutgoingMessage[] {
@@ -290,19 +258,9 @@ export function composeRound(events: HuntEvent[], context: ComposeContext): Outg
     copy.telegram.huntHeader(escapeHtml(context.hunt.name)),
     footer,
   );
-  const onlyMovies = events.every((event) => event.kind === "movieAppeared");
+  const keyboard = buildKeyboard(photos, context);
   const chats = [...new Set([context.chats.primary, ...context.chats.extra])];
-  return chats.flatMap((chatId, index): OutgoingMessage[] => [
-    ...photoMessages(photos, chatId),
-    {
-      kind: "text",
-      chatId,
-      text,
-      keyboard: onlyMovies
-        ? [[{ text: copy.telegram.buttons.refresh, callbackData: callbackData("refresh", context.hunt.id) }]]
-        : buildKeyboard(photos, context, index === 0),
-    },
-  ]);
+  return chats.flatMap((chatId): OutgoingMessage[] => [...photoMessages(photos, chatId), { kind: "text", chatId, text, keyboard }]);
 }
 
 function withMutedSuffix(line: string, entry: DigestEntry): string {
@@ -335,14 +293,6 @@ function digestLine(entry: DigestEntry): string {
   );
 }
 
-function noNewsLine(entry: DigestEntry): string {
-  const freeInZone = entry.showings.reduce((sum, showing) => sum + (showing.seats?.freeInZone ?? 0), 0);
-  return withMutedSuffix(
-    copy.telegram.noNews.huntLine(escapeHtml(entry.hunt.name), entry.showings.length, freeInZone),
-    entry,
-  );
-}
-
 function chunkLines(header: string, lines: string[]): string[] {
   const chunks: string[] = [];
   let current: string[] = [];
@@ -360,8 +310,4 @@ function chunkLines(header: string, lines: string[]): string[] {
 
 export function composeDigest(entries: DigestEntry[]): string[] {
   return chunkLines(copy.telegram.digest.header, entries.flatMap((entry) => [digestLine(entry), ...bestLines(entry)]));
-}
-
-export function composeNoNews(entries: DigestEntry[]): string[] {
-  return chunkLines(copy.telegram.noNews.header, entries.flatMap((entry) => [noNewsLine(entry), ...bestLines(entry)]));
 }

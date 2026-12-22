@@ -829,7 +829,7 @@ export async function createWatcher(options: WatcherOptions): Promise<Watcher> {
   }
 
   async function sendTestLocked(): Promise<SentResult> {
-    if (sentRecently("test")) return { ok: false, messageIds: [], error: copy.callbacks.sentTooSoon };
+    if (sentRecently("test")) return { ok: false, messageIds: [], error: copy.errors.sentTooSoon };
     const chatId = telegramSettings().chatId;
     if (chatId === null) return { ok: false, messageIds: [], error: copy.errors.telegramNotConfigured };
     const text = `${copy.telegram.test.header}\n${copy.telegram.test.body}`;
