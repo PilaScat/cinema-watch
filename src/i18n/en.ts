@@ -306,6 +306,7 @@ export const en = {
       description: "From the PDF of the order to a card for each ticket.",
       empty: "No tickets.",
       emptyHint: "Upload the PDF of an order, or add a ticket by hand.",
+      archived: "Archived",
       upload: {
         title: "Add from the PDF",
         file: "PDF of the order",

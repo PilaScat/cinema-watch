@@ -1,4 +1,5 @@
 import { createTtlCache } from "./cache.js";
+import { createDurationLookup } from "./tickets/duration.js";
 import { createTicketStore, type TicketStore } from "./tickets/store.js";
 import { setMessageLocale } from "./i18n/messages.js";
 import {
@@ -712,6 +713,26 @@ export async function createWatcher(options: WatcherOptions): Promise<Watcher> {
     }
   }
 
+  const lookupDurations = createDurationLookup({
+    theatres,
+    programming: (theatreSlug) =>
+      programmingOf(theatreSlug).catch((error: unknown) => {
+        logger.warn("ticket length", { theatre: theatreSlug, error: errorText(error) });
+        return new Map<IsoDay, Showing[]>();
+      }),
+    now,
+  });
+
+  async function fillTicketDurations(): Promise<void> {
+    if (dryRun) return;
+    try {
+      const found = await lookupDurations(await tickets.list());
+      if (found.size > 0) await tickets.setDurations(found);
+    } catch (error) {
+      logger.warn("ticket length", { error: redact(errorText(error), secrets()) });
+    }
+  }
+
   async function checkVersion(): Promise<void> {
     if (!versionCheckDue(state, now())) return;
     let latestVersion = state.latestVersion;
@@ -753,6 +774,7 @@ export async function createWatcher(options: WatcherOptions): Promise<Watcher> {
       if (closed) return;
       if (isDue(hunt, state, now())) await runHunt(hunt, false);
     }
+    await fillTicketDurations();
     await sendDigestIfDue();
   }
 

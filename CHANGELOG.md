@@ -8,6 +8,7 @@ Versions follow the `vYYYY.MM.N` format. Each section is written before its tag.
 
 - **Length of the film** in the showings of a film and on the page of a showing. For The Space also the total with the ads, from the end time it publishes; the other circuits do not give one.
 - **Filters by format and language** in a cinema and in the showings of a film, with only the values on the programme. They stay when the day changes, in Show all and in Back.
+- **A ticket moves under Archived as soon as its showing ends**: after the length of the film and 35 minutes of ads, or three hours after the start when the length is not known. It is still deleted after a week. Going back to an older version loses the saved tickets, unless `tickets.json` is copied first.
 - **Reduced prices** on the page of a showing, for UCI and the Webtic cinemas that publish them (Under 12, Over 65, myUCI…).
 - **The lowest full price of each showing** in the list of a film, for every circuit that gives it.
 

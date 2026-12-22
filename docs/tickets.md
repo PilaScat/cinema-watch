@@ -19,7 +19,10 @@ In a UCI order each page is a ticket. The entry code is the `Sigillo Fiscale`: t
 ## What is kept, and for how long
 
 - Tickets are in `tickets.json` in the data folder, readable only by the user of the app (like `config.json`). It holds the entry codes: whoever reads it can enter with those tickets.
+- When its showing ends, a ticket moves under Archived at the bottom of the page. The end is the start, plus the length of the film, plus 35 minutes for the ads; without the length, three hours after the start (Filippo's choice of 22/12/2026).
+- The length is looked up at the next round after the ticket is saved, in the programme of its cinema: the cinema is found by its name and the film by its title. If it is not there, it is looked up again every 6 hours until the showing ends (`src/tickets/duration.ts`).
 - A ticket is deleted on its own 7 days after its showing (Filippo's choice of 12/11/2026); Delete removes it at once.
+- `tickets.json` is at version 2 since v2026.12.3, which added the length. Version 1 is read and rewritten; an app older than v2026.12.3 does not read version 2 and starts from no tickets, so before going back a copy of the file is needed.
 - The Tickets page has no switch of its own. Without `UI_PASSWORD` whoever reaches the app sees the cards and the entry codes, as they already see the bot token in Settings: to protect them, set `UI_PASSWORD` for the whole app.
 - The card image is never cached by the browser (`Cache-Control: private, no-store`).
 

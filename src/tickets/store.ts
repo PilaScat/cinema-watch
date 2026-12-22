@@ -1,5 +1,5 @@
 import type { createStore } from "../store.js";
-import { expired, MAX_TICKETS, showtimeOf, ticketFileSchema, TICKETS_SCHEMA_VERSION, type Ticket, type TicketDraft } from "./model.js";
+import { expired, MAX_TICKETS, parseTicketFile, showtimeOf, TICKETS_SCHEMA_VERSION, type Ticket, type TicketDraft } from "./model.js";
 
 type Store = ReturnType<typeof createStore>;
 
@@ -13,6 +13,7 @@ export interface TicketStore {
   add(drafts: TicketDraft[]): Promise<Ticket[]>;
   remove(id: string): Promise<void>;
   prune(): Promise<number>;
+  setDurations(minutes: Map<string, number>): Promise<void>;
 }
 
 function newId(random: () => number): string {
@@ -29,8 +30,7 @@ export function createTicketStore(store: Store, now: () => number, random: () =>
   }
 
   async function read(): Promise<Ticket[]> {
-    const parsed = ticketFileSchema.safeParse(await store.readJson(TICKETS_FILE).catch(() => null));
-    return parsed.success ? parsed.data.tickets : [];
+    return parseTicketFile(await store.readJson(TICKETS_FILE).catch(() => null));
   }
 
   async function write(tickets: Ticket[]): Promise<void> {
@@ -51,7 +51,7 @@ export function createTicketStore(store: Store, now: () => number, random: () =>
       exclusive(async () => {
         const existing = await current();
         const fresh = drafts.filter((draft) => !existing.some((ticket) => ticket.code === draft.code));
-        const added = fresh.map((draft): Ticket => ({ ...draft, id: newId(random), addedAt: now() }));
+        const added = fresh.map((draft): Ticket => ({ ...draft, id: newId(random), addedAt: now(), durationMinutes: null }));
         await write([...existing, ...added].slice(-MAX_TICKETS));
         return added;
       }),
@@ -64,6 +64,11 @@ export function createTicketStore(store: Store, now: () => number, random: () =>
       exclusive(async () => {
         const before = (await read()).length;
         return before - (await current()).length;
+      }),
+    setDurations: (minutes) =>
+      exclusive(async () => {
+        const existing = await current();
+        await write(existing.map((ticket) => ({ ...ticket, durationMinutes: minutes.get(ticket.id) ?? ticket.durationMinutes })));
       }),
   };
 }
