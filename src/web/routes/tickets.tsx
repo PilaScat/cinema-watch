@@ -3,13 +3,13 @@ import { formatters } from "../../format.js";
 import { createGuardedFetch } from "../../http.js";
 import { copyFor } from "../../i18n/index.js";
 import { ticketCaption, ticketCardPng } from "../../tickets/card.js";
-import { showtimeOf, TICKET_KEEP_DAYS, ticketDraftSchema, type Ticket, type TicketDraft, type TicketField } from "../../tickets/model.js";
+import { finished, showtimeOf, TICKET_KEEP_DAYS, ticketDraftSchema, type Ticket, type TicketDraft, type TicketField } from "../../tickets/model.js";
 import { PdfError, pdfTextStreams } from "../../tickets/pdf-text.js";
 import { parseUciTickets } from "../../tickets/uci.js";
 import { normalizeTitle } from "../../uci.js";
 import { WALLET_HOSTS, WalletError, walletSaveUrl } from "../../tickets/wallet.js";
 import { pageContext, renderPage, type AppDeps, type AppEnv } from "../app.js";
-import { ActionForm, Button, buttonClass, Card, cx, Empty, FilePicker, Icon, inputClass, LinkButton, Notice, PageHeader, TextLink, type Tone } from "../components.js";
+import { ActionForm, Button, buttonClass, Card, cx, displayClass, Empty, FilePicker, Icon, inputClass, LinkButton, Notice, PageHeader, TextLink, type Tone } from "../components.js";
 import { copy, currentLocale, formatDayOf, localized } from "../i18n.js";
 import { bodyValues, FormGrid, type FormBody } from "../parts/forms.js";
 
@@ -184,6 +184,8 @@ export function registerTicketsRoutes(app: Hono<AppEnv>, deps: AppDeps): void {
 
   app.get("/tickets", async (c) => {
     const tickets = await watcher.tickets.list();
+    const current = tickets.filter((ticket) => !finished(ticket, now()));
+    const archived = tickets.filter((ticket) => finished(ticket, now())).reverse();
     const walletReady = watcher.config().settings.wallet !== null;
     const notice = noticeOf(c);
     return renderPage(c, deps, {
@@ -214,8 +216,18 @@ export function registerTicketsRoutes(app: Hono<AppEnv>, deps: AppDeps): void {
                 <p class="text-xs text-muted">{ui.upload.hint}</p>
               </form>
             </Card>
-            {tickets.length === 0 ? <Empty text={ui.empty} hint={ui.emptyHint} /> : tickets.map((ticket) => <TicketCard ticket={ticket} walletReady={walletReady} />)}
+            {current.length === 0 ? <Empty text={ui.empty} hint={ui.emptyHint} /> : current.map((ticket) => <TicketCard ticket={ticket} walletReady={walletReady} />)}
           </div>
+          {archived.length > 0 ? (
+            <details class="mt-8">
+              <summary class={cx("cursor-pointer text-muted", displayClass)}>{ui.archived}</summary>
+              <div class="mt-4 grid gap-4">
+                {archived.map((ticket) => (
+                  <TicketCard ticket={ticket} walletReady={walletReady} />
+                ))}
+              </div>
+            </details>
+          ) : null}
           <script src="/assets/tickets.js" defer nonce={pageContext(c, deps).nonce}></script>
         </>
       ),
