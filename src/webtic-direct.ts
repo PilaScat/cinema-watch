@@ -4,7 +4,7 @@ import { ApiShapeError, WebticError } from "./errors.js";
 import { hallKey, showingKey } from "./keys.js";
 import { regionOfProvince } from "./regions.js";
 import { normalizeTitle } from "./uci.js";
-import { drawableSeats, parseSeatId, priceTiers, sectorPriceSchema, type SeatTransport } from "./webtic.js";
+import { drawableSeats, parseSeatId, priceReductions, priceTiers, sectorPriceSchema, type SeatTransport } from "./webtic.js";
 import type { CatalogMovie, Hall, HttpClient, IsoDay, MovieRef, Occupancy, PerformanceInfo, Seat, Showing, TakenStatus, Theatre } from "./types.js";
 
 export const WEBTIC_DIRECT_BASE = "https://secure.webtic.it/api/wtjsonservices.ashx";
@@ -319,7 +319,8 @@ export function moviesOf(programming: Map<IsoDay, Showing[]>): CatalogMovie[] {
 
 export function parsePerformanceInfo(json: unknown): PerformanceInfo {
   const performance = unwrap(json, performanceInfoSchema, "performance").Performance;
-  const tiers = priceTiers(parseEach(sectorPriceSchema, performance.Tickets?.Sectors ?? []));
+  const sectors = parseEach(sectorPriceSchema, performance.Tickets?.Sectors ?? []);
+  const tiers = priceTiers(sectors);
   return {
     key: showingKey(performance.LocalId, performance.PerformanceId),
     hallKey: hallKey(performance.LocalId, performance.ScreenId),
@@ -329,6 +330,7 @@ export function parsePerformanceInfo(json: unknown): PerformanceInfo {
     title: parseTitle(performance.Title).title,
     priceFrom: tiers[0]?.price ?? null,
     priceTiers: tiers,
+    priceReductions: priceReductions(sectors),
   };
 }
 

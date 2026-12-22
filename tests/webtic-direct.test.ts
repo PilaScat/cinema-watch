@@ -320,6 +320,7 @@ describe("seats", () => {
       title: "Dune - Parte Tre",
       priceFrom: null,
       priceTiers: [],
+      priceReductions: [],
     });
   });
 
@@ -456,6 +457,10 @@ describe("direct parsers on the fixtures of the UCI cinemas", () => {
       title: "Dune - Parte Tre Sala Imax",
       priceFrom: 14.9,
       priceTiers: [{ sector: "PT", name: "Normale", price: 14.9 }],
+      priceReductions: [
+        { name: "Over65", price: 11.5, varies: false },
+        { name: "Under11", price: 11.5, varies: false },
+      ],
     });
   });
 

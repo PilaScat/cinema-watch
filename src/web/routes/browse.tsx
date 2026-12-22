@@ -15,9 +15,10 @@ import { ActionForm, Badge, Button, buttonClass, Card, Chips, Empty, Field, Filt
 import { DayTabs, HallPair, HallPreview, MovieCard, ShowingRow, TheatreGroup, TrendSection } from "../parts/browse.js";
 import { withDuration } from "../parts/duration.js";
 import { backHref, fromOf, hereOf, withFrom } from "../parts/navigation.js";
+import { fullPrices, lowestPrice, reducedPrices } from "../parts/prices.js";
 import { movieTitleFor } from "../parts/titles.js";
 import { ISO_DAY, SHOWING_KEY, SLUG } from "../../keys.js";
-import { copy, formatDay, formatEur, formatKm, formatTier, formatTime, localized } from "../i18n.js";
+import { copy, formatDay, formatKm, formatTier, formatTime, localized } from "../i18n.js";
 
 const NUMERIC = /^\d+$/;
 const MAX_SHOWINGS = 12;
@@ -287,7 +288,7 @@ export function registerBrowseRoutes(app: Hono<AppEnv>, deps: AppDeps): void {
     const ordered = [...(selected?.[1] ?? [])].sort((a, b) => a.time.localeCompare(b.time) || a.room.localeCompare(b.room));
     const showAll = c.req.query("all") === "1";
     const shown = showAll ? ordered : ordered.slice(0, MAX_SHOWINGS);
-    const analyses = await Promise.all(shown.slice(0, MAX_SHOWINGS).map(async (showing) => (await hallOf(deps, showing.key, undefined, showing.theatreSlug))?.analysis ?? null));
+    const views = await Promise.all(shown.slice(0, MAX_SHOWINGS).map((showing) => hallOf(deps, showing.key, undefined, showing.theatreSlug)));
     const title = group?.title ?? movie;
     const huntQuery = queryString({ theatre: slug, movie });
     return renderPage(c, deps, {
@@ -316,7 +317,8 @@ export function registerBrowseRoutes(app: Hono<AppEnv>, deps: AppDeps): void {
                     previewUrl={`/showings/${showing.key}/preview?${queryString({ theatre: slug })}`}
                     showing={showing}
                     version={versions.size > 1 ? showing.movie.title : undefined}
-                    analysis={index < MAX_SHOWINGS ? (analyses[index] ?? null) : undefined}
+                    analysis={index < MAX_SHOWINGS ? (views[index]?.analysis ?? null) : undefined}
+                    price={views[index] ? lowestPrice(views[index]) : null}
                   />
                 ))}
               </div>
@@ -439,7 +441,7 @@ export function registerBrowseRoutes(app: Hono<AppEnv>, deps: AppDeps): void {
         dark={renderHallSvg(view.hall, view.occupancy, view.analysis, view.rule, { ...options, theme: "dark" })}
         analysis={view.analysis}
         best={view.analysis.best.map(formatGroup)}
-        tiers={view.tiers.length > 1 ? view.tiers.map(formatTier) : []}
+        prices={fullPrices(view)}
       />,
     );
   });
@@ -475,7 +477,8 @@ async function performancePage(c: Context<AppEnv>, deps: AppDeps) {
   const subtitle = ui.subtitle(performance.screenName, formatDay(day), time);
   const movieTitle = await movieTitleFor(deps, key, performance.title, theatre ? [theatre] : []);
   const svgOptions = { title: "", subtitle: "", labels: copy.hall.labels, formatTier, tiers: view.tiers, compact: true };
-  const prices = view.tiers.length > 1 ? view.tiers.map(formatTier) : performance.priceFrom === null ? [] : [ui.priceFrom(formatEur(performance.priceFrom))];
+  const prices = fullPrices(view);
+  const reductions = reducedPrices(view);
   const light = renderHallSvg(hall, occupancy, analysis, rule, { ...svgOptions, theme: "light" });
   const dark = renderHallSvg(hall, occupancy, analysis, rule, { ...svgOptions, theme: "dark" });
   const history = await loadHistory(deps, key);
@@ -500,7 +503,12 @@ async function performancePage(c: Context<AppEnv>, deps: AppDeps) {
             </>
           }
         />
-        {prices.length > 0 ? <Chips items={prices} class="-mt-3 mb-6" /> : null}
+        {prices.length > 0 ? (
+          <div class="-mt-3 mb-6 grid gap-1.5">
+            <Chips items={prices} />
+            {reductions.length > 0 ? <Chips items={reductions} tone="muted" /> : null}
+          </div>
+        ) : null}
         <div class="grid gap-6">
           <dl class="grid grid-cols-2 gap-3 sm:grid-cols-3">
             <Stat label={ui.free} value={analysis.free} />

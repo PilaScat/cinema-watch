@@ -38,6 +38,14 @@ describe("hall preview from a list of showings", () => {
     expect(html).toContain("Vip 13,90 €");
   });
 
+  it("gives the price also when the hall has only one", async () => {
+    const { instance } = await createWebApp(harness);
+
+    const html = plain(await (await instance.request("/showings/5116-575978/preview?theatre=uci-cinemas-verona")).text());
+
+    expect(html).toContain('<span class="text-muted">14,90 €</span>');
+  });
+
   it("refuses a key or a cinema that are not well formed and says when the hall cannot be read", async () => {
     const { instance } = await createWebApp(harness);
 
@@ -62,6 +70,16 @@ describe("hall preview from a list of showings", () => {
 });
 
 describe("film with more than 12 showings in a day", () => {
+  it("gives the lowest full price of each showing read, with «da» when the hall has more than one", async () => {
+    const { instance } = await createWebApp(harness);
+
+    const dune = plain(await (await instance.request("/theatres/uci-cinemas-verona/movies/dune-parte-tre")).text());
+    const avengers = plain(await (await instance.request(AVENGERS)).text());
+
+    expect(dune).toContain("<span>14,90 €</span>");
+    expect(avengers).toContain("<span>da 12,90 €</span>");
+  });
+
   it("offers to show them all, and asks for the hall of 12 showings at most", async () => {
     const { instance } = await createWebApp(harness);
 

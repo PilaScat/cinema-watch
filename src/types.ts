@@ -86,6 +86,12 @@ export interface PriceTier {
   price: number;
 }
 
+export interface PriceReduction {
+  name: string;
+  price: number;
+  varies: boolean;
+}
+
 export interface PerformanceInfo {
   key: string;
   hallKey: string;
@@ -95,6 +101,7 @@ export interface PerformanceInfo {
   title: string;
   priceFrom: number | null;
   priceTiers?: PriceTier[];
+  priceReductions?: PriceReduction[];
 }
 
 export interface Seat {
