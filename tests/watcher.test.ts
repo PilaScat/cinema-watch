@@ -18,6 +18,13 @@ const PRIMARY = telegramAddress(FAKE_TOKEN, "4242");
 let dataDir: string;
 let world: FakeWorld;
 let clock: number;
+let watchers: Array<Awaited<ReturnType<typeof createWatcher>>> = [];
+
+async function removeData(): Promise<void> {
+  await Promise.all(watchers.map((subject) => subject.close()));
+  watchers = [];
+  await rm(dataDir, { recursive: true, force: true });
+}
 
 beforeEach(async () => {
   dataDir = await mkdtemp(join(tmpdir(), "cinema-watch-"));
@@ -25,9 +32,7 @@ beforeEach(async () => {
   clock = Date.parse("2026-12-01T10:00:00Z");
 });
 
-afterEach(async () => {
-  await rm(dataDir, { recursive: true, force: true });
-});
+afterEach(removeData);
 
 function duneHunt(config: Config, overrides: Partial<Hunt> = {}): Hunt {
   return createHunt(
@@ -61,7 +66,7 @@ async function seed(mutate: (config: Config) => void = () => undefined): Promise
 }
 
 async function watcher(extra: Partial<Parameters<typeof createWatcher>[0]> = {}) {
-  return createWatcher({
+  const subject = await createWatcher({
     dataDir,
     fetch: world.fetch,
     apprise: world.apprise,
@@ -75,6 +80,8 @@ async function watcher(extra: Partial<Parameters<typeof createWatcher>[0]> = {})
     logSink: () => undefined,
     ...extra,
   });
+  watchers.push(subject);
+  return subject;
 }
 
 function hostOf(request: string): string {
@@ -641,7 +648,7 @@ describe("watcher", () => {
     const found: number[] = [];
     for (const [filters] of cases) {
       world = createFakeWorld();
-      await rm(dataDir, { recursive: true, force: true });
+      await removeData();
       dataDir = await mkdtemp(join(tmpdir(), "cinema-watch-"));
       const config = await seed((draft) => {
         const hunt = draft.hunts[0];
