@@ -45,6 +45,7 @@ export interface Showing {
   time: HhMm;
   room: string;
   durationMinutes: number | null;
+  endsAt?: string;
   cartUrl: string;
 }
 

@@ -51,6 +51,7 @@ const attributeSchema = z.object({ value: z.string().catch(""), attributeType: z
 const sessionSchema = z.object({
   sessionId: z.string().regex(/^\d+$/),
   startTime: z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/),
+  endTime: z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/).nullable().catch(null),
   screenName: z.string().catch(""),
   bookingUrl: z.string().nullable().catch(null),
   duration: z.number().nullable().catch(null),
@@ -236,6 +237,7 @@ export function parseProgramming(json: unknown, cinemaId: string): Map<IsoDay, S
           time: `${clock[1] as string}:${clock[2] as string}`,
           room: session.screenName.trim(),
           durationMinutes: session.duration,
+          ...(session.endTime === null ? {} : { endsAt: session.endTime.slice(0, 19) }),
           cartUrl: cartUrlOf(session.bookingUrl),
         };
         programming.set(day, [...(programming.get(day) ?? []), showing]);

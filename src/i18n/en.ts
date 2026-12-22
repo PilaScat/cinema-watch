@@ -236,6 +236,7 @@ export const en = {
       showAll: (count: number): string => `Show all (${count})`,
       openHall: "Open seat map",
       previewTitle: "Seat map preview",
+      withAds: (total: string): string => `${total} with ads`,
       addHunt: "Add hunt",
     },
     search: {

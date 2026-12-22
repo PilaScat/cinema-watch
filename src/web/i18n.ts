@@ -28,4 +28,5 @@ export const formatDayOf = (epochMs: number): string => formatters(currentLocale
 export const formatDayTime = (epochMs: number): string => formatters(currentLocale()).dayTime(epochMs);
 export const formatTime = (epochMs: number): string => formatters(currentLocale()).time(epochMs);
 export const formatTier = (tier: PriceTier): string => formatters(currentLocale()).tier(tier);
+export const formatDuration = (minutes: number): string => formatters(currentLocale()).duration(minutes);
 export const formatKm = (km: number): string => formatKmIn(km, currentLocale());

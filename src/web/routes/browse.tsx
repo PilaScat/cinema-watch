@@ -13,6 +13,7 @@ import { groupCatalog, groupOfSlug, type MovieGroup, type MovieVariant } from ".
 import { pageContext, renderPage, type AppDeps, type AppEnv } from "../app.js";
 import { ActionForm, Badge, Button, buttonClass, Card, Chips, Empty, Field, FilterForm, inputClass, LinkButton, Notice, PageHeader, Stat, TextLink } from "../components.js";
 import { DayTabs, HallPair, HallPreview, MovieCard, ShowingRow, TheatreGroup, TrendSection } from "../parts/browse.js";
+import { withDuration } from "../parts/duration.js";
 import { backHref, fromOf, hereOf, withFrom } from "../parts/navigation.js";
 import { movieTitleFor } from "../parts/titles.js";
 import { ISO_DAY, SHOWING_KEY, SLUG } from "../../keys.js";
@@ -296,7 +297,7 @@ export function registerBrowseRoutes(app: Hono<AppEnv>, deps: AppDeps): void {
         <>
           <PageHeader
             title={title}
-            description={theatre?.name ?? slug}
+            description={withDuration(theatre?.name ?? slug, ordered)}
             actions={
               <>
                 <LinkButton href={backHref(c, `/theatres/${slug}`)} label={copy.ui.common.actions.back} icon="arrowLeft" variant="outline" />
@@ -478,13 +479,10 @@ async function performancePage(c: Context<AppEnv>, deps: AppDeps) {
   const light = renderHallSvg(hall, occupancy, analysis, rule, { ...svgOptions, theme: "light" });
   const dark = renderHallSvg(hall, occupancy, analysis, rule, { ...svgOptions, theme: "dark" });
   const history = await loadHistory(deps, key);
-  let format: string | undefined;
-  if (theatre && movie) {
-    const programming = await loadProgramming(deps, theatre);
-    format = [...(programming?.values() ?? [])].flat().find((showing) => showing.key === key)?.formatGroup;
-  }
+  const programming = theatre ? await loadProgramming(deps, theatre) : null;
+  const showing = [...(programming?.values() ?? [])].flat().find((item) => item.key === key);
   const buyUrl = view.cartUrl(movie);
-  const huntHref = theatre && movie ? withFrom(`/hunts/new?${queryString({ theatre, movie, format, from: day, to: day })}`, hereOf(c)) : null;
+  const huntHref = theatre && movie ? withFrom(`/hunts/new?${queryString({ theatre, movie, format: showing?.formatGroup, from: day, to: day })}`, hereOf(c)) : null;
   const back = fromOf(c) ?? (huntId !== undefined ? `/hunts/${huntId}#showings` : theatre && movie ? `/theatres/${theatre}/movies/${movie}?day=${day}` : null);
   return renderPage(c, deps, {
     title: movieTitle,
@@ -493,7 +491,7 @@ async function performancePage(c: Context<AppEnv>, deps: AppDeps) {
       <>
         <PageHeader
           title={movieTitle}
-          description={subtitle}
+          description={withDuration(subtitle, showing ? [showing] : [])}
           actions={
             <>
               {back ? <LinkButton href={back} label={copy.ui.common.actions.back} icon="arrowLeft" variant="outline" /> : null}

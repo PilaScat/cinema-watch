@@ -38,6 +38,7 @@ describe("The Space cinemas in the web UI", () => {
     expect(theatre).toContain("https://www.thespacecinema.it/-/media/");
     expect(movie).toContain('href="/showings/space-1028-58489?theatre=space-1028&amp;movie=avengers-doomsday&amp;from=');
     expect(movie).toContain("Sala 7");
+    expect(movie).toContain("The Space Beinasco · 2h 45min, 3h 20min con la pubblicità</p>");
   });
 
   it("buys a The Space showing on The Space and lets its posters through the content policy", async () => {
@@ -46,7 +47,7 @@ describe("The Space cinemas in the web UI", () => {
 
     expect(response.status).toBe(200);
     expect(html).toContain("https://www.thespacecinema.it/prenotare-il-biglietto/summary/1028/HO00003467/58489");
-    expect(html).toContain("Sala 7");
+    expect(html).toContain("Sala 7 · mer 16/12 14:10 · 2h 45min, 3h 20min con la pubblicità</p>");
     expect(response.headers.get("content-security-policy")).toContain("https://www.thespacecinema.it");
   });
 
