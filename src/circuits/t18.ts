@@ -622,6 +622,7 @@ export function createT18Circuit(deps: T18CircuitDeps): Circuit {
     chain: "t18",
     programmingSource: "18Tickets",
     seatsSource: "18Tickets",
+    daysInOneRead: true,
     async programmingDays(theatreSlug, days, fresh) {
       try {
         const programming = await load(theatreSlug, fresh);

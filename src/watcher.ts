@@ -18,6 +18,7 @@ import {
 } from "./config.js";
 import { copy } from "./copy.js";
 import { romeNow, romeToday } from "./dates.js";
+import { createDayProgramme, recording } from "./day-programme.js";
 import { escapeHtml } from "./format.js";
 import { createEventLog, type EventEntry } from "./events.js";
 import { createFileHallStore } from "./hall-store.js";
@@ -150,6 +151,7 @@ export interface ProgrammingRead {
 export interface WatcherServices {
   theatres(): Promise<Theatre[]>;
   programming(theatreSlug: string, options?: { fresh?: boolean }): Promise<Map<IsoDay, Showing[]>>;
+  markOpened(theatreSlug: string): void;
   programmingRead(theatreSlug: string): ProgrammingRead | null;
   movieTheatres(movieSlug: string): Promise<MovieTheatre[]>;
   movies(): Promise<CatalogMovie[]>;
@@ -274,7 +276,8 @@ export async function createWatcher(options: WatcherOptions): Promise<Watcher> {
     pacer: createPacer({ intervalMs: T18_PAGE_INTERVAL_MS, cooldownMs: T18_COOLDOWN_MS, now, sleep: options.sleep ?? ((ms) => sleepUnlessClosed(ms, probeAbort.signal)) }),
     userAgent,
   });
-  const circuits = createCircuits([
+  const dayProgramme = await createDayProgramme(store, now);
+  const sources = [
     createUciCircuit({ uci, seats: directSeats, caches }),
     createWebticCircuit({
       roundScheduling: (localId) => roundSchedule(localId),
@@ -300,8 +303,12 @@ export async function createWatcher(options: WatcherOptions): Promise<Watcher> {
       onHome: (theatreSlug, home) => refreshT18Movies(theatreSlug, home),
       now,
     }),
-  ]);
+  ];
+  const circuits = createCircuits(sources.map((circuit) => recording(circuit, dayProgramme, now)));
   const runnerDeps = { circuits };
+  let dayReading = false;
+  let dayRun: Promise<void> = Promise.resolve();
+  let dayRetryAt = 0;
   let venueList: VenueList | null = await loadVenueList(store);
   let foundVenues: WebticVenue[] = [];
   const probeDirect = createWebticDirectClient(probeHttp);
@@ -541,12 +548,51 @@ export async function createWatcher(options: WatcherOptions): Promise<Watcher> {
       });
   }
 
+  async function saveDayProgramme(): Promise<void> {
+    if (dryRun) return;
+    try {
+      await dayProgramme.save();
+    } catch (error) {
+      logger.warn("day programme", { error: errorText(error) });
+    }
+  }
+
+  async function readDay(theatreSlugs: string[]): Promise<void> {
+    for (const theatreSlug of theatreSlugs) {
+      if (closed) return;
+      try {
+        await circuits.forSlug(theatreSlug).programming(theatreSlug, false);
+      } catch (error) {
+        dayRetryAt = now() + VENUE_RETRY_MS;
+        if (!closed) logger.warn("day programme", { theatre: theatreSlug, error: errorText(error) });
+      }
+    }
+    await saveDayProgramme();
+  }
+
+  function startDayRead(): void {
+    if (closed || dayReading || dryRun || now() < dayRetryAt) return;
+    const unread = dayProgramme.unread(config.hunts.filter(isActive).flatMap((hunt) => hunt.theatres));
+    if (unread.length === 0) return;
+    dayReading = true;
+    dayRun = readDay(unread).finally(() => {
+      dayReading = false;
+    });
+  }
+
+  async function programmeOf(theatreSlug: string, options: { fresh?: boolean } = {}): Promise<Map<IsoDay, Showing[]>> {
+    const programming = await programmingOf(theatreSlug, options);
+    await saveDayProgramme();
+    return dayProgramme.withStarted(theatreSlug, programming);
+  }
+
   async function close(): Promise<void> {
     closed = true;
     probeAbort.abort();
     await probeRun;
     await spaceRun;
     await t18Run;
+    await dayRun;
     await exclusive(() => Promise.resolve());
   }
 
@@ -763,6 +809,8 @@ export async function createWatcher(options: WatcherOptions): Promise<Watcher> {
       if (closed) return;
       if (isDue(hunt, state, now())) await runHunt(hunt, false);
     }
+    await saveDayProgramme();
+    startDayRead();
     await fillTicketDurations();
     await sendDigestIfDue();
   }
@@ -903,7 +951,8 @@ export async function createWatcher(options: WatcherOptions): Promise<Watcher> {
     sendSnapshot: (huntId: string) => exclusive(() => sendSnapshotLocked(huntId)),
     services: {
       theatres,
-      programming: programmingOf,
+      programming: programmeOf,
+      markOpened: (theatreSlug: string) => dayProgramme.markOpened(theatreSlug),
       programmingRead: (theatreSlug: string) => programmingReads.get(theatreSlug) ?? null,
       movieTheatres,
       movies: async () => mergeCatalogs(await catalog.getOrLoad("all", () => uci.catalog()), [...currentVenues().flatMap((venue) => venue.movies), ...(await spaceCatalog()), ...(t18Venues?.venues ?? []).flatMap((venue) => venue.movies)]),

@@ -38,6 +38,7 @@ export function createUciCircuit(deps: { uci: UciClient; seats: SeatClient; cach
     chain: "uci",
     programmingSource: "UCI",
     seatsSource: "Webtic",
+    daysInOneRead: false,
     async programmingDays(theatreSlug, days, fresh) {
       const results: DayResult[] = [];
       for (const day of days) {
@@ -79,6 +80,7 @@ export function createWebticCircuit(deps: WebticCircuitDeps): Circuit {
     chain: "webtic",
     programmingSource: "Webtic",
     seatsSource: "Webtic",
+    daysInOneRead: true,
     async programmingDays(theatreSlug, days, fresh) {
       try {
         const localId = webticLocalId(theatreSlug);

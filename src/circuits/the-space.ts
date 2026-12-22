@@ -431,6 +431,7 @@ export function createSpaceCircuit(deps: SpaceCircuitDeps): Circuit {
     chain: "space",
     programmingSource: "The Space",
     seatsSource: "The Space",
+    daysInOneRead: true,
     async programmingDays(theatreSlug, days, fresh) {
       try {
         const cinemaId = cinemaIdOf(theatreSlug);

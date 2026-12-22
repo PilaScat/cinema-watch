@@ -47,6 +47,7 @@ export interface Showing {
   durationMinutes: number | null;
   endsAt?: string;
   cartUrl: string;
+  delisted?: true;
 }
 
 export interface CatalogMovie {

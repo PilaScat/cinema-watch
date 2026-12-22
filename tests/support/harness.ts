@@ -65,6 +65,7 @@ export function merlataVenues(checkedAt: number): VenueList {
 export async function createHarness(start = Date.parse("2026-12-01T10:00:00Z")): Promise<Harness> {
   const dataDir = await mkdtemp(join(tmpdir(), "cinema-watch-"));
   const world = createFakeWorld();
+  const watchers: Array<Awaited<ReturnType<typeof createWatcher>>> = [];
   let clock = start;
   const sleep = (ms: number) => {
     clock += ms;
@@ -96,8 +97,8 @@ export async function createHarness(start = Date.parse("2026-12-01T10:00:00Z")):
       if (t18Venues !== null) await saveT18Venues(store, t18Venues);
       return config;
     },
-    watcher: (options = {}) =>
-      createWatcher({
+    async watcher(options = {}) {
+      const watcher = await createWatcher({
         env: options.env ?? {},
         dataDir,
         fetch: world.fetch,
@@ -107,8 +108,14 @@ export async function createHarness(start = Date.parse("2026-12-01T10:00:00Z")):
         sleep,
         version: "v0.0.0-test",
         logSink: options.logSink ?? (() => undefined),
-      }),
+      });
+      watchers.push(watcher);
+      return watcher;
+    },
     sleep,
-    dispose: () => rm(dataDir, { recursive: true, force: true }),
+    async dispose() {
+      await Promise.all(watchers.map((watcher) => watcher.close()));
+      await rm(dataDir, { recursive: true, force: true });
+    },
   };
 }
