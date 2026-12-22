@@ -29,7 +29,7 @@ COPY --from=apprise /opt/apprise /opt/apprise
 RUN ln -s /opt/apprise/bin/apprise /usr/local/bin/apprise
 ARG VERSION=dev
 LABEL org.opencontainers.image.source="https://github.com/PilaScat/cinema-watch" \
-  org.opencontainers.image.description="Cacce ai biglietti dei cinema italiani (UCI, The Space, i cinema Webtic e 18Tickets): avvisi Telegram con la pianta della sala quando escono gli spettacoli o si liberano posti buoni" \
+  org.opencontainers.image.description="Cacce ai biglietti dei cinema italiani (UCI, The Space, i cinema Webtic e 18Tickets): avvisi con la pianta della sala quando escono gli spettacoli o si liberano posti buoni" \
   org.opencontainers.image.licenses="MIT" \
   org.opencontainers.image.version="$VERSION"
 ENV NODE_ENV=production \

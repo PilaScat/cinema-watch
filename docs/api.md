@@ -92,7 +92,7 @@ Calls to 18Tickets go through the client in `src/circuits/t18.ts`: `https` only,
 | `www.thespacecinema.it` | The Space: guest token, programme, seats and cinema pages | `src/http.ts`, and `src/circuits/the-space.ts` for the token |
 | `*.18tickets.it` | 18Tickets: cinema and group pages, seat maps and seats | `src/circuits/t18.ts` |
 | `api.github.com` | Latest Release (`/repos/PilaScat/cinema-watch/releases/latest`), once a day, to announce a new version | `src/http.ts` |
-| `api.telegram.org` | Sending messages and reading commands, see [telegram.md](telegram.md) | `src/telegram.ts` |
+| The host of each destination | Sending the alerts, see [notifications.md](notifications.md) | Apprise, run by `src/apprise.ts` |
 | `oauth2.googleapis.com`, `walletobjects.googleapis.com` | Google Wallet: access token and creation of the pass, only at the click on Add to Google Wallet, see [tickets.md](tickets.md) | `src/tickets/wallet.ts` |
 
 The browser of whoever uses the UI loads the posters from `storage.googleapis.com`, `secure.webtic.it`, `www.thespacecinema.it` and `cdn.18tickets.net`, allowed by the CSP; it is the browser that does this, not the app. The "Buy" links lead to `ucicinemas.it`, to `secure.webtic.it`, to `www.thespacecinema.it` or to the 18Tickets domain of the cinema, and the app does not open them.
@@ -105,14 +105,14 @@ Always answers `200` with `{"status":"ok"}`. It is the check used by the contain
 
 ### `GET /api/status`
 
-Summary of the state, made for the widget of [homepage.md](homepage.md). It is open even with `UI_PASSWORD` and holds no secrets: no token, chat or password. With `UI_PASSWORD` set and no access, `hunts` is an empty list: the totals remain.
+Summary of the state, made for the widget of [homepage.md](homepage.md). It is open even with `UI_PASSWORD` and holds no secrets: no destination or password. With `UI_PASSWORD` set and no access, `hunts` is an empty list: the totals remain.
 
 | Field | Type | Meaning |
 |---|---|---|
 | `status` | `"ok"` | Always `ok` |
 | `version` | string | Version of the image (`dev` outside the container) |
 | `latestVersion` | string or `null` | Latest Release on GitHub, `null` if not read yet |
-| `telegramConfigured` | boolean | Token and main chat are present |
+| `notificationsConfigured` | boolean | There is at least one main destination |
 | `activeHunts` | number | Active hunts (enabled and not archived) |
 | `showings` | number | Showings followed by the active hunts |
 | `withSeats` | number | Of these, the ones with free seats together in the good zone |
@@ -138,7 +138,7 @@ Each entry of `hunts`:
   "status": "ok",
   "version": "v2026.10.1",
   "latestVersion": "v2026.10.1",
-  "telegramConfigured": true,
+  "notificationsConfigured": true,
   "activeHunts": 1,
   "showings": 4,
   "withSeats": 2,
@@ -182,7 +182,7 @@ Protected like the rest of the UI. How they work is in [tickets.md](tickets.md).
 | `GET /tickets/<id>/card.png` | The card, in the language of the page, never cached |
 | `GET /tickets/<id>/wallet` | Creates the pass at Google and redirects to the save link; `404` without the credentials, back to `/tickets?wallet=<reason>` when Google refuses |
 | `GET /tickets/<id>/wallet/link` | The same link as JSON (`{ "url": … }`), for the copy and share buttons; `502` with `{ "problem": … }` when Google refuses |
-| `POST /tickets/<id>/telegram` | Sends the card to the main chat |
+| `POST /tickets/<id>/send` | Sends the card to the main destinations |
 | `POST /tickets/<id>/delete` | Deletes the ticket |
 
 ### `POST /language`

@@ -6,7 +6,7 @@ How the Tickets page works, what it keeps, and how to set up Google Wallet.
 
 1. On the Tickets page, upload the PDF of the order (up to 10 MB). The app reads it and shows the fields of each ticket: film, day, time, cinema, hall, row, seat, ticket, price, order and entry code.
 2. Correct what is wrong and save. Add by hand opens the same fields empty, for a ticket whose PDF the app does not read.
-3. Each saved ticket has a card with the entry code as a QR code, and these buttons: Add to Google Wallet, Download image, Share, Send to Telegram, Delete.
+3. Each saved ticket has a card with the entry code as a QR code, and these buttons: Add to Google Wallet, Download image, Share, Send, Delete.
 
 The PDF is read and not kept. The app reads the ticket@home PDF of UCI; the PDFs of the other circuits can be added when there is an example, and until then their tickets are typed by hand.
 
@@ -23,14 +23,14 @@ In a UCI order each page is a ticket. The entry code is the `Sigillo Fiscale`: t
 - The length is looked up at the next round after the ticket is saved, in the programme of its cinema: the cinema is found by its name and the film by its title. If it is not there, it is looked up again every 6 hours until the showing ends (`src/tickets/duration.ts`).
 - A ticket is deleted on its own 7 days after its showing (Filippo's choice of 12/11/2026); Delete removes it at once.
 - `tickets.json` is at version 2 since v2026.12.3, which added the length. Version 1 is read and rewritten; an app older than v2026.12.3 does not read version 2 and starts from no tickets, so before going back a copy of the file is needed.
-- The Tickets page has no switch of its own. Without `UI_PASSWORD` whoever reaches the app sees the cards and the entry codes, as they already see the bot token in Settings: to protect them, set `UI_PASSWORD` for the whole app.
+- The Tickets page has no switch of its own. Without `UI_PASSWORD` whoever reaches the app sees the cards and the entry codes, and can send the cards: to protect them, set `UI_PASSWORD` for the whole app.
 - The card image is never cached by the browser (`Cache-Control: private, no-store`).
 
 ## Sharing a card
 
 - **Download image**: a PNG of 900 by 440 pixels.
 - **Share**: the share sheet of the phone, where the browser supports sharing files; the button stays hidden elsewhere.
-- **Send to Telegram**: the card goes to the main chat, after a confirmation, because the card carries the entry code. The caption is in the language of the messages.
+- **Send**: the card goes to every main destination, after a confirmation that names the services, because the card carries the entry code. The text that comes before it is in the language of the messages. The button is there only with a destination.
 
 There is no public link to a card.
 
@@ -80,4 +80,4 @@ The status Google answered with is in the container log (event `wallet`).
 
 ### The key
 
-The private key is handled like the bot token: it stays out of Export without token, an import that does not carry it keeps the current one, and the log never writes it. If the key leaks, delete it in Google Cloud and create a new one; Delete the Google Wallet credentials in Settings removes it from the app at once.
+The private key is handled like the address of a destination: it stays out of Export without credentials, an import that does not carry it keeps the current one, and the log never writes it. If the key leaks, delete it in Google Cloud and create a new one; Delete the Google Wallet credentials in Settings removes it from the app at once.

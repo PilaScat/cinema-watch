@@ -36,7 +36,7 @@ The web UI shows "vYYYY.MM.N available" when there is a newer Release on GitHub;
 docker compose pull && docker compose up -d
 ```
 
-On Unraid the container is updated from the Docker tab. Data and configuration live in the data folder and are not lost. New versions migrate `config.json` and `state.json` on their own (version 1 of the state becomes 2, keeping hunts, showings and history); if `state.json` has a version the app does not know, it starts again from an empty state and leaves the copy `state.json.bak-<milliseconds>` next to it. The opposite does not work: a `config.json` written by a newer version is rejected ("newer version of the app"), so going back to an old version requires the backup of the data folder.
+On Unraid the container is updated from the Docker tab. Data and configuration live in the data folder and are not lost. New versions migrate `config.json` and `state.json` on their own (version 1 of the state becomes 2, keeping hunts, showings and history; an older `config.json` stays next to the new one as `config.json.bak-v<version>`); if `state.json` has a version the app does not know, it starts again from an empty state and leaves the copy `state.json.bak-<milliseconds>` next to it. The opposite does not work: a `config.json` written by a newer version is rejected ("newer version of the app"), so going back to an old version requires the backup of the data folder.
 
 ### Going back to the previous version
 
@@ -46,7 +46,7 @@ You need the copy of the data folder made before the update (see [Backup](#backu
 2. Put `config.json` and `state.json` from the copy back in place of the current ones.
 3. Restart with the tag of the previous image (for example `ghcr.io/pilascat/cinema-watch:v2026.10.15`) instead of `latest`.
 
-Hunts added and settings changed after the copy are lost. The version that brings the language of the messages writes `config.json` in version 5: those up to v2026.10.15 reject it.
+Hunts added and settings changed after the copy are lost. `config.json` is at version 5 from v2026.11.1 and at version 6 from the release that brings Apprise: an older app rejects it. Without a copy of the folder, `config.json.bak-v5` put back as `config.json` is enough to go back from version 6.
 
 ## Backup
 
@@ -54,7 +54,7 @@ The backup is a copy of the data folder (`/data` in the container). Writes are a
 
 | Path | Content |
 |---|---|
-| `config.json` | Settings and hunts, Telegram token included. It is the only file really needed |
+| `config.json` | Settings and hunts, addresses of the destinations included. It is the only file really needed |
 | `state.json` | State of the rounds: known showings, mutes, next round |
 | `tickets.json` | Saved tickets with their entry codes, see [tickets.md](tickets.md); each one is deleted 7 days after its showing |
 | `screens/` | Cached seat maps of the halls |
@@ -65,20 +65,20 @@ The backup is a copy of the data folder (`/data` in the container). Writes are a
 
 Seat maps are downloaded again on their own; without `history/` the trend starts from zero. To restore, put the folder back in its place with `config.json` at `600` permissions; the container fixes the owner at start.
 
-`config.json` can also be exported from Settings, Export and import section, with Export without token or Export with token. The import validates the whole file before replacing the configuration (limit 1 MB); a file without a token keeps the current one. If `config.json` is not valid at start, the app does not overwrite it: it makes a copy `config.json.bak-<code>` and asks to fix or delete it.
+`config.json` can also be exported from Settings, Export and import section, with Export without credentials or Export with credentials: the addresses of the destinations and the Google Wallet key. Without `UI_PASSWORD` the addresses are left out of both. The import validates the whole file before replacing the configuration (limit 1 MB); a file without credentials keeps the current ones, those of each hunt too. If `config.json` is not valid at start, the app does not overwrite it: it makes a copy `config.json.bak-<code>` and asks to fix or delete it.
 
 ## Turning off or archiving a hunt
 
 | Action | Effect |
 |---|---|
 | Untick "Hunt active" in the form of the hunt | The hunt is paused: no rounds and no alerts. It resumes when the tick is put back |
-| Mute for 24 h (home or Telegram alert) | For 24 hours the hunt keeps reading but sends no alerts, and those of those hours are not recovered. Resume (home or message of the bot) removes the mute earlier |
-| Bought (page of the hunt or Telegram alert) | Archives the hunt: it is no longer active and appears among the Archived |
+| Mute for 24 h (home) | For 24 hours the hunt keeps reading but sends no alerts, and those of those hours are not recovered. Resume removes the mute earlier |
+| Bought (page of the hunt) | Archives the hunt: it is no longer active and appears among the Archived |
 | Dates over | A hunt with fixed dates archives itself when the last day has passed |
-| Restore (among the Archived, on the page of the hunt or from the message of the bot after Bought) | Removes the archiving and opens the hunt. If the fixed dates are over, it opens the form with a warning: the hunt becomes active again when it is saved with new dates. From Telegram, with the dates over, the bot does not restore and refers to the page of the hunt |
+| Restore (among the Archived or on the page of the hunt) | Removes the archiving and opens the hunt. If the fixed dates are over, it opens the form with a warning: the hunt becomes active again when it is saved with new dates. |
 | Delete | Deletes the hunt from the configuration |
 
-Past showings leave the state and their trend is removed after 30 days. The Mute and Bought buttons are described in [telegram.md](telegram.md#what-an-alert-looks-like).
+Past showings leave the state and their trend is removed after 30 days.
 
 ## Release
 
@@ -104,7 +104,7 @@ gh attestation verify oci://ghcr.io/pilascat/cinema-watch:<tag> -R PilaScat/cine
 
 ### Images of the repo
 
-They are in `docs/img/`, all in dark theme and at 1280×800: `pianta.png` (the seat map as it arrives on Telegram), `home.png` (the hunts) and `cinema.png` (the cinemas from the example home in piazza del Duomo in Milan, never a real home). They are redone from a local server with real data and the dark theme chosen in the app.
+They are in `docs/img/`, all in dark theme and at 1280×800: `pianta.png` (the seat map as it arrives with an alert), `home.png` (the hunts) and `cinema.png` (the cinemas from the example home in piazza del Duomo in Milan, never a real home). They are redone from a local server with real data and the dark theme chosen in the app.
 
 The social preview follows the GitHub template: 1280×640, PNG under 1 MB, content within 40 px of the edges. The source is `docs/img/social-preview.html` (font, icon and seat map of the repo); it is regenerated with headless Edge and then uploaded by hand from Settings → General → Social preview, because GitHub has no API for it:
 
@@ -141,7 +141,7 @@ All workflows can also be launched by hand (`workflow_dispatch`).
 | `ci.yml` | On every pull request. Runs tests, types, lint, build, audit, licences, `actionlint` and `zizmor`. Its job "Test, tipi, lint, build e sicurezza" is required to get into `main`. The job "Smoke del container" launches `scripts/smoke.sh` and is not required: it reads the real UCI APIs, and a failure of theirs must not block merges |
 | `codeql.yml` | Push to `main`, pull requests and every week |
 | `scorecard.yml` | Every week |
-| Dependabot | Every week, for npm dependencies, GitHub Actions and the base image |
+| Dependabot | Every week, for npm and Python dependencies, GitHub Actions and the base image |
 | `release.yml` | Only from a `v*` tag or by hand |
 
 CodeQL, Scorecard, Dependabot and `ci.yml` on pull requests start on their own by the author's choice of 15/10/2026. `release.yml` does not: it starts only from the tag or from the manual launch.

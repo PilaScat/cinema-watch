@@ -18,7 +18,7 @@ Without the script, fill it in by hand, line by line. `R` stands for `https://gi
 | Field | Value |
 |---|---|
 | name | cinema-watch |
-| description | Watches the programming of Italian cinemas with "hunts" for a film, a set of cinemas, screen formats and dates, and sends a Telegram alert with the seat map when showings come out, good seats free up or run out, or a showing is cancelled or moved. It covers UCI Cinemas and about 300 cinemas that sell tickets through Webtic; other chains are planned. |
+| description | Watches the programming of Italian cinemas with "hunts" for a film, a set of cinemas, screen formats and dates, and sends an alert with the seat map, on Telegram, ntfy, Discord, email or another service of Apprise, when showings come out, good seats free up or run out, or a showing is cancelled or moved. It covers UCI Cinemas and about 300 cinemas that sell tickets through Webtic; other chains are planned. |
 | license | MIT |
 | implementation_languages | TypeScript, JavaScript |
 
@@ -26,15 +26,15 @@ Without the script, fill it in by hand, line by line. `R` stands for `https://gi
 
 | Criterion | Type | Answer | Justification |
 |---|---|---|---|
-| description_good | MUST | Met | The README opens with what cinema-watch does: it watches the programming of Italian cinemas and sends Telegram alerts with the seat map. R#readme |
+| description_good | MUST | Met | The README opens with what cinema-watch does: it watches the programming of Italian cinemas and sends alerts with the seat map. R#readme |
 | interact | MUST | Met | README: how to obtain it (Docker image, "Quick start"), give feedback (issues) and contribute (CONTRIBUTING.md). R#readme |
 | contribution | MUST | Met | Pull requests against main, described in R/blob/main/CONTRIBUTING.md |
 | contribution_requirements | SHOULD | Met | CONTRIBUTING.md lists the required checks (tests, types, lint, build), tests for new code and the coding rules. R/blob/main/CONTRIBUTING.md |
 | floss_license | MUST | Met | MIT License. |
 | floss_license_osi | SUGGESTED | Met | MIT is OSI approved. |
 | license_location | MUST | Met | R/blob/main/LICENSE |
-| documentation_basics | MUST | Met | README (install, configuration, environment variables) and docs/ (operations, Telegram, API). R#readme |
-| documentation_interface | MUST | Met | External interfaces: HTTP endpoints `/health` and `/api/status`, environment variables, Telegram commands and buttons, in docs/api.md, README and docs/telegram.md. R/blob/main/docs/api.md |
+| documentation_basics | MUST | Met | README (install, configuration, environment variables) and docs/ (operations, notifications, API). R#readme |
+| documentation_interface | MUST | Met | External interfaces: HTTP endpoints `/health` and `/api/status`, environment variables and notification addresses, in docs/api.md, README and docs/notifications.md. R/blob/main/docs/api.md |
 | sites_https | MUST | Met | GitHub repository, GitHub Releases and ghcr.io, all HTTPS only. |
 | discussion | MUST | Met | GitHub issues and pull requests: searchable, addressable by URL, open to new participants, no proprietary software needed. R/issues |
 | english | SHOULD | Met | The documentation is in English (README, docs/, CONTRIBUTING.md, SECURITY.md), with an Italian README beside it; the web UI is in English and Italian. Bug reports and comments in English are accepted (CONTRIBUTING.md). |
@@ -79,7 +79,7 @@ Without the script, fill it in by hand, line by line. `R` stands for `https://gi
 | test_most | SUGGESTED | Met | About 990 tests; coverage thresholds of 90% (80% for the web UI) are enforced, with branch coverage above 95%; mutation testing with Stryker. |
 | test_continuous_integration | SUGGESTED | Met | CI runs the four checks on every pull request (ci.yml) and on every release tag before publishing (release.yml); CodeQL runs on every push. |
 | test_policy | MUST | Met | CONTRIBUTING.md: a new feature or fix comes with its tests. |
-| tests_are_added | MUST | Met | Recent features were added with their tests, for example the Webtic cinemas (R/commit/9a9e357, tests/webtic-direct.test.ts) and the Telegram undo buttons (R/commit/07b9c61, tests/bot.test.ts). |
+| tests_are_added | MUST | Met | Recent features were added with their tests, for example the Webtic cinemas (R/commit/9a9e357, tests/webtic-direct.test.ts) and the reduced prices (tests/price-tiers.test.ts). |
 | tests_documented_added | SUGGESTED | Met | R/blob/main/CONTRIBUTING.md |
 | warnings | MUST | Met | TypeScript in strict mode and ESLint with typescript-eslint type-checked rules. |
 | warnings_fixed | MUST | Met | Lint and type check must report zero problems before every release; the release workflow fails otherwise. |
@@ -89,8 +89,8 @@ Without the script, fill it in by hand, line by line. `R` stands for `https://gi
 
 | Criterion | Type | Answer | Justification |
 |---|---|---|---|
-| know_secure_design | MUST | Met | The primary developer applies the secure design principles listed in the criterion details, and the code shows them. Economy of mechanism: few runtime dependencies, no database, small single-purpose modules. Fail-safe defaults: strict CSP with nonces, CSRF checks on every POST, destructive Telegram buttons accepted only from the primary chat, failed deliveries never advance the alert state. Complete mediation: every form, query parameter and import is validated with zod before use, and every outbound call passes through one guarded HTTP client. Open design: public code and documentation. Least privilege: read-only container, all Linux capabilities dropped, non-root user 99:100, minimal permissions per GitHub Actions job. Input validation with allowlists: slugs, numeric ids, ISO dates and allowed hosts. Limited attack surface: no login to cinema sites and no purchases, outbound HTTPS only to listed hosts, redirects refused. |
-| know_common_errors | MUST | Met | The primary developer knows the common vulnerabilities of web applications and self-hosted services (OWASP Top 10), and the project counters each of them. Cross-site scripting: automatic escaping in JSX and SVG output and a strict CSP without unsafe-inline. CSRF: origin checks on every POST and SameSite=Strict cookies. Injection: no shell or SQL, inputs validated with zod allowlists. SSRF: outbound calls only over HTTPS to an allowlist of hosts, redirects refused. Broken authentication: the optional password is compared with scrypt and timingSafeEqual, the session cookie is signed and HttpOnly, and an IP is locked out for 15 minutes after 5 failed attempts. Sensitive data exposure: the Telegram token is masked in the UI, redacted from logs and exports, and the config file has 0600 permissions. Vulnerable dependencies: Dependabot, npm audit, Trivy and CodeQL before every release. Leaked secrets: GitHub secret scanning with push protection. |
+| know_secure_design | MUST | Met | The primary developer applies the secure design principles listed in the criterion details, and the code shows them. Economy of mechanism: few runtime dependencies, no database, small single-purpose modules. Fail-safe defaults: strict CSP with nonces, CSRF checks on every POST, a notification address that would read a local file is refused, failed deliveries never advance the alert state. Complete mediation: every form, query parameter and import is validated with zod before use, and every outbound call to cinemas, Google and GitHub passes through one guarded HTTP client. Open design: public code and documentation. Least privilege: read-only container, all Linux capabilities dropped, non-root user 99:100, minimal permissions per GitHub Actions job. Input validation with allowlists: slugs, numeric ids, ISO dates and allowed hosts. Limited attack surface: no login to cinema sites and no purchases, outbound HTTPS only to listed hosts, redirects refused, except the notification services chosen by the user, reached by Apprise in a separate process with a reduced environment. |
+| know_common_errors | MUST | Met | The primary developer knows the common vulnerabilities of web applications and self-hosted services (OWASP Top 10), and the project counters each of them. Cross-site scripting: automatic escaping in JSX and SVG output and a strict CSP without unsafe-inline. CSRF: origin checks on every POST and SameSite=Strict cookies. Injection: no shell or SQL, inputs validated with zod allowlists. SSRF: outbound calls only over HTTPS to an allowlist of hosts, redirects refused; notification addresses are set by the user, behind the optional password. Broken authentication: the optional password is compared with scrypt and timingSafeEqual, the session cookie is signed and HttpOnly, and an IP is locked out for 15 minutes after 5 failed attempts. Sensitive data exposure: notification addresses are never shown in the UI and are redacted from logs and exports, and the config file has 0600 permissions. Vulnerable dependencies: Dependabot, npm audit, Trivy and CodeQL before every release. Leaked secrets: GitHub secret scanning with push protection. |
 | crypto_published | MUST | Met | Only standard algorithms from Node.js crypto: HMAC-SHA256 for signed cookies, scrypt for comparing the optional password and for deriving the key the session cookie is bound to, TLS for all outbound calls. |
 | crypto_call | SHOULD | Met | All cryptography comes from Node.js `crypto` and the TLS stack; nothing is implemented in the project. |
 | crypto_floss | MUST | Met | Node.js and OpenSSL are FLOSS. |
