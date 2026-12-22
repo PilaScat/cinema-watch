@@ -56,6 +56,19 @@ describe("log page", () => {
     expect(otherHunt).toContain("Nessun evento.");
   });
 
+  it("says what the number of a round counts", async () => {
+    const { instance } = await app({ tick: false });
+    const store = createStore(harness.dataDir);
+    for (const [kind, detail] of [["round", "0"], ["round", "1"], ["round", "12"], ["round", "ok"], ["unknownSeatType", "7"]]) {
+      await store.appendLine("events.jsonl", JSON.stringify({ t: harness.now(), huntId: null, kind, key: null, detail }));
+    }
+
+    const html = await (await instance.request("/log")).text();
+    const details = [...html.matchAll(/break-words">([^<]*)</g)].map((match) => match[1]);
+
+    expect(details.sort()).toEqual(["0 spettacoli", "1 spettacolo", "12 spettacoli", "7", "ok"]);
+  });
+
   it("shows the empty state before any round", async () => {
     const { instance } = await app({ tick: false });
 
