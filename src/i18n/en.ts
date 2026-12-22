@@ -493,6 +493,11 @@ export const en = {
     telegramUnknown: "Telegram error without a description",
     telegramNotConfigured: "Telegram not configured",
     telegramInvalid: "Invalid answer from Telegram",
+    addressInvalid: "Address not recognized",
+    sendTimeout: "No answer in time",
+    sendUnknown: "Not sent, no reason given",
+    picturesNotSaved: "Seat maps not saved",
+    appriseMissing: "Apprise not found",
     source: (source: string, reason: string): string => `${source}: ${reason}`,
     reasons: {
       status: (code: number): string => `answer ${code}`,

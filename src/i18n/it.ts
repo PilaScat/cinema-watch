@@ -496,6 +496,11 @@ export const it: Copy = {
     telegramUnknown: "Errore di Telegram senza descrizione",
     telegramNotConfigured: "Telegram non configurato",
     telegramInvalid: "Risposta di Telegram non valida",
+    addressInvalid: "Indirizzo non riconosciuto",
+    sendTimeout: "Nessuna risposta in tempo",
+    sendUnknown: "Non inviato, senza un motivo",
+    picturesNotSaved: "Piante non salvate",
+    appriseMissing: "Apprise non trovato",
     source: (source: string, reason: string): string => `${source}: ${reason}`,
     reasons: {
       status: (code: number): string => `risposta ${code}`,
