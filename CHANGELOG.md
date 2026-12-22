@@ -26,6 +26,7 @@ Versions follow the `vYYYY.MM.N` format. Each section is written before its tag.
 
 - **`hono` 5.0.3 and `@hono/node-server` 2.1.12.** The signature of the session cookie now covers its name too: with `UI_PASSWORD` set, everyone signed in has to sign in again once after the update.
 - The image starts from Alpine 3.25. Development tools updated.
+- Mutation tests no longer draw the pictures of the halls, and cover `src/webtic.ts` too.
 
 ## v2026.12.2
 
