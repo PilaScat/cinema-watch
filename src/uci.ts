@@ -109,7 +109,7 @@ export function formatEdition(raw: string): string | null {
   return edition === "" ? null : edition;
 }
 
-function catalogFormats(names: string[]): string[] {
+export function catalogFormats(names: string[]): string[] {
   const groups = names.map(normalizeFormat).filter((group) => group !== "");
   const editions = names.flatMap((name) => formatEdition(name) ?? []);
   return [...new Set([...groups, ...editions])];
@@ -278,6 +278,14 @@ function includesIgnoreCase(values: string[], value: string): boolean {
   return values.some((candidate) => candidate.toLowerCase() === lower);
 }
 
+export function hasFormat(showing: Showing, formats: string[]): boolean {
+  return [showing.formatGroup, showing.format, formatEdition(showing.format)].some((value) => value !== null && includesIgnoreCase(formats, value));
+}
+
+export function hasLanguage(showing: Showing, languages: string[]): boolean {
+  return showing.language !== null && includesIgnoreCase(languages, showing.language);
+}
+
 function inHours(showing: Showing, filter: ShowingFilter): boolean {
   const own = filter.dayTimes?.[String(weekdayOf(showing.day))];
   return own ? timeInRange(showing.time, own.from, own.to) : timeInRange(showing.time, filter.timeFrom, filter.timeTo);
@@ -292,11 +300,11 @@ export function filterShowings(showings: Showing[], filter: ShowingFilter, now: 
       s.startsAt.slice(0, 16) >= nowLocal &&
       (!filter.movieSlugs || filter.movieSlugs.includes(s.movie.slug)) &&
       (!filter.titleWords || matchesTitle(s.movie.title, filter.titleWords)) &&
-      (!filter.formats || [s.formatGroup, s.format, formatEdition(s.format)].some((value) => value !== null && includesIgnoreCase(filter.formats ?? [], value))) &&
+      (!filter.formats || hasFormat(s, filter.formats)) &&
       (!days || days.has(s.day)) &&
       inHours(s, filter) &&
       (!filter.weekdays || filter.weekdays.includes(weekdayOf(s.day))) &&
-      (!filter.languages || (s.language !== null && includesIgnoreCase(filter.languages, s.language))),
+      (!filter.languages || hasLanguage(s, filter.languages)),
   );
 }
 

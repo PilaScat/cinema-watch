@@ -4,6 +4,8 @@ import type { HistoryPoint } from "../../history.js";
 import { renderTrendSvg } from "../../chart-svg.js";
 import type { SeatAnalysis, Showing, Theatre } from "../../types.js";
 import { Badge, Card, cx, displayClass, Icon, linkTileClass, PreviewButton, PreviewPanel, SectionTitle } from "../components.js";
+import type { FilterChoices } from "./filters.js";
+import { queryString, type PageQuery } from "./navigation.js";
 import { copy, formatDayOf, formatDayTime, formatKm } from "../i18n.js";
 
 const TREND_WIDTH = 640;
@@ -67,12 +69,12 @@ export function MovieCard(props: { href: string; title: string; poster: string |
   );
 }
 
-export function DayTabs(props: { days: Array<{ day: string; label: string }>; selected: string; from?: string | null }) {
+export function DayTabs(props: { days: Array<{ day: string; label: string }>; selected: string; keep: PageQuery }) {
   return (
     <nav aria-label={copy.ui.theatres.daysLabel} class="mb-4 flex flex-wrap gap-2">
       {props.days.map((item) => (
         <a
-          href={`?${new URLSearchParams({ day: item.day, ...(props.from ? { from: props.from } : {}) }).toString()}`}
+          href={`?${queryString({ day: item.day, ...props.keep })}`}
           aria-current={item.day === props.selected ? "page" : undefined}
           class={cx(
             "rounded-lg border px-3 py-2 text-sm font-semibold",
@@ -83,6 +85,39 @@ export function DayTabs(props: { days: Array<{ day: string; label: string }>; se
         </a>
       ))}
     </nav>
+  );
+}
+
+function FilterLinks(props: { label: string; all: string; options: string[]; selected: string | undefined; hrefOf: (value: string | undefined) => string }) {
+  if (props.options.length < 2) return null;
+  return (
+    <nav aria-label={props.label} class="flex flex-wrap gap-1.5">
+      {[undefined, ...props.options].map((option) => (
+        <a
+          href={props.hrefOf(option)}
+          aria-current={option === props.selected ? "true" : undefined}
+          class={cx(
+            "rounded-full border px-3 py-1 text-xs font-semibold",
+            option === props.selected ? "border-primary bg-primary text-primary-foreground" : "border-border bg-surface text-muted hover:bg-surface-2",
+          )}
+        >
+          {option ?? props.all}
+        </a>
+      ))}
+    </nav>
+  );
+}
+
+export function ShowingFilters(props: { choices: FilterChoices; keep: PageQuery }) {
+  const ui = copy.ui.theatres;
+  const { formats, languages, selected } = props.choices;
+  if (formats.length < 2 && languages.length < 2) return null;
+  const hrefOf = (change: PageQuery): string => `?${queryString({ ...props.keep, ...selected, ...change })}`;
+  return (
+    <div class="mb-4 flex flex-wrap gap-x-6 gap-y-2">
+      <FilterLinks label={ui.formatsLabel} all={ui.allFormats} options={formats} selected={selected.format} hrefOf={(format) => hrefOf({ format })} />
+      <FilterLinks label={ui.languagesLabel} all={ui.allLanguages} options={languages} selected={selected.lang} hrefOf={(lang) => hrefOf({ lang })} />
+    </div>
   );
 }
 

@@ -39,3 +39,16 @@ export function withFrom(href: string, from: string | null): string {
   if (from === null) return href;
   return `${href}${href.includes("?") ? "&" : "?"}from=${encodeURIComponent(from)}`;
 }
+
+export type PageQuery = Record<string, string | undefined>;
+
+export function queryString(values: PageQuery): string {
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(values)) if (value !== undefined) params.set(key, value);
+  return params.toString();
+}
+
+export function withQuery(path: string, values: PageQuery): string {
+  const query = queryString(values);
+  return query === "" ? path : `${path}?${query}`;
+}

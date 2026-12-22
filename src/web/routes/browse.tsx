@@ -12,9 +12,10 @@ import { searchMovies } from "../../movie-search.js";
 import { groupCatalog, groupOfSlug, type MovieGroup, type MovieVariant } from "../../movie-groups.js";
 import { pageContext, renderPage, type AppDeps, type AppEnv } from "../app.js";
 import { ActionForm, Badge, Button, buttonClass, Card, Chips, Empty, Field, FilterForm, inputClass, LinkButton, Notice, PageHeader, Stat, TextLink } from "../components.js";
-import { DayTabs, HallPair, HallPreview, MovieCard, ShowingRow, TheatreGroup, TrendSection } from "../parts/browse.js";
+import { DayTabs, HallPair, HallPreview, MovieCard, ShowingFilters, ShowingRow, TheatreGroup, TrendSection } from "../parts/browse.js";
 import { withDuration } from "../parts/duration.js";
-import { backHref, fromOf, hereOf, withFrom } from "../parts/navigation.js";
+import { filterChoices, matching } from "../parts/filters.js";
+import { backHref, fromOf, hereOf, queryString, withFrom, withQuery } from "../parts/navigation.js";
 import { fullPrices, lowestPrice, reducedPrices } from "../parts/prices.js";
 import { movieTitleFor } from "../parts/titles.js";
 import { ISO_DAY, SHOWING_KEY, SLUG } from "../../keys.js";
@@ -96,12 +97,6 @@ function movieShowings(programming: Map<IsoDay, Showing[]>, movies: Set<string>)
     .map(([day, showings]): [IsoDay, Showing[]] => [day, showings.filter((showing) => movies.has(showing.movie.slug))])
     .filter(([, showings]) => showings.length > 0)
     .sort(([a], [b]) => a.localeCompare(b));
-}
-
-function queryString(values: Record<string, string | undefined>): string {
-  const params = new URLSearchParams();
-  for (const [key, value] of Object.entries(values)) if (value !== undefined) params.set(key, value);
-  return params.toString();
 }
 
 function TheatreList(props: { theatres: Theatre[]; settings: Settings; showAll: boolean; farHref: string }) {
@@ -223,7 +218,11 @@ export function registerBrowseRoutes(app: Hono<AppEnv>, deps: AppDeps): void {
     const theatre = theatres?.find((item) => item.slug === slug);
     if (theatres !== null && !theatre) return c.notFound();
     const programming = await loadProgramming(deps, slug, !isPrefetch(c));
-    const movies = programmeGroups(programming ?? new Map<IsoDay, Showing[]>()).map((group) => ({ group, days: movieShowings(programming ?? new Map<IsoDay, Showing[]>(), new Set(group.variants.map((variant) => variant.slug))).length }));
+    const programme = programming ?? new Map<IsoDay, Showing[]>();
+    const choices = filterChoices(c, [...programme.values()].flat());
+    const movies = programmeGroups(programme)
+      .map((group) => ({ group, days: matching(movieShowings(programme, new Set(group.variants.map((variant) => variant.slug))), choices.selected) }))
+      .filter(({ days }) => days.length > 0);
     const name = theatre?.name ?? slug;
     const read = programming === null ? null : deps.watcher.services.programmingRead(slug);
     return renderPage(c, deps, {
@@ -237,7 +236,7 @@ export function registerBrowseRoutes(app: Hono<AppEnv>, deps: AppDeps): void {
             actions={
               <>
                 <LinkButton href="/theatres" label={copy.ui.common.actions.back} icon="arrowLeft" variant="outline" />
-                <ActionForm action={`/theatres/${slug}/refresh`}>
+                <ActionForm action={withQuery(`/theatres/${slug}/refresh`, choices.selected)}>
                   <Button label={copy.ui.common.actions.refresh} icon="refreshCw" variant="outline" />
                 </ActionForm>
               </>
@@ -245,17 +244,18 @@ export function registerBrowseRoutes(app: Hono<AppEnv>, deps: AppDeps): void {
           />
           {programming === null ? <Notice tone="danger">{theatresUi.programmingError}</Notice> : null}
           {read?.failed ? <Notice tone="gold">{theatresUi.refreshFailed(formatTime(read.readAt))}</Notice> : null}
+          <ShowingFilters choices={choices} keep={{}} />
           {movies.length === 0 ? (
             <Empty text={theatresUi.emptyMovies} />
           ) : (
             <div class="grid gap-3 md:grid-cols-2">
               {movies.map(({ group, days }) => (
                 <MovieCard
-                  href={`/theatres/${slug}/movies/${group.slug}`}
+                  href={withQuery(`/theatres/${slug}/movies/${group.slug}`, choices.selected)}
                   title={group.title}
                   poster={group.poster}
                   formats={group.formats}
-                  detail={[theatresUi.days(days), theatresUi.firstDay(formatDay(group.firstDay ?? ""))].join(" · ")}
+                  detail={[theatresUi.days(days.length), theatresUi.firstDay(formatDay(days[0]?.[0] ?? ""))].join(" · ")}
                 />
               ))}
             </div>
@@ -268,8 +268,8 @@ export function registerBrowseRoutes(app: Hono<AppEnv>, deps: AppDeps): void {
   app.post("/theatres/:slug/refresh", async (c) => {
     const slug = c.req.param("slug");
     if (!SLUG.test(slug)) return c.notFound();
-    await loadProgramming(deps, slug, true);
-    return c.redirect(`/theatres/${slug}`, 303);
+    const programming = await loadProgramming(deps, slug, true);
+    return c.redirect(withQuery(`/theatres/${slug}`, filterChoices(c, [...(programming?.values() ?? [])].flat()).selected), 303);
   });
 
   app.get("/theatres/:slug/movies/:movie", async (c) => {
@@ -283,7 +283,9 @@ export function registerBrowseRoutes(app: Hono<AppEnv>, deps: AppDeps): void {
     const programming = await loadProgramming(deps, slug);
     const group = programming ? groupOfSlug(programmeGroups(programming), movie) : null;
     const versions = new Set(group?.variants.map((variant) => variant.slug) ?? [movie]);
-    const days = programming ? movieShowings(programming, versions) : [];
+    const all = programming ? movieShowings(programming, versions) : [];
+    const choices = filterChoices(c, all.flatMap(([, showings]) => showings));
+    const days = matching(all, choices.selected);
     const selected = days.find(([day]) => day === dayParam) ?? days[0];
     const ordered = [...(selected?.[1] ?? [])].sort((a, b) => a.time.localeCompare(b.time) || a.room.localeCompare(b.room));
     const showAll = c.req.query("all") === "1";
@@ -301,15 +303,16 @@ export function registerBrowseRoutes(app: Hono<AppEnv>, deps: AppDeps): void {
             description={withDuration(theatre?.name ?? slug, ordered)}
             actions={
               <>
-                <LinkButton href={backHref(c, `/theatres/${slug}`)} label={copy.ui.common.actions.back} icon="arrowLeft" variant="outline" />
+                <LinkButton href={backHref(c, withQuery(`/theatres/${slug}`, choices.selected))} label={copy.ui.common.actions.back} icon="arrowLeft" variant="outline" />
                 <LinkButton href={withFrom(`/hunts/new?${huntQuery}`, hereOf(c))} label={theatresUi.addHunt} icon="plus" variant="primary" />
               </>
             }
           />
           {programming === null ? <Notice tone="danger">{theatresUi.programmingError}</Notice> : null}
+          <ShowingFilters choices={choices} keep={{ day: selected?.[0], from: fromOf(c) ?? undefined }} />
           {selected ? (
             <>
-              <DayTabs days={days.map(([day]) => ({ day, label: formatDay(day) }))} selected={selected[0]} from={fromOf(c)} />
+              <DayTabs days={days.map(([day]) => ({ day, label: formatDay(day) }))} selected={selected[0]} keep={{ ...choices.selected, from: fromOf(c) ?? undefined }} />
               <div class="grid gap-3">
                 {shown.map((showing, index) => (
                   <ShowingRow
@@ -323,7 +326,7 @@ export function registerBrowseRoutes(app: Hono<AppEnv>, deps: AppDeps): void {
                 ))}
               </div>
               {ordered.length > shown.length ? (
-                <TextLink href={`?${queryString({ day: selected[0], from: fromOf(c) ?? undefined, all: "1" })}`} class="mt-3 inline-block">
+                <TextLink href={`?${queryString({ day: selected[0], ...choices.selected, from: fromOf(c) ?? undefined, all: "1" })}`} class="mt-3 inline-block">
                   {theatresUi.showAll(ordered.length)}
                 </TextLink>
               ) : null}
