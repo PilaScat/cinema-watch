@@ -4,6 +4,18 @@ Versions follow the `vYYYY.MM.N` format. Each section is written before its tag.
 
 ## v2026.12.3
 
+### New
+
+- **Length of the film** in the showings of a film and on the page of a showing. For The Space also the total with the ads, from the end time it publishes; the other circuits do not give one.
+- **Filters by format and language** in a cinema and in the showings of a film, with only the values on the programme. They stay when the day changes, in Show all and in Back.
+- **Reduced prices** on the page of a showing, for UCI and the Webtic cinemas that publish them (Under 12, Over 65, myUCI…).
+- **The lowest full price of each showing** in the list of a film, for every circuit that gives it.
+
+### Fixes
+
+- **The preview of the seat map shows the price also when the hall has only one**, as most Webtic cinemas do (Notorious Rovigo among them). It was hidden.
+- **On the phone a showing takes two lines**: the name of the hall no longer wraps in a narrow column.
+
 ### Security
 
 - **Vite 8.4.4 and `semver` 7.8.6** (development only): the advisory on the Vite development server and the one on the parsing of long version ranges.

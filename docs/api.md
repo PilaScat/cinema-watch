@@ -50,7 +50,7 @@ Base: `https://www.thespacecinema.it/api/microservice`. Without a token almost e
 |---|---|---|
 | `POST /auth/token` | Guest token, without login | the cookies of the response: `microservicesToken` (12 hours), `microservicesRefreshToken` and Cloudflare's `__cflb` |
 | `GET /showings/cinemas` | List of the 35 cinemas | `cinemaId`, `cinemaName`, `whatsOnUrl` (the page of the cinema) |
-| `GET /showings/cinemas/{id}/films?minEmbargoLevel=1&includesSession=true` | Programme of all days of a cinema, 450-600 KB | `filmId`, `filmTitle`, `posterImageSrc`, `showingGroups[]` with `date` (cinema day) and `sessions[]` (`sessionId`, `startTime`, `screenName`, `duration`, `bookingUrl`, `attributes[]`) |
+| `GET /showings/cinemas/{id}/films?minEmbargoLevel=1&includesSession=true` | Programme of all days of a cinema, 450-600 KB | `filmId`, `filmTitle`, `posterImageSrc`, `showingGroups[]` with `date` (cinema day) and `sessions[]` (`sessionId`, `startTime`, `endTime`, `screenName`, `duration`, `bookingUrl`, `attributes[]`) |
 | `GET /showings/films` | Catalogue of films, for the Search page, with a one-hour cache | `filmId`, `filmTitle`, `posterImageSrc`, `releaseDate`, `showingInCinemas` |
 | `GET /booking/Session/{cinemaId}/{sessionId}/seats` | Seat map and taken seats in one call | `seatingData.screenLabel`, `seatRows[]` (`rowLabel`, `columns[]` with `name`, `seatStatus`, `areaCategoryCode`), `areaCategories[]` (`areaCategoryCode`, `areaMainPriceInCents`) |
 
@@ -166,7 +166,7 @@ HTML fragment with the compact seat map of a showing in both themes, the free se
 
 ### `POST /theatres/<slug>/refresh`
 
-Rereads the programme of one cinema and answers `303` to its page. `GET /theatres/<slug>` does the same reread when the page opens, except for a browser prefetch (`Sec-Purpose` or `Purpose` header with `prefetch`). Both reread at most once every 30 seconds for each cinema: within the interval, or when the circuit does not answer, the programme already read is used; the page shows the time it was read, and a notice when the last reread failed. The other pages keep the programme for 10 minutes. `404` for a malformed slug. Protected like the rest of the UI.
+Rereads the programme of one cinema and answers `303` to its page. `GET /theatres/<slug>` does the same reread when the page opens, except for a browser prefetch (`Sec-Purpose` or `Purpose` header with `prefetch`). Both reread at most once every 30 seconds for each cinema: within the interval, or when the circuit does not answer, the programme already read is used; the page shows the time it was read, and a notice when the last reread failed. The other pages keep the programme for 10 minutes. `404` for a malformed slug. The optional parameters `format` and `lang`, the filters of the page, are kept in the redirect when they are on the programme. Protected like the rest of the UI.
 
 ### Tickets
 

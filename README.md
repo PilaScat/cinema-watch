@@ -31,7 +31,7 @@
 - **Buttons in the message**: Buy, Open hall, Refresh now, Mute for 24 h and Bought, with Resume and Restore to go back; `/refresh` rereads all the hunts.
 - **Cinemas**: UCI Cinemas, the 35 The Space Cinema, about 300 cinemas that sell with Webtic (Notorious, Cinelandia, Movie Planet and many independents) and the 18Tickets cinemas, sortable by distance from home; a missing 18Tickets cinema is added in Settings.
 - **Tickets**: from the PDF of the order, a card with the entry code for each ticket, to save in Google Wallet, download, share or send to Telegram ([how](docs/tickets.md)).
-- **Web UI**: hunts, programme, showing page with the live seat map and the trend of the seats, search for a film even with a typo; it installs as an app behind HTTPS.
+- **Web UI**: hunts, programme with length, prices and filters by format and language, showing page with the live seat map and the trend of the seats, search for a film even with a typo; it installs as an app behind HTTPS.
 
 <p align="center">
   <img src="docs/img/pianta.png" width="32%" alt="The seat map of the hall as it arrives on Telegram">
