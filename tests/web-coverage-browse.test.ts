@@ -197,7 +197,7 @@ describe("performance page", () => {
 
     const html = await (await instance.request(PERFORMANCE_PAGE)).text();
 
-    expect(html).toContain("SALA 1 IMAX · mar 15/12 20:30</p>");
+    expect(html).toContain("SALA 1 IMAX · mar 15/12 20:30 · 2h 20min</p>");
     expect(html).toMatch(/<li><span class="[^"]*">da 14,90\s€<\/span><\/li>/);
   });
 
@@ -207,7 +207,7 @@ describe("performance page", () => {
 
     const html = await (await instance.request(PERFORMANCE_PAGE)).text();
 
-    expect(html).toContain("SALA 1 IMAX · mar 15/12 20:30<");
+    expect(html).toContain("SALA 1 IMAX · mar 15/12 20:30 · 2h 20min<");
     expect(html).not.toContain("da 14,90");
   });
 

@@ -12,6 +12,7 @@ export interface Formatters {
   dayLong: (isoDay: string) => string;
   time: (epochMs: number) => string;
   tier: (tier: PriceTier) => string;
+  duration: (minutes: number) => string;
 }
 
 function noonOf(isoDay: string): Date {
@@ -24,6 +25,7 @@ function formattersOf(locale: Locale): Formatters {
   const shortDayFormat = new Intl.DateTimeFormat(tag, { timeZone: TIME_ZONE, weekday: "short", day: "2-digit", month: "2-digit" });
   const longDayFormat = new Intl.DateTimeFormat(tag, { timeZone: TIME_ZONE, weekday: "long", day: "numeric", month: "long" });
   const timeFormat = new Intl.DateTimeFormat(tag, { timeZone: TIME_ZONE, hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+  const durationFormat = new Intl.DurationFormat(tag, { style: "narrow" });
   const shortDay = (date: Date): string => {
     const picked: Record<string, string> = Object.fromEntries(shortDayFormat.formatToParts(date).map((part) => [part.type, part.value]));
     return `${picked["weekday"]} ${picked["day"]}/${picked["month"]}`;
@@ -39,6 +41,7 @@ function formattersOf(locale: Locale): Formatters {
     dayLong: (isoDay) => longDayFormat.format(noonOf(isoDay)),
     time,
     tier: (tier) => (tier.name === "" ? eur(tier.price) : `${tier.name} ${eur(tier.price)}`),
+    duration: (minutes) => durationFormat.format({ hours: Math.floor(minutes / 60), minutes: minutes % 60 }),
   };
 }
 

@@ -125,6 +125,7 @@ describe("programming", () => {
       time: "14:10",
       room: "Sala 7",
       durationMinutes: 165,
+      endsAt: "2026-12-16T17:30:00",
       cartUrl: "https://www.thespacecinema.it/prenotare-il-biglietto/summary/1028/HO00003467/58489",
     });
   });

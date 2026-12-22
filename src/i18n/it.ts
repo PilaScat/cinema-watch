@@ -238,6 +238,7 @@ export const it: Copy = {
       showAll: (count: number): string => `Mostra tutti (${count})`,
       openHall: "Apri pianta",
       previewTitle: "Anteprima della pianta",
+      withAds: (total: string): string => `${total} con la pubblicità`,
       addHunt: "Aggiungi caccia",
     },
     search: {

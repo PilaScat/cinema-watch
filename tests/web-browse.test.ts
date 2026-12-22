@@ -84,6 +84,7 @@ describe("theatres", () => {
     expect(html).toContain("20:30");
     expect(html).toContain("SALA 1 IMAX");
     expect(html).toContain("44 liberi");
+    expect(html).toContain("UCI Cinemas Verona · 2h 20min</p>");
     expect(html).toContain("0 nella zona buona");
     expect(html).toContain('href="/showings/5116-575978?theatre=uci-cinemas-verona&amp;movie=dune-parte-tre&amp;from=');
     expect(html).toContain('href="/hunts/new?theatre=uci-cinemas-verona&amp;movie=dune-parte-tre&amp;from=');
