@@ -136,7 +136,7 @@ export function valuesOfBody(body: FormBody): HuntValues {
   };
 }
 
-export function valuesOfQuery(base: Hunt, query: Record<string, string>): HuntValues {
+export function valuesOfQuery(base: Hunt, query: Record<string, string | undefined>): HuntValues {
   const values = valuesOfHunt(base);
   const from = query["from"] ?? "";
   const to = query["to"] ?? "";
