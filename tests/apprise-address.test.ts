@@ -13,7 +13,8 @@ describe("splitAddresses", () => {
     ["one per line", "\nntfy://a\r\njson://b\n", ["ntfy://a", "json://b"]],
     ["a comma inside an address", "mailto://u:p@host?to=a@b.it,c@d.it json://b", ["mailto://u:p@host?to=a@b.it,c@d.it", "json://b"]],
     ["an address inside a parameter", "json://host/?next=http://other/x", ["json://host/?next=http://other/x"]],
-    ["words before the first address", "hello ntfy://a", ["hello", "ntfy://a"]],
+    ["an address inside a parameter next to another address", "json://host/?next=http://other/x ntfy://a", ["json://host/?next=http://other/x", "ntfy://a"]],
+    ["words before the first address", " ,hello ntfy://a", ["hello", "ntfy://a"]],
     ["no address", "hello", ["hello"]],
     ["nothing", " ,; ", []],
   ])("splits %s", (_name, text, expected) => {
@@ -28,7 +29,7 @@ describe("splitAddresses", () => {
 });
 
 describe("addressProblem", () => {
-  it.each(["ntfy://topic", `tgram://${TOKEN}/4242`, "slack://A/B/C/#general", "mailto://u:p@host?to=a@b.it,c@d.it", "JSON://host/?templates=1"])("accepts %s", (address) => {
+  it.each(["ntfy://topic", `tgram://${TOKEN}/4242`, "slack://A/B/C/#general", "mailto://u:p@host?to=a@b.it,c@d.it", "JSON://host/?templates=1", "json://host&template=1"])("accepts %s", (address) => {
     expect(addressProblem(address)).toBeNull();
   });
 
