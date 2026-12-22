@@ -187,12 +187,13 @@ function linkLines(photos: ShowingSnapshot[], context: ComposeContext): string[]
   const { links } = copy.messages;
   const line = (label: string, url: string): string => copy.messages.link(label, escapeHtml(url));
   const linked = photos.slice(0, MAX_LINKED_SHOWINGS);
-  const timeOf = (showing: ShowingSnapshot): string | null => (linked.length === 1 ? null : showing.time);
-  const buy = linked.map((showing) => line(links.buy(timeOf(showing)), showing.cartUrl));
+  const oneDay = new Set(linked.map((showing) => showing.day)).size === 1;
+  const whenOf = (showing: ShowingSnapshot): string | null => (linked.length === 1 ? null : oneDay ? showing.time : dayTime(showing));
+  const buy = linked.map((showing) => line(links.buy(whenOf(showing)), showing.cartUrl));
   if (context.publicUrl === null) return buy;
   const base = context.publicUrl.replace(/\/+$/, "");
   const huntId = encodeURIComponent(context.hunt.id);
-  const halls = linked.map((showing) => line(links.openHall(timeOf(showing)), `${base}/showings/${showing.key}?hunt=${huntId}`));
+  const halls = linked.map((showing) => line(links.openHall(whenOf(showing)), `${base}/showings/${showing.key}?hunt=${huntId}`));
   return [...buy, ...halls, line(links.openHunt, `${base}/hunts/${huntId}`)];
 }
 
