@@ -196,6 +196,21 @@ describe("parseProgrammingDay", () => {
     });
   });
 
+  it("ends a showing after the film and the minutes of ads its description gives, also past midnight", () => {
+    const ends = (description: string | null, startsAt = "2026-12-15 22:30:00", duration: string | null = "02:20") => {
+      const performance = { day: "2026-12-15", starts_at: startsAt, actual_start_at: "22:30", room: "S1", cart_link: "/movies/dune/acquista/1/2/3" };
+      const json = { data: [{ slug: "dune", title: "Dune", poster: null, description, screens: [{ "2D": [{ language: null, duration, performances: [performance] }] }] }] };
+      return parseProgrammingDay(json, "t").map((showing) => showing.endsAt);
+    };
+
+    expect(ends("<p><strong>Si ricorda che il film inizia circa 15 minuti dopo l’orario di inizio proiezione comunicato</strong></p>")).toEqual(["2026-12-16T01:05:00"]);
+    expect(ends("Il viaggio inizia circa 25 anni dopo.")).toEqual([undefined]);
+    expect(ends(null)).toEqual([undefined]);
+    expect(ends("Il film inizia circa 25 minuti dopo l’orario", "2026-12-15 22:30:00", null)).toEqual([undefined]);
+    expect(ends("Il film inizia circa 25 minuti dopo l’orario", "2026-12-15 99:30:00")).toEqual([undefined]);
+    expect(parseProgrammingDay(verona15, "uci-cinemas-verona").every((showing) => showing.endsAt !== undefined)).toBe(true);
+  });
+
   it.each([null, {}, { data: "x" }, { data: null }, "<html></html>", 42, []])("rejects malformed root %j", (json) => {
     expect(() => parseProgrammingDay(json, "t")).toThrow(ApiShapeError);
   });

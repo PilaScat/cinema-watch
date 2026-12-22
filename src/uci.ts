@@ -20,6 +20,8 @@ export const UCI_HEADERS = { Referer: "https://ucicinemas.it" };
 const CART_LINK_PATTERN = /^\/movies\/([a-z0-9-]+)\/acquista\/(\d+)\/(\d+)\/(\d+)$/;
 const STARTS_AT_PATTERN = /^(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}:\d{2})$/;
 const CLOCK_PATTERN = /^(\d{1,2}):(\d{2})/;
+const ADS_NOTE = /\binizia circa (\d{1,2}) minuti dopo\b/i;
+const MINUTE_MS = 60_000;
 
 const optionalString = z.string().nullable().catch(null);
 
@@ -55,6 +57,7 @@ const movieRefSchema = z.object({
 });
 
 const movieSchema = movieRefSchema.extend({
+  description: optionalString,
   screens: z.array(z.unknown()).catch([]),
 });
 
@@ -168,6 +171,12 @@ function durationToMinutes(duration: string | null): number | null {
   return match ? Number(match[1]) * 60 + Number(match[2]) : null;
 }
 
+function endOf(startsAt: string, film: number | null, ads: number | null): { endsAt?: string } {
+  const start = Date.parse(`${startsAt}Z`);
+  if (film === null || ads === null || Number.isNaN(start)) return {};
+  return { endsAt: new Date(start + (film + ads) * MINUTE_MS).toISOString().slice(0, 19) };
+}
+
 function normalizeClock(value: string): string {
   const match = CLOCK_PATTERN.exec(value) as RegExpExecArray;
   return `${(match[1] as string).padStart(2, "0")}:${match[2] as string}`;
@@ -180,6 +189,8 @@ function showingsOfMovie(movieJson: unknown, theatreSlug: string): Showing[] {
   }
   const movie = movieResult.data;
   const ref: MovieRef = { slug: movie.slug, title: movie.title.trim(), poster: movie.poster };
+  const adsNote = ADS_NOTE.exec(movie.description ?? "");
+  const ads = adsNote ? Number(adsNote[1]) : null;
   const showings: Showing[] = [];
   for (const screen of movie.screens) {
     if (typeof screen !== "object" || screen === null) {
@@ -192,7 +203,8 @@ function showingsOfMovie(movieJson: unknown, theatreSlug: string): Showing[] {
       for (const version of parseEach(versionSchema, versions)) {
         for (const perf of parseEach(performanceSchema, version.performances)) {
           const cart = parseCartLink(perf.cart_link);
-          const startsAt = STARTS_AT_PATTERN.exec(perf.starts_at) as RegExpExecArray;
+          const startsAt = perf.starts_at.replace(" ", "T");
+          const durationMinutes = durationToMinutes(version.duration);
           if (!cart) {
             continue;
           }
@@ -204,10 +216,11 @@ function showingsOfMovie(movieJson: unknown, theatreSlug: string): Showing[] {
             formatGroup: normalizeFormat(format),
             language: version.language?.name ?? null,
             day: perf.day,
-            startsAt: `${startsAt[1] as string}T${startsAt[2] as string}`,
+            startsAt,
             time: normalizeClock(perf.actual_start_at),
             room: perf.room,
-            durationMinutes: durationToMinutes(version.duration),
+            durationMinutes,
+            ...endOf(startsAt, durationMinutes, ads),
             cartUrl: UCI_SITE + perf.cart_link,
           });
         }
