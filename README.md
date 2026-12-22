@@ -2,7 +2,7 @@
 
 <h1 align="center">Cinema Watch</h1>
 
-<p align="center">Hunts for Italian cinema tickets, with Telegram alerts and the seat map of the hall.</p>
+<p align="center">Hunts for Italian cinema tickets, with alerts on the service you prefer and the seat map of the hall.</p>
 
 <p align="center"><a href="README.it.md">Italiano</a></p>
 
@@ -26,20 +26,20 @@
 ## What it does
 
 - **Hunts**: a film (even one not yet showing, searched by title), one or more cinemas, the hall formats (IMAX, XL, Infinity Vision…) and the dates, with optional filters for time (also different for each day of the week), days of the week and language.
-- **Telegram alerts**: new showings, freed seats, last seats, cancelled or moved showings, with the seat map of the hall and the best free seats.
+- **Alerts on Telegram, ntfy, Discord, email and [over a hundred other services](docs/notifications.md)**, through [Apprise](https://github.com/caronc/apprise): new showings, freed seats, last seats, cancelled or moved showings, with the seat map of the hall and the best free seats.
 - **Good zone**: the rows and seats that suit, relative to the hall or fixed by clicking on the seat map, with the number of seats together required.
-- **Buttons in the message**: Buy, Open hall, Refresh now, Mute for 24 h and Bought, with Resume and Restore to go back; `/refresh` rereads all the hunts.
+- **Links in the message**: Buy, Open hall and Open hunt. Refresh now, Mute for 24 h and Bought are in the web UI.
 - **Cinemas**: UCI Cinemas, the 35 The Space Cinema, about 300 cinemas that sell with Webtic (Notorious, Cinelandia, Movie Planet and many independents) and the 18Tickets cinemas, sortable by distance from home; a missing 18Tickets cinema is added in Settings.
-- **Tickets**: from the PDF of the order, a card with the entry code for each ticket, to save in Google Wallet, download, share or send to Telegram ([how](docs/tickets.md)).
+- **Tickets**: from the PDF of the order, a card with the entry code for each ticket, to save in Google Wallet, download, share or send to the destinations of the alerts ([how](docs/tickets.md)).
 - **Web UI**: hunts, programme with length, prices and filters by format and language, showing page with the live seat map and the trend of the seats, search for a film even with a typo; it installs as an app behind HTTPS.
 
 <p align="center">
-  <img src="docs/img/pianta.png" width="32%" alt="The seat map of the hall as it arrives on Telegram">
+  <img src="docs/img/pianta.png" width="32%" alt="The seat map of the hall as it arrives with an alert">
   <img src="docs/img/home.png" width="32%" alt="The hunts">
   <img src="docs/img/cinema.png" width="32%" alt="The cinemas from the nearest to home">
 </p>
 
-<p align="center">The seat map on Telegram, the hunts and the cinemas by distance from a sample home in Milan.</p>
+<p align="center">The seat map of an alert, the hunts and the cinemas by distance from a sample home in Milan.</p>
 
 ## Stack
 
@@ -47,9 +47,10 @@
 - Hono, with server-side JSX
 - Tailwind v4, compiled at build time
 - resvg for the seat map PNGs
+- Apprise 2.4 to send the alerts, with its own Python inside the image
 - zod to validate the configuration and the API responses
 - data in JSON and JSONL files, no database
-- image `ghcr.io/pilascat/cinema-watch` for amd64 and arm64, about 157 MB, user 99:100, compatible with `--read-only`; at rest the process uses about 50 MiB of its own memory (measured on Unraid on 18/10/2026; `docker stats` shows more because it also counts the file cache)
+- image `ghcr.io/pilascat/cinema-watch` for amd64 and arm64, about 221 MB, user 99:100, compatible with `--read-only`; at rest the process uses about 50 MiB of its own memory (measured on Unraid on 18/10/2026; `docker stats` shows more because it also counts the file cache)
 
 ## Quick start
 
@@ -90,7 +91,7 @@ If `id` does not give 1000, change `PUID` and `PGID` in the file before starting
 ### First steps
 
 1. Open `http://IP:8790`. Without `UI_PASSWORD` the app answers only on an IP, on `localhost`, on a local network name or on the public URL in Settings.
-2. In Settings, Telegram section, enter the bot token and the main chat ([how to get them](docs/telegram.md)), save and press Send test.
+2. In Settings, Destinations section, add the address of the service that gets the alerts, for example `ntfy://topic` or `tgram://TOKEN/CHAT` ([how to write it](docs/notifications.md)), save and press Send test.
 3. Press Add hunt and fill in film, cinemas, formats and dates.
 4. Optional: in Settings, Home and distance section, set the home position ("lat, lon" from Google Maps, or "Use my position" by opening the app over HTTPS) and a maximum radius. Cinemas, search and the choice of cinemas in the hunts are then sorted by distance.
 
@@ -113,7 +114,7 @@ npm run build
 
 Other commands:
 
-- `node dist/server.js --dry-run` runs one round against the real APIs. Messages and seat maps end up in `DATA_DIR/dry-run` and nothing is sent to Telegram.
+- `node dist/server.js --dry-run` runs one round against the real APIs. Messages and seat maps end up in `DATA_DIR/dry-run` and nothing is sent.
 - `sh scripts/smoke.sh` tests the container: image, read-only start, `PUID`/`PGID`, routes, permissions, stop, dry round. The details are in [docs/operations.md](docs/operations.md#smoke-test).
 
 ## Release and deploy
@@ -128,12 +129,12 @@ A release is an annotated tag `vAAAA.MM.N`, which starts `release.yml`: verifica
 | `PGID` | `100` | Group that owns the data folder and runs the app. |
 | `PORT` | `8790` | Port of the web UI. |
 | `DATA_DIR` | `/data` | Folder for configuration, state, seat maps, trend and log. |
-| `UI_PASSWORD` | empty | Password of the web UI. Empty: no password, and whoever reaches the port reads and changes the bot token. It must be set if the port is reachable from outside the home network. |
+| `UI_PASSWORD` | empty | Password of the web UI. Empty: no password, whoever reaches the port changes the settings, and the destinations stay out of the export. It must be set if the port is reachable from outside the home network. |
 | `TRUST_PROXY` | empty | With `1` the app takes the client IP from the last value of `X-Forwarded-For`, the one added by the proxy, for the lockout of login attempts. Needed only with the password, behind a reverse proxy. |
-| `TELEGRAM_TOKEN` | empty | Bot token. Used only if the field in Settings is empty. |
-| `TELEGRAM_CHAT_ID` | empty | Main chat. Used only if the field in Settings is empty. |
+| `APPRISE_URLS` | empty | Destinations of the alerts, separated by a space or a comma. Used only if Settings has none. |
+| `TELEGRAM_TOKEN`, `TELEGRAM_CHAT_ID` | empty | Bot token and chat of a single Telegram destination. Used only together, if Settings and `APPRISE_URLS` have none. |
 
-Settings shows when the token or the chat come from the environment.
+Settings shows when the destinations come from the environment.
 
 ## Limits
 
@@ -150,7 +151,7 @@ Settings shows when the token or the chat come from the environment.
 |---|---|
 | [docs/MEMORY.md](docs/MEMORY.md) | Decisions and pitfalls of the project. |
 | [docs/api.md](docs/api.md) | UCI and Webtic APIs used, APIs exposed by the app. |
-| [docs/telegram.md](docs/telegram.md) | Bot, chat, alerts, buttons and sending limits. |
+| [docs/notifications.md](docs/notifications.md) | Destinations, alerts, links and sending limits. |
 | [docs/tickets.md](docs/tickets.md) | Tickets from the PDF of the order, cards and Google Wallet. |
 | [docs/homepage.md](docs/homepage.md) | Widget for gethomepage. |
 | [docs/operations.md](docs/operations.md) | Deploy, updates, backup, release and smoke test. |
@@ -173,6 +174,7 @@ MIT license, see [LICENSE](LICENSE); the notes on third-party parts are in [NOTI
 
 - [KiraPC/italian-cinema-mcp](https://github.com/KiraPC/italian-cinema-mcp) (MIT): the UCI programme API comes from here.
 - Bebas Neue and Barlow fonts (OFL).
+- [Apprise](https://github.com/caronc/apprise) (BSD 2-Clause): it sends the alerts.
 - Lucide icons (ISC).
 
 Not affiliated with UCI Cinemas, Webtic or the cinemas listed.

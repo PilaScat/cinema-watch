@@ -4,7 +4,7 @@ How to report a problem and propose a change to cinema-watch. Issues and pull re
 
 ## Reporting a problem
 
-- **Bugs, ideas and questions**: an [issue](https://github.com/PilaScat/cinema-watch/issues) with the version (at the bottom of every page of the web UI), what was done, what was expected and what happened. The bot token and the chat ids must never be pasted.
+- **Bugs, ideas and questions**: an [issue](https://github.com/PilaScat/cinema-watch/issues) with the version (at the bottom of every page of the web UI), what was done, what was expected and what happened. The addresses of the destinations must never be pasted: they are credentials.
 - **Vulnerabilities**: never in a public issue. Use the private report described in [SECURITY.md](SECURITY.md).
 
 ## Proposing a change

@@ -16,3 +16,15 @@ Kazuhiko Arase, released under the MIT License.
 
 The icons in src/web/icon-set.ts come from Lucide (https://lucide.dev),
 Copyright (c) Lucide Contributors, released under the ISC License.
+
+The Docker image also contains Python (https://www.python.org), Copyright
+(c) Python Software Foundation, released under the PSF License, and these
+packages, whose licenses are in /opt/apprise/lib/python*/site-packages:
+
+- Apprise (https://github.com/caronc/apprise), Copyright (c) Chris Caron,
+  BSD 2-Clause;
+- click, idna, Markdown and oauthlib, BSD 3-Clause;
+- charset-normalizer, PyYAML and urllib3, MIT;
+- requests, Apache License 2.0;
+- requests-oauthlib, ISC;
+- certifi, Mozilla Public License 2.0.

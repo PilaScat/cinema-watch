@@ -2,7 +2,7 @@
 
 Rules for the visible texts. They live in `src/i18n/`: `en.ts` is the source and defines the `Copy` type,
 `it.ts` must satisfy it, so a key missing in Italian does not compile. The `ui` section is
-for the web UI, the `telegram` section for the messages. The guards are `tests/copy-style.test.ts` and
+for the web UI, the `messages` section for the messages. The guards are `tests/copy-style.test.ts` and
 `tests/i18n.test.ts`.
 
 ## Languages
@@ -14,7 +14,7 @@ for the web UI, the `telegram` section for the messages. The guards are `tests/c
   `localized((all) => all.ui.…)`, it does not read them.
 - A new text is written first in `en.ts`, then in `it.ts`. A text that is the same in the two languages goes
   in the `SHARED` list of `tests/copy-style.test.ts`.
-- Telegram messages, log and errors have no browser: they follow the Language of the messages
+- Messages, log and errors have no browser: they follow the Language of the messages
   setting (`settings.language`). The modules outside `src/web/` read `copy` from `src/copy.ts` and the
   formats from `src/format.ts`, which follow that setting.
 
@@ -22,7 +22,7 @@ for the web UI, the `telegram` section for the messages. The guards are `tests/c
 
 - **Impersonal**: never "you", "we" or "I". Write `Posti liberati`, not `Si sono liberati dei posti per te`.
 - **No exclamation marks.** Severity is given by colour and word.
-- **Emoji**: never in the web UI. On Telegram only one, at the start of the message, to recognise it
+- **Emoji**: never in the web UI. In a message only one, at the start, to recognise it
   while scrolling.
 - **Numbers in digits**, with the unit attached: `3 posti`, `44 liberi`.
 - **Prices** only from `formatEur` (`14,90 €`, in English `€14.90`).
@@ -38,7 +38,7 @@ for the web UI, the `telegram` section for the messages. The guards are `tests/c
 | page description | 12 words, one sentence with a full stop |
 | hint of a field | 8 words, no full stop |
 | `title` and `aria-label` | 15 words, no full stop |
-| line of a Telegram message | 1 piece of information |
+| line of a message | 1 piece of information |
 
 ## Vocabulary
 
@@ -53,6 +53,7 @@ for the web UI, the `telegram` section for the messages. The guards are `tests/c
 | seats not taken | **liberi** | **free** | disponibili |
 | seats in the basket of others | **nel carrello** | **in a basket** | bloccati |
 | one check pass over the hunts | **giro** | **round** | ciclo, scansione |
+| where the alerts go | **destinazione** | **destination** | canale, chat, servizio di notifica |
 | buying on the cinema's site | **Acquista** | **Buy** | Compra, Prenota |
 | a check done by hand | **Aggiorna ora** | **Refresh now** | Controlla, Ricarica |
 | stopping alerts for a while | **Silenzia** | **Mute** | Muta, Pausa |

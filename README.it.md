@@ -2,7 +2,7 @@
 
 <h1 align="center">Cinema Watch</h1>
 
-<p align="center">Cacce ai biglietti dei cinema italiani, con avvisi su Telegram e la pianta della sala.</p>
+<p align="center">Cacce ai biglietti dei cinema italiani, con avvisi sul servizio che si preferisce e la pianta della sala.</p>
 
 <p align="center"><a href="README.md">English</a></p>
 
@@ -26,20 +26,20 @@
 ## Cosa fa
 
 - **Cacce**: un film (anche non ancora in programmazione, cercato per titolo), uno o più cinema, i formati di sala (IMAX, XL, Infinity Vision…) e le date, con filtri facoltativi per orario (anche diverso per ogni giorno della settimana), giorni della settimana e lingua.
-- **Avvisi su Telegram**: nuovi spettacoli, posti liberati, ultimi posti, spettacoli annullati o spostati, con la pianta della sala e i migliori posti liberi.
+- **Avvisi su Telegram, ntfy, Discord, email e [oltre cento altri servizi](docs/notifications.md)**, con [Apprise](https://github.com/caronc/apprise): nuovi spettacoli, posti liberati, ultimi posti, spettacoli annullati o spostati, con la pianta della sala e i migliori posti liberi.
 - **Zona buona**: le file e i posti che vanno bene, relativi alla sala o fissati cliccando sulla pianta, con il numero di posti vicini richiesto.
-- **Pulsanti nel messaggio**: Acquista, Apri sala, Aggiorna ora, Silenzia 24 h e Acquistato, con Riattiva e Ripristina per tornare indietro; `/refresh` rilegge tutte le cacce.
+- **Link nel messaggio**: Acquista, Apri sala e Apri caccia. Aggiorna ora, Silenzia 24 h e Acquistato sono nella web UI.
 - **Cinema**: UCI Cinemas, i 35 The Space Cinema, circa 300 cinema che vendono con Webtic (Notorious, Cinelandia, Movie Planet e molti indipendenti) e i cinema 18Tickets, ordinabili per distanza da casa; un cinema 18Tickets che manca si aggiunge nelle Impostazioni.
-- **Biglietti**: dal PDF dell'ordine, una card col codice d'ingresso per ogni biglietto, da salvare in Google Wallet, scaricare, condividere o inviare su Telegram ([come](docs/tickets.md)).
+- **Biglietti**: dal PDF dell'ordine, una card col codice d'ingresso per ogni biglietto, da salvare in Google Wallet, scaricare, condividere o inviare alle destinazioni degli avvisi ([come](docs/tickets.md)).
 - **Web UI**: cacce, programmazione con durata, prezzi e filtri per formato e lingua, pagina dello spettacolo con la pianta dal vivo e l'andamento dei posti, ricerca di un film anche con un errore di battitura; si installa come app dietro HTTPS.
 
 <p align="center">
-  <img src="docs/img/pianta.png" width="32%" alt="La pianta della sala come arriva su Telegram">
+  <img src="docs/img/pianta.png" width="32%" alt="La pianta della sala come arriva con un avviso">
   <img src="docs/img/home.png" width="32%" alt="Le cacce">
   <img src="docs/img/cinema.png" width="32%" alt="I cinema dal più vicino a casa">
 </p>
 
-<p align="center">La pianta su Telegram, le cacce e i cinema per distanza da una casa d'esempio a Milano.</p>
+<p align="center">La pianta di un avviso, le cacce e i cinema per distanza da una casa d'esempio a Milano.</p>
 
 ## Stack
 
@@ -47,9 +47,10 @@
 - Hono, con JSX lato server
 - Tailwind v4, compilato in fase di build
 - resvg per i PNG delle piante
+- Apprise 2.4 per inviare gli avvisi, col suo Python dentro l'immagine
 - zod per validare configurazione e risposte delle API
 - dati in file JSON e JSONL, nessun database
-- immagine `ghcr.io/pilascat/cinema-watch` per amd64 e arm64, circa 157 MB, utente 99:100, compatibile con `--read-only`; a riposo il processo usa circa 50 MiB di memoria propria (misurati su Unraid il 18/10/2026; `docker stats` mostra di più perché conta anche la cache dei file)
+- immagine `ghcr.io/pilascat/cinema-watch` per amd64 e arm64, circa 221 MB, utente 99:100, compatibile con `--read-only`; a riposo il processo usa circa 50 MiB di memoria propria (misurati su Unraid il 18/10/2026; `docker stats` mostra di più perché conta anche la cache dei file)
 
 ## Avvio rapido
 
@@ -90,7 +91,7 @@ Se `id` non dà 1000, prima dell'avvio vanno cambiati `PUID` e `PGID` nel file.
 ### Primi passi
 
 1. Aprire `http://IP:8790`. Senza `UI_PASSWORD` l'app risponde solo su un IP, su `localhost`, su un nome di rete locale o sull'URL pubblico delle Impostazioni.
-2. In Impostazioni, sezione Telegram, inserire il token del bot e la chat principale ([come ottenerli](docs/telegram.md)), salvare e premere Invia prova.
+2. In Impostazioni, sezione Destinazioni, aggiungere l'indirizzo del servizio che riceve gli avvisi, per esempio `ntfy://argomento` o `tgram://TOKEN/CHAT` ([come si scrive](docs/notifications.md)), salvare e premere Invia prova.
 3. Premere Aggiungi caccia e compilare film, cinema, formati e date.
 4. Facoltativo: in Impostazioni, sezione Casa e distanza, impostare la posizione di casa ("lat, lon" da Google Maps, oppure "Usa la mia posizione" aprendo l'app in HTTPS) e un raggio massimo. Cinema, ricerca e scelta dei cinema nelle cacce si ordinano allora per distanza.
 
@@ -113,7 +114,7 @@ npm run build
 
 Altri comandi:
 
-- `node dist/server.js --dry-run` esegue un giro contro le API vere. Messaggi e piante finiscono in `DATA_DIR/dry-run` e non viene inviato nulla a Telegram.
+- `node dist/server.js --dry-run` esegue un giro contro le API vere. Messaggi e piante finiscono in `DATA_DIR/dry-run` e non viene inviato nulla.
 - `sh scripts/smoke.sh` prova il container: immagine, avvio in sola lettura, `PUID`/`PGID`, route, permessi, arresto, giro a secco. Il dettaglio è in [docs/operations.md](docs/operations.md#smoke-test).
 
 ## Rilascio e deploy
@@ -128,12 +129,12 @@ Un rilascio è un tag annotato `vAAAA.MM.N`, che fa partire `release.yml`: verif
 | `PGID` | `100` | Gruppo a cui va la cartella dei dati e con cui gira l'app. |
 | `PORT` | `8790` | Porta della web UI. |
 | `DATA_DIR` | `/data` | Cartella di configurazione, stato, piante, andamento e registro. |
-| `UI_PASSWORD` | vuota | Password della web UI. Vuota: nessuna password, e chi raggiunge la porta legge e cambia il token del bot. Va impostata se la porta è raggiungibile fuori dalla rete di casa. |
+| `UI_PASSWORD` | vuota | Password della web UI. Vuota: nessuna password, chi raggiunge la porta cambia le impostazioni, e le destinazioni restano fuori dall'esportazione. Va impostata se la porta è raggiungibile fuori dalla rete di casa. |
 | `TRUST_PROXY` | vuota | Con `1` l'app prende l'IP del client dall'ultimo valore di `X-Forwarded-For`, quello aggiunto dal proxy, per il blocco dei tentativi di accesso. Serve solo con la password, dietro un reverse proxy. |
-| `TELEGRAM_TOKEN` | vuota | Token del bot. Vale solo se il campo nelle Impostazioni è vuoto. |
-| `TELEGRAM_CHAT_ID` | vuota | Chat principale. Vale solo se il campo nelle Impostazioni è vuoto. |
+| `APPRISE_URLS` | vuota | Destinazioni degli avvisi, separate da uno spazio o da una virgola. Vale solo se nelle Impostazioni non ce ne sono. |
+| `TELEGRAM_TOKEN`, `TELEGRAM_CHAT_ID` | vuote | Token del bot e chat di una sola destinazione Telegram. Valgono solo insieme, se non ce ne sono né nelle Impostazioni né in `APPRISE_URLS`. |
 
-Le Impostazioni mostrano quando token o chat arrivano dall'ambiente.
+Le Impostazioni mostrano quando le destinazioni arrivano dall'ambiente.
 
 ## Limiti
 
@@ -152,7 +153,7 @@ I documenti sono in inglese.
 |---|---|
 | [docs/MEMORY.md](docs/MEMORY.md) | Decisioni e trappole del progetto. |
 | [docs/api.md](docs/api.md) | API di UCI e Webtic usate, API esposte dall'app. |
-| [docs/telegram.md](docs/telegram.md) | Bot, chat, avvisi, pulsanti e limiti di invio. |
+| [docs/notifications.md](docs/notifications.md) | Destinazioni, avvisi, link e limiti di invio. |
 | [docs/tickets.md](docs/tickets.md) | Biglietti dal PDF dell'ordine, card e Google Wallet. |
 | [docs/homepage.md](docs/homepage.md) | Widget per gethomepage. |
 | [docs/operations.md](docs/operations.md) | Deploy, aggiornamenti, backup, rilascio e smoke test. |
@@ -175,6 +176,7 @@ Licenza MIT, vedi [LICENSE](LICENSE); le note delle parti di terzi sono in [NOTI
 
 - [KiraPC/italian-cinema-mcp](https://github.com/KiraPC/italian-cinema-mcp) (MIT): da qui viene l'API della programmazione UCI.
 - Font Bebas Neue e Barlow (OFL).
+- [Apprise](https://github.com/caronc/apprise) (BSD 2-Clause): invia gli avvisi.
 - Icone Lucide (ISC).
 
 Non affiliato a UCI Cinemas, a Webtic né ai cinema elencati.

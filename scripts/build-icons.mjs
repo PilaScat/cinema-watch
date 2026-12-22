@@ -29,7 +29,7 @@ function social() {
   <g transform="translate(96 128) scale(0.75)">${logo.replace(/^<svg[^>]*>/, "").replace(/<\/svg>\s*$/, "")}</g>
   <text x="560" y="300" font-family="Bebas Neue" font-size="132" fill="#f4efe6">cinema-watch</text>
   <text x="564" y="372" font-family="Barlow" font-weight="600" font-size="36" fill="#f5c518">Cacce ai biglietti UCI Cinemas</text>
-  <text x="564" y="424" font-family="Barlow" font-size="30" fill="#9a9087">Avvisi su Telegram con la pianta della sala</text>
+  <text x="564" y="424" font-family="Barlow" font-size="30" fill="#9a9087">Avvisi con la pianta della sala</text>
 </svg>`;
 }
 

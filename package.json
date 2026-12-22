@@ -1,7 +1,7 @@
 {
   "name": "cinema-watch",
   "version": "0.0.0",
-  "description": "Hunts for tickets in Italian cinemas (UCI, The Space, the Webtic cinemas and 18Tickets): Telegram alerts with the seat map when showings come out or good seats free up.",
+  "description": "Hunts for tickets in Italian cinemas (UCI, The Space, the Webtic cinemas and 18Tickets): alerts with the seat map when showings come out or good seats free up.",
   "license": "MIT",
   "author": "Filippo Scatigna (PilaScat)",
   "repository": {
