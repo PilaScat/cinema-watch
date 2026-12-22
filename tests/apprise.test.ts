@@ -57,6 +57,13 @@ describe("deliver", () => {
     expect(calls[0]?.args).toEqual(["-i", "html", "-v", "-SM", "memory", "-SL", "60"]);
   });
 
+  it("sends Telegram its own text when there is one", async () => {
+    const { calls, apprise } = recorder();
+    await apprise.deliver([TELEGRAM, "ntfy://topic"], { text: "plain", telegramText: "with links", pictures: [] });
+
+    expect(calls.map((call) => call.stdin)).toEqual(["with links", "plain"]);
+  });
+
   it("keeps the address out of the arguments and the secrets of the app out of the environment", async () => {
     vi.stubEnv("UI_PASSWORD", "hunter22");
     vi.stubEnv("TELEGRAM_TOKEN", TOKEN);

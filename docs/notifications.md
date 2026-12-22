@@ -50,6 +50,8 @@ For each hunt, a round with news produces two parts, in this order:
 | Open hall | The page of the showing in the web UI, with the good zone of the hunt. One per seat map, up to 3 |
 | Open hunt | The page of the hunt, with Bought; Refresh now and Mute for 24 h are on the home |
 
+On Telegram the links are words to tap, with one line for each showing; the other services get the addresses written in full, since many of them show plain text. Telegram drops the link of a host without dots, such as `http://localhost:8080` or `http://cinema-watch:8080`: there the address is written in full too.
+
 The last two need the **public URL** of Settings, the address by which the web UI is reached. Links of the old form, `/performances/{LocalId}/{PerformanceId}`, still lead to the page of the showing.
 
 Each type of alert (new showings, seats freed, last seats, cancelled, moved, films appeared, daily summary) is switched on or off per hunt in its form.

@@ -172,5 +172,6 @@ export interface RoundResult {
 
 export interface RoundMessage {
   text: string;
+  telegramText: string;
   photoKeys: string[];
 }

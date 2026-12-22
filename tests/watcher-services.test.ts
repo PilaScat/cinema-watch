@@ -58,14 +58,17 @@ describe("watcher services for the web UI", () => {
     expect(harness.world.sent[0]?.text).toContain("Prova di cinema-watch");
   });
 
-  it("writes the public URL in the test message", async () => {
+  it("writes the public URL in the test message, as a word to tap only on Telegram", async () => {
     await harness.seed((config) => {
       config.settings.publicUrl = "https://cw.example/?a=1&b=2";
+      config.settings.notifications = [PRIMARY, "ntfy://my-topic"];
     });
 
     await (await harness.watcher()).sendTest();
 
-    expect(harness.world.sent[0]?.text.split("\n").slice(-2)).toEqual(["", "Apri cinema-watch: https://cw.example/?a=1&amp;b=2"]);
+    const textFor = (address: string): string => harness.world.sent.find((message) => message.address === address)?.text ?? "";
+    expect(textFor(PRIMARY)).toMatch(/\n\n<a href="https:\/\/cw\.example\/\?a=1&amp;b=2">Apri cinema-watch<\/a>$/);
+    expect(textFor("ntfy://my-topic")).toMatch(/Apri cinema-watch: https:\/\/cw\.example\/\?a=1&amp;b=2$/);
   });
 
   it("says which destinations of the test failed and why, without their address", async () => {

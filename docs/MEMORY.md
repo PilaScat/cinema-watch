@@ -117,6 +117,10 @@ What you cannot tell from reading the code. The APIs are described in [api.md](a
   `src/apprise.ts` writes `<br>`. For Telegram every line break counts twice against the 4096
   characters before the split: `telegramLength` in `src/notify.ts` counts the same way, or a text just
   under the limit would arrive in two messages.
+- **Links** (`src/notify.ts`): a message has two texts. The one for Telegram uses `<a href>`, since a list
+  of seven addresses hid the news (Filippo, 22/12/2026); the plain text conversion of Apprise drops the
+  address of an `<a>`, so the other services get it in full. Measured on the Bot API on 22/12/2026:
+  Telegram keeps the link of an IP, of `.local` and of a domain, and drops `localhost` and names without dots.
 - **Addresses that read a file are refused** (`addressProblem`): `template`, `keyfile`, `subfile`,
   `pgppub` and `pgpprv` would let whoever reaches the port send `/data/config.json` to a service of
   their choice. Apprise also splits the parameters on `;` and ignores `+` and spaces in their names, so

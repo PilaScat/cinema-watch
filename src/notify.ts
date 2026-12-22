@@ -183,25 +183,67 @@ function fitText(sections: Section[], header: string, footer: string[]): string 
   return text;
 }
 
-function linkLines(photos: ShowingSnapshot[], context: ComposeContext): string[] {
+interface Link {
+  label: string;
+  url: string;
+}
+
+interface MessageLinks {
+  showings: Array<{ buy: Link; hall: Link | null }>;
+  hunt: Link | null;
+}
+
+function linksOf(photos: ShowingSnapshot[], context: ComposeContext): MessageLinks {
   const { links } = copy.messages;
-  const line = (label: string, url: string): string => copy.messages.link(label, escapeHtml(url));
   const linked = photos.slice(0, MAX_LINKED_SHOWINGS);
   const oneDay = new Set(linked.map((showing) => showing.day)).size === 1;
   const whenOf = (showing: ShowingSnapshot): string | null => (linked.length === 1 ? null : oneDay ? showing.time : dayTime(showing));
-  const buy = linked.map((showing) => line(links.buy(whenOf(showing)), showing.cartUrl));
-  if (context.publicUrl === null) return buy;
-  const base = context.publicUrl.replace(/\/+$/, "");
+  const base = context.publicUrl?.replace(/\/+$/, "") ?? null;
   const huntId = encodeURIComponent(context.hunt.id);
-  const halls = linked.map((showing) => line(links.openHall(whenOf(showing)), `${base}/showings/${showing.key}?hunt=${huntId}`));
-  return [...buy, ...halls, line(links.openHunt, `${base}/hunts/${huntId}`)];
+  return {
+    showings: linked.map((showing) => ({
+      buy: { label: links.buy(whenOf(showing)), url: showing.cartUrl },
+      hall: base === null ? null : { label: links.openHall(whenOf(showing)), url: `${base}/showings/${showing.key}?hunt=${huntId}` },
+    })),
+    hunt: base === null ? null : { label: links.openHunt, url: `${base}/hunts/${huntId}` },
+  };
+}
+
+export function plainLink({ label, url }: Link): string {
+  return copy.messages.link(label, escapeHtml(url));
+}
+
+export function telegramLink(link: Link): string {
+  const reachable = URL.parse(link.url)?.hostname.includes(".") === true;
+  return reachable ? `<a href="${escapeHtml(link.url)}">${escapeHtml(link.label)}</a>` : plainLink(link);
+}
+
+function present(links: Array<Link | null>): Link[] {
+  return links.filter((link) => link !== null);
+}
+
+function plainFooter({ showings, hunt }: MessageLinks): string[] {
+  return present([...showings.map(({ buy }) => buy), ...showings.map(({ hall }) => hall), hunt]).map(plainLink);
+}
+
+function telegramFooter({ showings, hunt }: MessageLinks): string[] {
+  const { openHall } = copy.messages.links;
+  const rows = showings.map(({ buy, hall }) => present([buy, hall && { ...hall, label: openHall(null) }]));
+  const lines = rows.length === 1 ? [[...rows.flat(), ...present([hunt])]] : [...rows, present([hunt])];
+  return lines.filter((line) => line.length > 0).map((line) => line.map(telegramLink).join(copy.messages.separator));
 }
 
 export function composeRound(events: HuntEvent[], context: ComposeContext): RoundMessage | null {
   if (events.length === 0) return null;
   const photos = rankedPhotoShowings(events, context.albumSize);
   const header = copy.messages.huntHeader(escapeHtml(context.hunt.name));
-  return { text: fitText(buildSections(events, context), header, linkLines(photos, context)), photoKeys: photos.map((showing) => showing.key) };
+  const sections = buildSections(events, context);
+  const links = linksOf(photos, context);
+  return {
+    text: fitText(sections, header, plainFooter(links)),
+    telegramText: fitText(sections, header, telegramFooter(links)),
+    photoKeys: photos.map((showing) => showing.key),
+  };
 }
 
 function withMutedSuffix(line: string, entry: DigestEntry): string {

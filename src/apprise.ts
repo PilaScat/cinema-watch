@@ -35,6 +35,7 @@ export type AppriseRunner = (call: ProcessCall) => Promise<ProcessResult>;
 
 export interface AppriseMessage {
   text: string;
+  telegramText?: string;
   pictures: Uint8Array[];
 }
 
@@ -131,18 +132,19 @@ export function createApprise(options: { run?: AppriseRunner; temporaryFolder?: 
     }
   }
 
-  async function sendTo(address: string, text: string, picturePaths: string[] | null): Promise<AppriseResult> {
-    const error = await attempt(address, SEND_ARGS, isTelegram(address) ? text : text.replaceAll("\n", "<br>"));
+  async function sendTo(address: string, message: AppriseMessage, picturePaths: string[] | null): Promise<AppriseResult> {
+    const text = isTelegram(address) ? (message.telegramText ?? message.text) : message.text.replaceAll("\n", "<br>");
+    const error = await attempt(address, SEND_ARGS, text);
     if (error !== null || picturePaths?.length === 0) return { address, error, pictureError: null };
     if (picturePaths === null) return { address, error, pictureError: copy.errors.picturesNotSaved };
     const pictureError = await attempt(address, [...SEND_ARGS, ...picturePaths.flatMap((path) => ["-a", path])], "");
     return { address, error, pictureError };
   }
 
-  async function deliver(addresses: string[], { text, pictures }: AppriseMessage): Promise<AppriseResult[]> {
-    const saved = await savePictures(pictures, options.temporaryFolder ?? tmpdir());
+  async function deliver(addresses: string[], message: AppriseMessage): Promise<AppriseResult[]> {
+    const saved = await savePictures(message.pictures, options.temporaryFolder ?? tmpdir());
     try {
-      return await inParallel(addresses, MAX_PROCESSES, (address) => sendTo(address, text, saved.paths));
+      return await inParallel(addresses, MAX_PROCESSES, (address) => sendTo(address, message, saved.paths));
     } finally {
       await saved.remove();
     }
