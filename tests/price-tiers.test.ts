@@ -8,11 +8,14 @@ import { renderTrendSvg } from "../src/chart-svg.js";
 import { analyzeSeats, DEFAULT_SELLABLE_TYPES } from "../src/seats.js";
 import type { SeatRule } from "../src/types.js";
 import { parseDirectOccupancy, parseMap, parsePerformanceInfo } from "../src/webtic-direct.js";
-import { priceReductions, sectorPriceSchema } from "../src/webtic.js";
+import { priceReductions, priceTiers, sectorPriceSchema } from "../src/webtic.js";
 import { fixture } from "./support/fake-world.js";
 
 const rule: SeatRule = { zone: { kind: "relative", rowsFromPercent: 40, rowsToPercent: 85, centerPercent: 60 }, together: 2, sellableTypes: DEFAULT_SELLABLE_TYPES };
 const plain = (text: string): string => text.replaceAll(" ", " ");
+
+const sector = (id: string, ...prices: Array<[description: string | null, type: number, total: number]>) =>
+  sectorPriceSchema.parse({ SectorId: id, SectorName: id, Prices: prices.map(([PriceDescription, PriceType, TotalPrice]) => ({ PriceDescription, PriceType, TotalPrice })) });
 
 describe("price tiers of a showing", () => {
   it("reads name and full price of each sector in the Infinity Vision hall in Verona", () => {
@@ -37,11 +40,27 @@ describe("price tiers of a showing", () => {
 
     expect(tiers.map((tier) => plain(formatTier(tier)))).toEqual(["4,70 €", "9,20 €", "12,20 €", "Vip 14,20 €"]);
   });
+
+  it("takes as full price the highest one marked as full, in any order, and the highest of all when none is marked", () => {
+    const price = (...prices: Array<[description: string | null, type: number, total: number]>) => priceTiers([sector("PT", ...prices)]).map((tier) => tier.price);
+
+    expect(price(["BAMBINO", 1, 8], ["INTERO", 1, 13.2], ["UNDER 18", 1, 9], ["SUPPLEMENTO", 2, 15])).toEqual([13.2]);
+    expect(price(["RIDOTTO", 2, 6], ["UNICO", 2, 7.5], ["OMAGGIO", 2, 0])).toEqual([7.5]);
+    expect(price(["OMAGGIO", 1, 0])).toEqual([]);
+  });
+
+  it("reads the name of a sector without the spaces around it, and does not take its code for a name", () => {
+    const name = (SectorId: string, SectorName: string | null, ofThePrice: string | null = null) =>
+      priceTiers([sectorPriceSchema.parse({ SectorId, SectorName, Prices: [{ PriceType: 1, TotalPrice: 9, SectorName: ofThePrice }] })]).map((tier) => tier.name);
+
+    expect(name("PT", "  PLATEA ")).toEqual(["Platea"]);
+    expect(name("PT ", "PT")).toEqual([""]);
+    expect(name("PT", "PT", " GALLERIA ")).toEqual(["Galleria"]);
+    expect(name("PT", "  ", "  ")).toEqual([""]);
+  });
 });
 
 describe("reduced prices of a showing", () => {
-  const sector = (id: string, ...prices: Array<[description: string | null, type: number, total: number]>) =>
-    sectorPriceSchema.parse({ SectorId: id, SectorName: id, Prices: prices.map(([PriceDescription, PriceType, TotalPrice]) => ({ PriceDescription, PriceType, TotalPrice })) });
   const names = (...prices: Array<[description: string | null, type: number, total: number]>) => priceReductions([sector("PT", ...prices)]).map((reduction) => reduction.name);
 
   it("gives the lowest price of a reduction that changes with the sector", () => {
@@ -67,6 +86,10 @@ describe("reduced prices of a showing", () => {
       { name: "myUCI Kids", price: 9.9, varies: false },
       { name: "Under11", price: 12.9, varies: false },
     ]);
+  });
+
+  it("cleans the name of a reduction from the words of the sale and the signs left around it", () => {
+    expect(names(["INTERO", 1, 10], ["WEB - RIDOTTO -- ", 2, 7])).toEqual(["Ridotto"]);
   });
 
   it("keeps the prices of another tariff when there are no others", () => {

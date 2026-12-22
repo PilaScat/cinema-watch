@@ -585,6 +585,7 @@ describe("what the direct parsers refuse", () => {
     expect(() => parseMap(map([{ ...seat, colonna: 1001 }]), 1, 2, 0)).toThrow("Column");
     expect(() => parseMap(map([{ ...seat, colonna: -1 }]), 1, 2, 0)).toThrow("Column");
     expect(() => parseMap(map([{ ...seat, fila: -1 }]), 1, 2, 0)).toThrow("Row");
+    expect(() => parseMap(map([{ ...seat, fila: 1001 }]), 1, 2, 0)).toThrow("Row");
     expect(parseMap(map([{ ...seat, colonna: 1000, fila: 0 }, { ...seat, idposto: "A/2", colonna: 0, fila: 1000 }]), 1, 2, 0).seats).toHaveLength(2);
   });
 
