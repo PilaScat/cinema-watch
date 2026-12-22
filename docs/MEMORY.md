@@ -184,6 +184,7 @@ What you cannot tell from reading the code. The APIs are described in [api.md](a
   verified on 16/10/2026). Dependabot ignores Vitest 5 until Stryker supports it.
 - **Stryker outside Nextcloud**: inside `D:\Nextcloud` the `.stryker-tmp` folder gives `EPERM` on
   locked files, so it is run on a clone outside the synced folder.
+- **Mutation runs do not draw the pictures**: `vitest.mutation.config.ts` replaces `svgToPng` with a one-pixel PNG. On Windows resvg takes about 2.3 ms for each text of a hall, 630 ms for a picture with 270 of them (11 ms in the container on Linux): it was 83% of the time of the watcher tests, and with four Stryker processes they got more than twice as slow, so mutants ran out of time before reaching the test that kills them (#85). `npm test` still draws them.
 - **File name of `gh attestation download`**: on Linux it is `sha256:<hex>.jsonl`, on Windows
   `sha256-<hex>.jsonl`. `release.yml` picks it up with `sha256?<hex>.jsonl`. Trying it only on Windows
   made the Release job of v2026.10.7 fail (19/10/2026), completed by hand afterwards.
