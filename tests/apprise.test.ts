@@ -203,7 +203,7 @@ describe("check", () => {
 });
 
 describe("runProcess", () => {
-  const env = { PATH: process.env["PATH"] ?? "", SystemRoot: process.env["SystemRoot"] ?? "", MARK: "seen" };
+  const env = { ...(process.env as Record<string, string>), MARK: "seen" };
 
   it("passes the input and the environment and collects both outputs", async () => {
     const script = `process.stdin.on("data", (d) => process.stdout.write("in " + d)).on("end", () => { process.stderr.write(" env " + process.env.MARK); process.exitCode = 4; })`;
