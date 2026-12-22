@@ -554,7 +554,7 @@ describe("deliver", () => {
   ]);
 
   function methods(fetchMock: FetchMock): string[] {
-    return fetchMock.mock.calls.map((call) => String(call[0] as string).split("/").pop() ?? "");
+    return fetchMock.mock.calls.map((call) => (call[0] as string).split("/").pop() ?? "");
   }
 
   it("sends each message in order and returns one result per message", async () => {
