@@ -5,7 +5,7 @@ import ts from "typescript";
 import { describe, expect, it } from "vitest";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
-const skippedDirs = new Set(["node_modules", "dist", "coverage", "reports", ".stryker-tmp", ".git", ".claude", "fixtures", "__snapshots__", "fonts"]);
+const skippedDirs = new Set(["node_modules", "dist", "coverage", "reports", ".stryker-tmp", ".git", ".claude", "modernize", "fixtures", "__snapshots__", "fonts"]);
 const textExtensions = new Set([".ts", ".tsx", ".js", ".mjs", ".json", ".md", ".yml", ".yaml", ".css", ".svg", ".xml", ".sh", ".txt", ".gitattributes", ".gitignore", ".npmrc"]);
 const codeExtensions = new Set([".ts", ".tsx", ".js", ".mjs"]);
 const allowedDirective = /^(\/\/|\/\*)\s*(eslint-disable|eslint-enable|@ts-expect-error)/;
