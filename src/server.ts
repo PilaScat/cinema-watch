@@ -1,7 +1,6 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { serve as honoServe } from "@hono/node-server";
-import { createBot } from "./bot.js";
 import type { OutgoingMessage } from "./model.js";
 import { createApp } from "./web/app.js";
 import { createWatcher } from "./watcher.js";
@@ -43,7 +42,6 @@ async function dryRun(): Promise<void> {
 
 async function serve(): Promise<void> {
   const watcher = await createWatcher({ dataDir, version });
-  const bot = createBot({ watcher });
   let ticking = false;
   const tick = async () => {
     if (ticking) return;
@@ -57,7 +55,6 @@ async function serve(): Promise<void> {
     }
   };
   const timer = setInterval(() => void tick(), TICK_MS);
-  bot.start();
   const app = await createApp({ watcher, version, dataDir, env: process.env });
   const server = honoServe({ fetch: app.fetch, port, hostname: "0.0.0.0" });
   watcher.logger.info("started", { version, dataDir, port });
@@ -66,7 +63,6 @@ async function serve(): Promise<void> {
   const shutdown = async () => {
     clearInterval(timer);
     server.close();
-    await bot.stop();
     await watcher.close();
     watcher.logger.info("stopped");
     process.exit(0);

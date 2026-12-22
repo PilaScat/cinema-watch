@@ -509,7 +509,7 @@ describe("watcher", () => {
     expect(announcement?.text).toContain("pianta non disponibile");
   });
 
-  it("writes to the extra chats of a hunt with a reduced keyboard", async () => {
+  it("writes to the extra chats of a hunt too", async () => {
     await seed((config) => {
       const hunt = config.hunts[0];
       if (hunt) hunt.extraChatIds = ["-1001234"];
@@ -517,8 +517,6 @@ describe("watcher", () => {
     const subject = await watcher();
 
     await subject.tick();
-    const extraSummary = world.telegram.find((call) => call.chatId === "-1001234" && call.method === "sendMessage");
-    const buttons = JSON.stringify(extraSummary?.replyMarkup);
 
     expect(sent()).toEqual([
       `sendPhoto:${PRIMARY_CHAT}:1`,
@@ -526,9 +524,6 @@ describe("watcher", () => {
       "sendPhoto:-1001234:1",
       "sendMessage:-1001234:0",
     ]);
-    expect(buttons).toContain("Aggiorna ora");
-    expect(buttons).not.toContain("Silenzia");
-    expect(buttons).not.toContain("Acquistato");
   });
 
   it("does not resend the alerts to everyone when only an extra chat refuses them", async () => {

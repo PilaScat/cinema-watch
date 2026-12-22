@@ -472,23 +472,8 @@ export const en = {
     },
     subtitle: (theatre: string, room: string, day: string, time: string): string => [theatre, room, `${day} ${time}`].join(SEPARATOR),
   },
-  callbacks: {
-    refreshing: "Refresh in progress",
-    tooSoon: "Refreshed less than 30 s ago",
-    sentTooSoon: "Sent less than 30 s ago",
-    refreshed: "Refreshed",
-    noNews: "Nothing new",
-    muted: "Muted for 24 h",
-    bought: "Hunt archived",
-    restored: "Hunt restored",
-    resumed: "Alerts resumed",
-    alreadyActive: "Hunt already active",
-    datesEnded: "Dates over: change them from the page of the hunt",
-    primaryOnly: "Only from the main chat",
-    notFound: "Hunt not found",
-    conflict: "Another program is reading the updates of this bot",
-  },
   errors: {
+    sentTooSoon: "Sent less than 30 s ago",
     huntFailed: (name: string, detail: string): string => `⚠️ <b>${name}</b>: reading failed\n${detail}`,
     telegramUnknown: "Telegram error without a description",
     telegramNotConfigured: "Telegram not configured",
@@ -514,8 +499,6 @@ export const en = {
   },
   telegram: {
     huntHeader: (name: string): string => `🎬 <b>${name}</b>`,
-    archived: (name: string): string => `📦 <b>${name}</b>: hunt archived`,
-    mutedNotice: (name: string, time: string): string => `🔕 <b>${name}</b>: muted until ${time}`,
     sections: {
       freed: "Seats freed",
       created: "New showings",
@@ -541,11 +524,6 @@ export const en = {
       buy: (time: string | null): string => (time === null ? "Buy" : `Buy ${time}`),
       openHall: "Open hall",
       openApp: "Open cinema-watch",
-      refresh: "Refresh now",
-      mute: "Mute for 24 h",
-      bought: "Bought",
-      restore: "Restore",
-      resume: "Resume",
     },
     caption: (title: string, day: string, time: string, room: string, format: string, seats: string): string =>
       `<b>${title}</b>\n${day} ${time}${SEPARATOR}${room}${SEPARATOR}${format}\n${seats}`,
@@ -558,11 +536,6 @@ export const en = {
     test: {
       header: "✅ cinema-watch test",
       body: "The alerts of the hunts will arrive in this chat.",
-    },
-    noNews: {
-      header: "🔄 Nothing new",
-      huntLine: (name: string, showings: number, freeInZone: number): string =>
-        showings === 0 ? `<b>${name}</b>: no showings` : `<b>${name}</b>: ${showings} ${showings === 1 ? "showing" : "showings"}, ${freeInZone} free in the good zone`,
     },
   },
   validation: {

@@ -2,11 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   TELEGRAM_CAPTION_LIMIT,
   TELEGRAM_TEXT_LIMIT,
-  callbackData,
   composeDigest,
-  composeNoNews,
   composeRound,
-  parseCallbackData,
   selectPhotoKeys,
 } from "../src/notify.js";
 import type { ComposeContext, DigestEntry } from "../src/notify.js";
@@ -17,31 +14,6 @@ describe("limits", () => {
   it("match the Telegram API", () => {
     expect(TELEGRAM_TEXT_LIMIT).toBe(4096);
     expect(TELEGRAM_CAPTION_LIMIT).toBe(1024);
-  });
-});
-
-describe("callbackData", () => {
-  it("builds prefixed ids", () => {
-    expect(callbackData("refresh", "abcd1234")).toBe("a:abcd1234");
-    expect(callbackData("mute", "abcd1234")).toBe("m:abcd1234");
-    expect(callbackData("bought", "abcd1234")).toBe("b:abcd1234");
-    expect(callbackData("restore", "abcd1234")).toBe("r:abcd1234");
-    expect(callbackData("resume", "abcd1234")).toBe("u:abcd1234");
-  });
-  it("round-trips", () => {
-    expect(parseCallbackData("a:abcd1234")).toEqual({ action: "refresh", huntId: "abcd1234" });
-    expect(parseCallbackData("m:0z9y8x7w")).toEqual({ action: "mute", huntId: "0z9y8x7w" });
-    expect(parseCallbackData("b:abcd1234")).toEqual({ action: "bought", huntId: "abcd1234" });
-    expect(parseCallbackData("r:abcd1234")).toEqual({ action: "restore", huntId: "abcd1234" });
-    expect(parseCallbackData("u:abcd1234")).toEqual({ action: "resume", huntId: "abcd1234" });
-  });
-  it("rejects invalid input", () => {
-    expect(parseCallbackData("x:abcd1234")).toBeNull();
-    expect(parseCallbackData("a:abcd123")).toBeNull();
-    expect(parseCallbackData("a:abcd12345")).toBeNull();
-    expect(parseCallbackData("a:ABCD1234")).toBeNull();
-    expect(parseCallbackData("abcd1234")).toBeNull();
-    expect(parseCallbackData("")).toBeNull();
   });
 });
 
@@ -177,12 +149,6 @@ function normalize(value: string): string {
   return value.replace(/\p{Zs}/gu, " ");
 }
 
-const REFRESH_ROW = [
-  { text: "Aggiorna ora", callbackData: "a:abcd1234" },
-  { text: "Silenzia 24 h", callbackData: "m:abcd1234" },
-  { text: "Acquistato", callbackData: "b:abcd1234" },
-];
-
 describe("composeRound basics", () => {
   it("returns nothing without events", () => {
     expect(composeRound([], context())).toEqual([]);
@@ -211,7 +177,7 @@ describe("composeRound basics", () => {
         kind: "text",
         chatId: "100",
         text: "🎬 <b>Dune IMAX</b>\n\n<b>Nuovi spettacoli</b>\nmar 15/12 20:30 · Torino Lingotto · Sala 3 · IMAX · 40 liberi, 8 nella zona buona\nMigliori: H 9-11",
-        keyboard: [[{ text: "Acquista", url: "https://cart.example/1" }], REFRESH_ROW],
+        keyboard: [[{ text: "Acquista", url: "https://cart.example/1" }]],
       },
     ]);
   });
@@ -324,11 +290,10 @@ describe("composeRound photos and keyboards", () => {
         { text: "Acquista 20:30", url: "https://cart.example/1" },
         { text: "Acquista 21:00", url: "https://cart.example/2" },
       ],
-      REFRESH_ROW,
     ]);
   });
 
-  it("reduces the last row in extra chats", () => {
+  it("sends the same messages to the extra chats", () => {
     const messages = composeRound([created("k1")], context({ chats: { primary: "100", extra: ["200", "300"] } }));
     expect(messages.map((message) => `${message.kind}:${message.chatId}`)).toEqual([
       "photo:100",
@@ -340,7 +305,6 @@ describe("composeRound photos and keyboards", () => {
     ]);
     expect(texts(messages)[1]?.keyboard).toEqual([
       [{ text: "Acquista", url: "https://cart.example/1" }],
-      [{ text: "Aggiorna ora", callbackData: "a:abcd1234" }],
     ]);
   });
 
@@ -351,19 +315,19 @@ describe("composeRound photos and keyboards", () => {
         kind: "text",
         chatId: "100",
         text: "🎬 <b>Dune IMAX</b>\n\n<b>Nuovi spettacoli</b>\nmar 15/12 20:30 · Torino Lingotto · Sala 3 · IMAX · pianta non disponibile",
-        keyboard: [REFRESH_ROW],
+        keyboard: null,
       },
     ]);
   });
 
-  it("sends only text with a reduced keyboard when films just appeared", () => {
+  it("sends only text, without buttons, when films just appeared", () => {
     const event: HuntEvent = { kind: "movieAppeared", movie: { slug: "tenet", title: "Tenet", poster: null }, theatreSlug: "torino" };
     expect(composeRound([event], context())).toEqual([
       {
         kind: "text",
         chatId: "100",
         text: "🎬 <b>Dune IMAX</b>\n\n<b>Film comparsi</b>\nTenet a Torino Lingotto: da confermare nella pagina della caccia",
-        keyboard: [[{ text: "Aggiorna ora", callbackData: "a:abcd1234" }]],
+        keyboard: null,
       },
     ]);
   });
@@ -385,13 +349,6 @@ describe("composeRound photos and keyboards", () => {
     expect(caption.length).toBeLessThanOrEqual(1024);
     expect(caption).toMatch(/^<b>(&amp;)+<\/b>\nmar 15\/12 20:30 · Sala 3 · IMAX\n40 liberi, 8 nella zona buona$/);
   });
-
-  it("keeps callback data within 64 bytes", () => {
-    const buttons = texts(composeRound([created("k1")], context())).flatMap((message) => message.keyboard?.flat() ?? []);
-    const withData = buttons.filter((button) => button.callbackData !== undefined);
-    expect(withData).toHaveLength(3);
-    for (const button of withData) expect(Buffer.byteLength(button.callbackData ?? "")).toBeLessThanOrEqual(64);
-  });
 });
 
 describe("composeRound hall link", () => {
@@ -400,7 +357,6 @@ describe("composeRound hall link", () => {
     expect(text?.keyboard).toEqual([
       [{ text: "Acquista", url: "https://cart.example/1" }],
       [{ text: "Apri sala", url: "https://cw.example/showings/k1?hunt=abcd1234" }],
-      REFRESH_ROW,
     ]);
     expect(text?.text).not.toContain("Apri sala");
   });
@@ -408,7 +364,7 @@ describe("composeRound hall link", () => {
   it("adds Apri sala to the text when not a button", () => {
     const text = texts(composeRound([created("k1")], context({ publicUrl: "https://cw.example", openAsButton: false })))[0];
     expect(text?.text.endsWith("40 liberi, 8 nella zona buona\nMigliori: H 9-11\n\nApri sala: https://cw.example/showings/k1?hunt=abcd1234")).toBe(true);
-    expect(text?.keyboard).toEqual([[{ text: "Acquista", url: "https://cart.example/1" }], REFRESH_ROW]);
+    expect(text?.keyboard).toEqual([[{ text: "Acquista", url: "https://cart.example/1" }]]);
   });
 
   it("adds no hall link without a public URL", () => {
@@ -470,9 +426,8 @@ describe("telegram style", () => {
     const all = [
       ...messages.map((message) => message.text),
       ...composeDigest(digestEntries()),
-      ...composeNoNews(digestEntries()),
     ];
-    expect(all).toHaveLength(3);
+    expect(all).toHaveLength(2);
     for (const text of all) {
       expect(text).toMatch(/^\p{Extended_Pictographic}/u);
       expect(text.match(/\p{Extended_Pictographic}/gu)).toHaveLength(1);
@@ -504,7 +459,6 @@ describe("composeDigest", () => {
     expect(composeDigest(entries)).toEqual([
       "🗓 Riepilogo delle cacce\n\n<b>Dune IMAX</b>: 3 spettacoli, 2 con posti vicini nella zona buona\nmer 16/12 21:00 · Sala 3 · Migliori: H 9-11 · da 14,90 €\n<b>Senza posti</b>: 1 spettacolo, 0 con posti vicini nella zona buona",
     ]);
-    expect(composeNoNews(entries)[0]).toContain("\nmer 16/12 21:00 · Sala 3 · Migliori: H 9-11 · da 14,90 €\n");
   });
 
   it("uses the singular for one showing", () => {
@@ -531,7 +485,6 @@ describe("composeDigest", () => {
 
   it("returns nothing without hunts", () => {
     expect(composeDigest([])).toEqual([]);
-    expect(composeNoNews([])).toEqual([]);
   });
 
   it("splits at whole lines above the Telegram limit", () => {
@@ -551,36 +504,5 @@ describe("composeDigest", () => {
     expect(lines).toHaveLength(200);
     expect(lines[0]).toBe("<b>Caccia numero 000 con un nome lungo</b>: nessuno spettacolo");
     expect(lines[199]).toBe("<b>Caccia numero 199 con un nome lungo</b>: nessuno spettacolo");
-  });
-});
-
-describe("composeNoNews", () => {
-  it("opens with the no-news header then lists the hunts with free seats in the zone", () => {
-    expect(composeNoNews(digestEntries())).toEqual([
-      "🔄 Nessuna novità\n\n<b>Dune IMAX</b>: 3 spettacoli, 16 liberi nella zona buona\nmar 15/12 20:30 · Sala 3 · Migliori: H 9-11\n<b>Tenet</b>: nessuno spettacolo",
-    ]);
-  });
-
-  it("sums the zone seats and uses the singular", () => {
-    const entries: DigestEntry[] = [
-      {
-        hunt: hunt({ name: "Solo" }),
-        showings: [showing({ seats: seats({ freeInZone: 5 }) }), showing({ key: "k2", seats: seats({ freeInZone: 4 }) })],
-        mutedUntil: null,
-      },
-      { hunt: hunt({ id: "bbbb2222", name: "Uno" }), showings: [showing({ seats: seats({ freeInZone: 0 }) })], mutedUntil: null },
-    ];
-    expect(composeNoNews(entries)).toEqual([
-      "🔄 Nessuna novità\n\n<b>Solo</b>: 2 spettacoli, 9 liberi nella zona buona\nmar 15/12 20:30 · Sala 3 · Migliori: H 9-11\n<b>Uno</b>: 1 spettacolo, 0 liberi nella zona buona\nmar 15/12 20:30 · Sala 3 · Migliori: H 9-11",
-    ]);
-  });
-
-  it("marks muted hunts with the Rome time", () => {
-    const entries: DigestEntry[] = [
-      { hunt: hunt({ name: "Dune IMAX" }), showings: [showing()], mutedUntil: Date.UTC(2026, 11, 15, 19, 30) },
-    ];
-    expect(composeNoNews(entries)).toEqual([
-      "🔄 Nessuna novità\n\n<b>Dune IMAX</b>: 1 spettacolo, 8 liberi nella zona buona · silenziata fino alle 20:30\nmar 15/12 20:30 · Sala 3 · Migliori: H 9-11",
-    ]);
   });
 });
