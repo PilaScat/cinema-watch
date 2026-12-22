@@ -43,6 +43,20 @@ describe("18Tickets cinemas in the web UI", () => {
     expect(movie).toContain("Sala 1");
   });
 
+  it("lists the projections of a film without waiting for their seat maps, and reads one when it is opened", async () => {
+    const { instance } = await createWebApp(harness, { t18Venues: andromedaVenues(harness.now()) });
+    const asked = (): string[] => harness.world.requests.filter((request) => request.includes("18tickets.it"));
+
+    const movie = await (await instance.request("/theatres/t18-roma-andromeda/movies/avengers-doomsday?day=2026-12-16")).text();
+
+    expect(asked()).toHaveLength(1);
+    expect(movie).toContain("Apri pianta");
+    expect(movie).not.toContain("nella zona buona");
+    const preview = await instance.request(`/showings/${SHOWING}/preview?theatre=t18-roma-andromeda`);
+    expect(await preview.text()).toContain("nella zona buona");
+    expect(asked().length).toBeGreaterThan(1);
+  });
+
   it("buys an 18Tickets projection on 18Tickets and lets its posters through the content policy", async () => {
     const response = await request(`/showings/${SHOWING}?theatre=t18-roma-andromeda&movie=avengers-doomsday`);
     const html = await response.text();
