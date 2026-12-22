@@ -101,15 +101,20 @@ interface SavedPictures {
 
 async function savePictures(pictures: Uint8Array[], parent: string): Promise<SavedPictures> {
   if (pictures.length === 0) return { paths: [], remove: () => Promise.resolve() };
-  let folder: string | null = null;
-  const remove = async (): Promise<void> => {
-    if (folder !== null) await rm(folder, { recursive: true, force: true });
-  };
+  let folder: string;
   try {
     folder = await mkdtemp(join(parent, "cinema-watch-halls-"));
-    const paths = pictures.map((_picture, index) => join(folder ?? parent, `hall-${index + 1}.png`));
-    await Promise.all(paths.map((path, index) => writeFile(path, pictures[index] ?? new Uint8Array())));
-    return { paths, remove };
+  } catch {
+    return { paths: null, remove: () => Promise.resolve() };
+  }
+  const remove = () => rm(folder, { recursive: true, force: true });
+  try {
+    const save = async (picture: Uint8Array, index: number): Promise<string> => {
+      const path = join(folder, `hall-${index + 1}.png`);
+      await writeFile(path, picture, { flag: "wx", mode: 0o600 });
+      return path;
+    };
+    return { paths: await Promise.all(pictures.map(save)), remove };
   } catch {
     return { paths: null, remove };
   }
