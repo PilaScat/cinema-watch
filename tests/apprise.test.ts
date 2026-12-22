@@ -150,7 +150,7 @@ describe("reasons", () => {
   });
 
   it("reads the warnings with Windows line endings too", async () => {
-    expect(await reason(failing(1, warning("refused").replace("\n", "\r\n")))).toBe("refused");
+    expect(await reason(failing(1, warning("refused").replaceAll("\n", "\r\n")))).toBe("refused");
   });
 
   it("hides every piece of the address", async () => {
