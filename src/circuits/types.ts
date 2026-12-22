@@ -13,6 +13,7 @@ export interface Circuit {
   chain: Chain;
   programmingSource: string;
   seatsSource: string;
+  daysInOneRead: boolean;
   programmingDays(theatreSlug: string, days: IsoDay[], fresh: boolean): Promise<DayResult[]>;
   programming(theatreSlug: string, fresh: boolean): Promise<Map<IsoDay, Showing[]>>;
   seats(showingKey: string, fresh: boolean): Promise<SeatView>;
