@@ -43,10 +43,10 @@ On Unraid the container is updated from the Docker tab. Data and configuration l
 You need the copy of the data folder made before the update (see [Backup](#backup)).
 
 1. Stop the container.
-2. Put `config.json` and `state.json` from the copy back in place of the current ones.
+2. Put `config.json`, `state.json` and `tickets.json` from the copy back in place of the current ones.
 3. Restart with the tag of the previous image (for example `ghcr.io/pilascat/cinema-watch:v2026.10.15`) instead of `latest`.
 
-Hunts added and settings changed after the copy are lost. `config.json` is at version 5 from v2026.11.1 and at version 6 from the release that brings Apprise: an older app rejects it. Without a copy of the folder, `config.json.bak-v5` put back as `config.json` is enough to go back from version 6.
+Hunts and tickets added and settings changed after the copy are lost. `config.json` is at version 5 from v2026.11.1 and at version 6 from v2026.12.3: an older app rejects it. Without a copy of the folder, `config.json.bak-v5` put back as `config.json` is enough to go back from version 6, without the saved tickets.
 
 ## Backup
 
