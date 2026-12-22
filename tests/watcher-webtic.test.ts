@@ -52,11 +52,11 @@ describe("hunts on a Webtic cinema", () => {
 
     await watcher.tick();
 
-    const photo = harness.world.telegram.find((call) => call.method === "sendPhoto");
-    const summary = harness.world.telegram.find((call) => call.method === "sendMessage");
-    expect(photo?.photos).toBe(1);
+    const photo = harness.world.sent.find((call) => call.pictures > 0);
+    const summary = harness.world.sent.find((call) => call.pictures === 0);
+    expect(photo?.pictures).toBe(1);
     expect(summary?.text).toContain("SALA 1");
-    expect(JSON.stringify(summary?.replyMarkup)).toContain("https://secure.webtic.it/angwt/webtic.aspx?lid=5779&lng=it#/shoppingmode/it/0/5779/1223/51133");
+    expect(summary?.text).toContain("https://secure.webtic.it/angwt/webtic.aspx?lid=5779&amp;lng=it#/shoppingmode/it/0/5779/1223/51133");
     expect(cloudRunRequestsOtherThanUci()).toEqual([]);
     expect(requestsTo(DIRECT)).toHaveLength(4);
     expect(watcher.state().hunts[watcher.config().hunts[0]?.id ?? ""]?.lastRun).toMatchObject({ ok: true, showings: 1 });
@@ -99,7 +99,7 @@ describe("hunts on a Webtic cinema", () => {
       await watcher.tick();
     }
 
-    expect(harness.world.telegram.some((call) => call.text?.includes("Annullati") === true)).toBe(true);
+    expect(harness.world.sent.some((call) => call.text.includes("Annullati") === true)).toBe(true);
   });
 
   it("keeps the Webtic cinema names in the messages when UCI does not answer", async () => {
@@ -114,7 +114,7 @@ describe("hunts on a Webtic cinema", () => {
 
     await watcher.tick();
 
-    expect(harness.world.telegram.find((call) => call.method === "sendMessage")?.text).toContain("Notorious Cascina Merlata");
+    expect(harness.world.sent.find((call) => call.pictures === 0)?.text).toContain("Notorious Cascina Merlata");
   });
 
   it("updates the films of a Webtic cinema in search with the programming read by a hunt", async () => {

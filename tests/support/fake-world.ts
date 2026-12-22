@@ -1,22 +1,23 @@
 import { existsSync, readFileSync } from "node:fs";
 
 export const SPACE_TOKEN = "microservicesToken=guest-token";
+import type { AppriseRunner } from "../../src/apprise.js";
 import { fakeBotToken } from "./tokens.js";
 
 export const FAKE_TOKEN = fakeBotToken(123456789, "f");
 
-export interface TelegramCall {
-  method: string;
-  chatId: string | null;
-  text: string | null;
-  caption: string | null;
-  photos: number;
-  replyMarkup: unknown;
+const ANYONE = "*";
+
+export interface SentCall {
+  address: string;
+  text: string;
+  pictures: number;
 }
 
 export interface FakeWorld {
   fetch: typeof fetch;
-  telegram: TelegramCall[];
+  apprise: AppriseRunner;
+  sent: SentCall[];
   requests: string[];
   webticCalls: string[];
   spaceCalls: string[];
@@ -28,8 +29,9 @@ export interface FakeWorld {
   setOccupancy(localId: number, performanceId: number, json: unknown): void;
   setScheduling(localId: number, json: unknown): void;
   failHost(host: string, status: number): void;
-  pushUpdate(update: unknown): void;
-  conflictOnPoll(on?: boolean): void;
+  refuse(address?: string): void;
+  refusePictures(): void;
+  accept(): void;
   restoreHost(host: string): void;
   latestRelease: string;
 }
@@ -51,25 +53,7 @@ function json(body: unknown, status = 200): Response {
 
 function bodyOf(init: RequestInit | undefined): Record<string, unknown> {
   if (typeof init?.body === "string") return JSON.parse(init.body) as Record<string, unknown>;
-  if (init?.body instanceof FormData) {
-    const fields: Record<string, unknown> = {};
-    for (const [key, value] of init.body.entries()) fields[key] = value;
-    return fields;
-  }
   return {};
-}
-
-function countPhotos(fields: Record<string, unknown>): number {
-  return Object.values(fields).filter((value) => value instanceof Blob).length;
-}
-
-function maybeJson(value: unknown): unknown {
-  if (typeof value !== "string") return value ?? null;
-  try {
-    return JSON.parse(value);
-  } catch {
-    return value;
-  }
 }
 
 export function createFakeWorld(): FakeWorld {
@@ -83,9 +67,9 @@ export function createFakeWorld(): FakeWorld {
     [5851, fixture("webtic-direct/scheduling-5851.json")],
   ]);
   const failing = new Map<string, number>();
-  const telegram: TelegramCall[] = [];
-  const updates: unknown[] = [];
-  let pollConflict = false;
+  const sent: SentCall[] = [];
+  const refused = new Set<string>();
+  let picturesRefused = false;
   const requests: string[] = [];
   const webticCalls: string[] = [];
   const spaceCalls: string[] = [];
@@ -101,10 +85,9 @@ export function createFakeWorld(): FakeWorld {
   ]);
   const spaceProgramming = new Map<string, unknown>([["1028", fixture("space/programming-1028.json")]]);
   let spaceToken = SPACE_TOKEN;
-  let messageId = 1000;
 
   const world: FakeWorld = {
-    telegram,
+    sent,
     requests,
     webticCalls,
     spaceCalls,
@@ -120,9 +103,21 @@ export function createFakeWorld(): FakeWorld {
     setScheduling: (localId, body) => schedulings.set(localId, body),
     failHost: (host, status) => failing.set(host, status),
     restoreHost: (host) => failing.delete(host),
-    pushUpdate: (update) => updates.push(update),
-    conflictOnPoll: (on = true) => {
-      pollConflict = on;
+    refuse: (address = ANYONE) => refused.add(address),
+    refusePictures: () => {
+      picturesRefused = true;
+    },
+    accept: () => {
+      refused.clear();
+      picturesRefused = false;
+    },
+    apprise: ({ args, env, stdin }) => {
+      const address = env["APPRISE_URLS"]?.split("?")[0] ?? "";
+      if (args.includes("-d")) return Promise.resolve({ code: address.startsWith("unknown://") ? 3 : 0, output: "" });
+      const pictures = args.filter((arg) => arg === "-a").length;
+      if (refused.has(ANYONE) || refused.has(address) || (pictures > 0 && picturesRefused)) return Promise.resolve({ code: 1, output: `2026-12-01 10:00:00,000 - WARNING - Failed to send to ${address}: refused` });
+      sent.push({ address, text: stdin, pictures });
+      return Promise.resolve({ code: 0, output: "" });
     },
     fetch: (input, init) => Promise.resolve(respond(input, init)),
   };
@@ -205,32 +200,6 @@ export function createFakeWorld(): FakeWorld {
         if (programming) return json(spaceProgramming.get(programming[1] ?? "") ?? { result: [], responseCode: 0, errorMessage: null });
         if (path === "/booking/Session/1028/58489/seats") return json(fixture("space/seats-1028-58489.json"));
         return new Response("", { status: 404 });
-      }
-
-      if (url.hostname === "api.telegram.org") {
-        const method = url.pathname.split("/").pop() ?? "";
-        if (method === "getUpdates") {
-          if (pollConflict) return json({ ok: false, error_code: 409, description: "Conflict: terminated by other getUpdates request" }, 409);
-          const offset = typeof body.offset === "number" ? body.offset : 0;
-          const pending = updates.filter((update) => (update as { update_id: number }).update_id >= offset);
-          return json({ ok: true, result: pending });
-        }
-        if (method === "getMe") return json({ ok: true, result: { id: 1, is_bot: true, username: "cinema_watch_test_bot" } });
-        if (method === "answerCallbackQuery") {
-          telegram.push({ method, chatId: null, text: typeof body.text === "string" ? body.text : null, caption: null, photos: 0, replyMarkup: null });
-          return json({ ok: true, result: true });
-        }
-        const media = maybeJson(body.media);
-        telegram.push({
-          method,
-          chatId: typeof body.chat_id === "string" || typeof body.chat_id === "number" ? String(body.chat_id) : null,
-          text: typeof body.text === "string" ? body.text : null,
-          caption: typeof body.caption === "string" ? body.caption : Array.isArray(media) ? String((media[0] as { caption?: string }).caption ?? "") : null,
-          photos: countPhotos(body),
-          replyMarkup: maybeJson(body.reply_markup),
-        });
-        messageId += 1;
-        return json({ ok: true, result: method === "sendMediaGroup" ? [{ message_id: messageId }] : { message_id: messageId } });
       }
 
       if (url.hostname === "api.github.com") {

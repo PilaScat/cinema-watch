@@ -8,7 +8,7 @@ import {
   createHunt,
   DEFAULT_SETTINGS,
   defaultConfig,
-  effectiveTelegram,
+  effectiveDestinations,
   exportConfig,
   huntInterval,
   importConfig,
@@ -20,6 +20,7 @@ import {
   issueLines,
   type ParseResult,
 } from "../src/config.js";
+import { telegramAddress } from "../src/apprise-address.js";
 import { copy } from "../src/copy.js";
 import type { AbsoluteZone, Config, Hunt } from "../src/model.js";
 import { createStore, type StoreFs } from "../src/store.js";
@@ -27,6 +28,8 @@ import { fakeBotToken } from "./support/tokens.js";
 
 const TOKEN = fakeBotToken(123456789, "a");
 const OTHER_TOKEN = fakeBotToken(987654321, "b");
+const MINE = telegramAddress(TOKEN, "-100123");
+const THEIRS = telegramAddress(OTHER_TOKEN, "999");
 
 function sequence(values: number[]): () => number {
   let index = 0;
@@ -44,7 +47,7 @@ function sampleHunt(random: () => number = sequence([0.1, 0.3, 0.5, 0.7, 0.9, 0.
 describe("defaults", () => {
   it("exposes the default settings", () => {
     expect(DEFAULT_SETTINGS).toEqual({
-      telegram: { token: null, chatId: null },
+      notifications: [],
       publicUrl: null,
       defaultIntervalMinutes: 5,
       quietHours: null,
@@ -63,7 +66,7 @@ describe("defaults", () => {
 
   it("builds an empty default config with a fresh copy of the settings", () => {
     const config = defaultConfig();
-    expect(config).toEqual({ schemaVersion: 5, settings: DEFAULT_SETTINGS, hunts: [] });
+    expect(config).toEqual({ schemaVersion: 6, settings: DEFAULT_SETTINGS, hunts: [] });
     config.settings.sellableTypes.push("X");
     expect(DEFAULT_SETTINGS.sellableTypes).toEqual(["STANDARD"]);
     expect(defaultConfig().settings.sellableTypes).toEqual(["STANDARD"]);
@@ -117,7 +120,7 @@ describe("createHunt", () => {
         movieAppeared: true,
         digest: true,
       },
-      extraChatIds: [],
+      extraNotifications: [],
     });
     expect(hunt.zone).not.toBe(settings.defaultZone);
   });
@@ -157,45 +160,35 @@ describe("huntInterval", () => {
   });
 });
 
-describe("effectiveTelegram", () => {
-  function configWith(telegram: { token: string | null; chatId: string | null }): Config {
+describe("effectiveDestinations", () => {
+  function configWith(notifications: string[]): Config {
     const config = defaultConfig();
-    config.settings.telegram = telegram;
+    config.settings.notifications = notifications;
     return config;
   }
 
-  it("prefers the values saved in the UI", () => {
-    expect(
-      effectiveTelegram(configWith({ token: TOKEN, chatId: "-100123" }), {
-        TELEGRAM_TOKEN: OTHER_TOKEN,
-        TELEGRAM_CHAT_ID: "999",
-      }),
-    ).toEqual({ token: TOKEN, chatId: "-100123" });
+  it("prefers the addresses saved in the UI, then APPRISE_URLS, then the Telegram variables", () => {
+    const telegram = { TELEGRAM_TOKEN: OTHER_TOKEN, TELEGRAM_CHAT_ID: " 999 " };
+    const both = { ...telegram, APPRISE_URLS: "ntfy://home, ntfy://home gotify://host/key" };
+
+    expect(effectiveDestinations(configWith([MINE]), both)).toEqual({ addresses: [MINE], source: "config" });
+    expect(effectiveDestinations(configWith([]), both)).toEqual({ addresses: ["ntfy://home", "gotify://host/key"], source: "APPRISE_URLS" });
+    expect(effectiveDestinations(configWith([]), telegram)).toEqual({ addresses: [THEIRS], source: "TELEGRAM_TOKEN" });
   });
 
-  it("falls back to the environment only for empty fields", () => {
-    expect(
-      effectiveTelegram(configWith({ token: TOKEN, chatId: null }), {
-        TELEGRAM_TOKEN: OTHER_TOKEN,
-        TELEGRAM_CHAT_ID: "999",
-      }),
-    ).toEqual({ token: TOKEN, chatId: "999" });
-    expect(
-      effectiveTelegram(configWith({ token: null, chatId: null }), { TELEGRAM_TOKEN: OTHER_TOKEN }),
-    ).toEqual({ token: OTHER_TOKEN, chatId: null });
-  });
+  it("has nowhere to send with blank variables or half of the Telegram ones", () => {
+    const nowhere = { addresses: [], source: null };
 
-  it("treats blank values as missing and returns nulls when nothing is set", () => {
-    expect(
-      effectiveTelegram(configWith({ token: "", chatId: " " }), { TELEGRAM_TOKEN: "  ", TELEGRAM_CHAT_ID: "" }),
-    ).toEqual({ token: null, chatId: null });
+    expect(effectiveDestinations(configWith([]), {})).toEqual(nowhere);
+    expect(effectiveDestinations(configWith([]), { APPRISE_URLS: " ", TELEGRAM_TOKEN: "  ", TELEGRAM_CHAT_ID: "999" })).toEqual(nowhere);
+    expect(effectiveDestinations(configWith([]), { TELEGRAM_TOKEN: OTHER_TOKEN })).toEqual(nowhere);
   });
 });
 
 function fullConfig(): Config {
   const config = defaultConfig();
   config.settings = {
-    telegram: { token: TOKEN, chatId: "-100123" },
+    notifications: [MINE],
     publicUrl: "https://cinema.example.com:8080/app",
     defaultIntervalMinutes: 10,
     quietHours: { from: "23:00", to: "07:30" },
@@ -220,7 +213,7 @@ function fullConfig(): Config {
       languages: ["it"],
       formats: ["IMAX"],
       hallZones: { "5116-12": { kind: "absolute", rows: ["H"], seatFrom: 2, seatTo: 9 } },
-      extraChatIds: ["-100456", "@my_channel"],
+      extraNotifications: ["ntfy://friends", "tgram://TOKEN/@my_channel"],
       intervalMinutes: 1440,
       lastSeatsThreshold: 0,
       archivedAt: "2026-10-01T10:00:00.000Z",
@@ -316,12 +309,14 @@ describe("parseConfig invalid", () => {
     ["interval 1441", "hunts[0].intervalMinutes", (c) => void (hunt(c).intervalMinutes = 1441)],
     ["threshold -1", "hunts[0].lastSeatsThreshold", (c) => void (hunt(c).lastSeatsThreshold = -1)],
     ["threshold 501", "hunts[0].lastSeatsThreshold", (c) => void (hunt(c).lastSeatsThreshold = 501)],
-    ["chat id text", "hunts[0].extraChatIds[0]", (c) => void (hunt(c).extraChatIds = ["abc"])],
-    ["chat handle short", "hunts[0].extraChatIds[0]", (c) => void (hunt(c).extraChatIds = ["@abc"])],
+    ["extra address without a service", "hunts[0].extraNotifications[0]", (c) => void (hunt(c).extraNotifications = ["abc"])],
+    ["extra address that reads a file", "hunts[0].extraNotifications[1]", (c) => void (hunt(c).extraNotifications = ["ntfy://a", "ntfy://b?template=/data/config.json"])],
     ["notify flag not boolean", "hunts[0].notify.digest", (c) => void (hunt(c).notify.digest = "yes" as never)],
     ["archivedAt number", "hunts[0].archivedAt", (c) => void (hunt(c).archivedAt = 5 as never)],
-    ["token malformed", "settings.telegram.token", (c) => void (c.settings.telegram.token = "abc")],
-    ["chat id malformed", "settings.telegram.chatId", (c) => void (c.settings.telegram.chatId = "chat")],
+    ["address with a space", "settings.notifications[0]", (c) => void (c.settings.notifications = ["ntfy://a b"])],
+    ["two addresses in one", "settings.notifications[0]", (c) => void (c.settings.notifications = ["ntfy://a,ntfy://b"])],
+    ["address over 500 characters", "settings.notifications[0]", (c) => void (c.settings.notifications = [`ntfy://${"a".repeat(494)}`])],
+    ["21 addresses", "settings.notifications", (c) => void (c.settings.notifications = Array.from({ length: 21 }, (_, index) => `ntfy://topic${index}`))],
     ["publicUrl ftp", "settings.publicUrl", (c) => void (c.settings.publicUrl = "ftp://x.com")],
     ["publicUrl credentials", "settings.publicUrl", (c) => void (c.settings.publicUrl = "https://u:p@x.com")],
     ["publicUrl garbage", "settings.publicUrl", (c) => void (c.settings.publicUrl = "not a url")],
@@ -369,7 +364,7 @@ describe("migration and versions", () => {
   it("treats a missing schemaVersion as version 1 and brings it to the current one", () => {
     const { home, radiusKm, t18Hosts, ...settings } = DEFAULT_SETTINGS;
     const input = { settings, hunts: [] };
-    expect(migrateConfig(input)).toEqual({ schemaVersion: 5, settings: { ...settings, home: null, radiusKm: null, t18Hosts: [] }, hunts: [] });
+    expect(migrateConfig(input)).toEqual({ schemaVersion: 6, settings: { ...settings, home: null, radiusKm: null, t18Hosts: [] }, hunts: [] });
     expect(t18Hosts).toEqual([]);
     expect(input).not.toHaveProperty("schemaVersion");
     expect([home, radiusKm]).toEqual([null, null]);
@@ -381,7 +376,7 @@ describe("migration and versions", () => {
     const result = parseConfig(v1);
     expect(result.ok).toBe(true);
     expect(result.ok ? result.config.settings : null).toEqual({ ...settings, publicUrl: "https://cw.example", home: null, radiusKm: null, t18Hosts });
-    expect(result.ok ? result.config.schemaVersion : null).toBe(5);
+    expect(result.ok ? result.config.schemaVersion : null).toBe(6);
     expect(v1.settings).not.toHaveProperty("home");
     expect([home, radiusKm]).toEqual([null, null]);
   });
@@ -403,7 +398,7 @@ describe("migration and versions", () => {
     const result = parseConfig({ schemaVersion: 2, settings, hunts: [] });
     const outside = parseConfig({ ...defaultConfig(), settings: { ...DEFAULT_SETTINGS, t18Hosts: ["evil.example.com"] } });
 
-    expect(result.ok ? result.config : null).toEqual({ schemaVersion: 5, settings: { ...settings, t18Hosts }, hunts: [] });
+    expect(result.ok ? result.config : null).toEqual({ schemaVersion: 6, settings: { ...settings, t18Hosts }, hunts: [] });
     expect(inItalian(outside)).toEqual({ ok: false, errors: ["settings.t18Hosts[0]: indirizzi del tipo nomecinema.18tickets.it"] });
   });
 
@@ -413,7 +408,7 @@ describe("migration and versions", () => {
 
     expect(dayTimes).toEqual({});
     expect(result.ok ? result.config.hunts[0] : null).toEqual({ ...withoutDayTimes, timeFrom: "19:00", dayTimes: {} });
-    expect(result.ok ? result.config.schemaVersion : null).toBe(5);
+    expect(result.ok ? result.config.schemaVersion : null).toBe(6);
   });
 
   it("keeps the messages in Italian for a version 4 config, and starts a new one in English", () => {
@@ -422,8 +417,30 @@ describe("migration and versions", () => {
     const unknown = parseConfig({ ...defaultConfig(), settings: { ...DEFAULT_SETTINGS, language: "fr" } });
 
     expect(language).toBe("en");
-    expect(migrated.ok ? migrated.config : null).toEqual({ schemaVersion: 5, settings: { ...settings, language: "it" }, hunts: [] });
+    expect(migrated.ok ? migrated.config : null).toEqual({ schemaVersion: 6, settings: { ...settings, language: "it" }, hunts: [] });
     expect(inItalian(unknown)).toEqual({ ok: false, errors: ["settings.language: valore non ammesso"] });
+  });
+
+  it("turns the token and the chats of a version 5 config into addresses", () => {
+    const { notifications, ...settings } = DEFAULT_SETTINGS;
+    const { extraNotifications, ...huntBefore } = sampleHunt();
+    const version5 = (telegram: unknown, extraChatIds: unknown) => ({ schemaVersion: 5, settings: { ...settings, telegram }, hunts: [{ ...huntBefore, extraChatIds }] });
+    const addressesOf = (json: unknown) => {
+      const result = parseConfig(json);
+      return result.ok ? [result.config.settings.notifications, result.config.hunts[0]?.extraNotifications] : result.issues;
+    };
+
+    expect([notifications, extraNotifications]).toEqual([[], []]);
+    expect(parseConfig(version5({ token: TOKEN, chatId: "-100123" }, ["-100456", "@my_channel"]))).toEqual({
+      ok: true,
+      config: {
+        schemaVersion: 6,
+        settings: { ...settings, notifications: [`tgram://${TOKEN}/-100123`] },
+        hunts: [{ ...huntBefore, extraNotifications: [`tgram://${TOKEN}/-100456`, `tgram://${TOKEN}/@my_channel`] }],
+      },
+    });
+    expect(addressesOf(version5({ token: null, chatId: "-100123" }, ["-100456"]))).toEqual([[], []]);
+    expect(addressesOf(version5({ token: TOKEN, chatId: null }, ["-100456"]))).toEqual([[], [`tgram://${TOKEN}/-100456`]]);
   });
 
   it("accepts times of their own on chosen days and refuses empty, malformed or unchosen ones", () => {
@@ -438,7 +455,7 @@ describe("migration and versions", () => {
   });
 
   it("rejects a version newer than the app", () => {
-    expect(inItalian(parseConfig({ ...defaultConfig(), schemaVersion: 6 }))).toEqual({
+    expect(inItalian(parseConfig({ ...defaultConfig(), schemaVersion: 7 }))).toEqual({
       ok: false,
       errors: ["schemaVersion: versione più recente dell'app"],
     });
@@ -475,49 +492,74 @@ describe("home and radius", () => {
 describe("exportConfig and importConfig", () => {
   const LF = String.fromCharCode(10);
 
-  function withToken(token: string | null): Config {
+  const ALL = { addresses: true, wallet: true };
+  const NOTHING = { addresses: false, wallet: false };
+  const WALLET = { issuerId: "3388000000022222222", clientEmail: "cw@example.iam.gserviceaccount.com", privateKey: "-----BEGIN PRIVATE KEY-----\nQUJD\n-----END PRIVATE KEY-----\n" };
+
+  function withSecrets(address: string, wallet: Config["settings"]["wallet"] = null): Config {
     const config = fullConfig();
-    config.settings.telegram.token = token;
+    config.settings.notifications = [address];
+    config.settings.wallet = wallet;
+    hunt(config).extraNotifications = [`${address}5`];
     return config;
   }
 
-  it("exports indented json without the token by default choice", () => {
-    const config = withToken(TOKEN);
-    const text = exportConfig(config, { includeToken: false });
-    expect(text.split(LF)[1]).toBe('  "schemaVersion": 5,');
-    expect(text).not.toContain(TOKEN);
+  it("exports indented json without the addresses and the Google key unless asked, leaving the config as it was", () => {
+    const config = withSecrets(MINE, WALLET);
+    const text = exportConfig(config, NOTHING);
     const parsed = JSON.parse(text) as Config;
-    expect(parsed.settings.telegram).toEqual({ token: null, chatId: "-100123" });
-    expect(parsed.hunts).toEqual(config.hunts);
-    expect(config.settings.telegram.token).toBe(TOKEN);
+
+    expect(text.split(LF)[1]).toBe('  "schemaVersion": 6,');
+    expect(text).not.toContain(TOKEN);
+    expect(text).not.toContain("PRIVATE KEY");
+    expect([parsed.settings.notifications, parsed.settings.wallet, parsed.hunts.map((item) => item.extraNotifications)]).toEqual([[], null, [[], []]]);
+    expect(config).toEqual(withSecrets(MINE, WALLET));
   });
 
-  it("exports the token when asked", () => {
-    const text = exportConfig(withToken(TOKEN), { includeToken: true });
-    expect((JSON.parse(text) as Config).settings.telegram.token).toBe(TOKEN);
+  it("exports only what is asked", () => {
+    const config = withSecrets(MINE, WALLET);
+
+    expect(JSON.parse(exportConfig(config, ALL))).toEqual(config);
+    expect(exportConfig(config, { addresses: false, wallet: true })).toContain("PRIVATE KEY");
+    expect(exportConfig(config, { addresses: false, wallet: true })).not.toContain(TOKEN);
+    expect(exportConfig(config, { addresses: true, wallet: false })).toContain(TOKEN);
+    expect(exportConfig(config, { addresses: true, wallet: false })).not.toContain("PRIVATE KEY");
   });
 
-  it("imports an export and keeps the current token when the file has none", () => {
-    const current = withToken(OTHER_TOKEN);
-    const text = exportConfig(withToken(TOKEN), { includeToken: false });
-    const result = importConfig(current, text);
-    expect(result).toEqual({ ok: true, config: withToken(OTHER_TOKEN) });
+  it("keeps the current addresses and key when the file has none, hunt by hunt", () => {
+    const current = withSecrets(THEIRS, WALLET);
+
+    expect(importConfig(current, exportConfig(withSecrets(MINE), NOTHING))).toEqual({ ok: true, config: current });
   });
 
-  it("keeps the current token when the token key is absent", () => {
-    const raw = JSON.parse(exportConfig(fullConfig(), { includeToken: false })) as Config;
-    delete (raw.settings.telegram as { token?: string | null }).token;
-    const result = importConfig(withToken(OTHER_TOKEN), JSON.stringify(raw));
-    expect(result.ok && result.config.settings.telegram.token).toBe(OTHER_TOKEN);
+  it("keeps the current addresses when the keys are absent, and gives none to a hunt it does not know", () => {
+    const raw = JSON.parse(exportConfig(fullConfig(), NOTHING)) as { settings: Record<string, unknown>; hunts: Array<Record<string, unknown>> };
+    delete raw.settings["notifications"];
+    for (const item of raw.hunts) delete item["extraNotifications"];
+    const [, second] = raw.hunts;
+    if (second) second["id"] = "zzzzzzzz";
+    const result = importConfig(withSecrets(THEIRS), JSON.stringify(raw));
+
+    expect(result.ok && result.config.settings.notifications).toEqual([THEIRS]);
+    expect(result.ok && result.config.hunts.map((item) => item.extraNotifications)).toEqual([[`${THEIRS}5`], []]);
   });
 
-  it("takes the imported token when present", () => {
-    const result = importConfig(withToken(OTHER_TOKEN), exportConfig(withToken(TOKEN), { includeToken: true }));
-    expect(result.ok && result.config.settings.telegram.token).toBe(TOKEN);
+  it("takes the imported addresses when present", () => {
+    const result = importConfig(withSecrets(THEIRS), exportConfig(withSecrets(MINE), ALL));
+
+    expect(result).toEqual({ ok: true, config: withSecrets(MINE) });
+  });
+
+  it("keeps the current addresses when importing a version 5 export without the token", () => {
+    const { notifications: _addresses, ...settings } = DEFAULT_SETTINGS;
+    const version5 = { schemaVersion: 5, settings: { ...settings, telegram: { token: null, chatId: "-100123" } }, hunts: [] };
+    const result = importConfig(withSecrets(THEIRS), JSON.stringify(version5));
+
+    expect(result.ok && result.config.settings.notifications).toEqual([THEIRS]);
   });
 
   it("rejects unknown keys", () => {
-    const raw = JSON.parse(exportConfig(fullConfig(), { includeToken: true })) as Record<string, unknown>;
+    const raw = JSON.parse(exportConfig(fullConfig(), ALL)) as Record<string, unknown>;
     raw["surprise"] = true;
     expect(inItalian(importConfig(defaultConfig(), JSON.stringify(raw)))).toEqual({
       ok: false,
@@ -531,12 +573,12 @@ describe("exportConfig and importConfig", () => {
 
   it("rejects files over 1 MB", () => {
     const padding = " ".repeat(1024 * 1024);
-    const result = importConfig(defaultConfig(), exportConfig(defaultConfig(), { includeToken: true }) + padding);
+    const result = importConfig(defaultConfig(), exportConfig(defaultConfig(), ALL) + padding);
     expect(inItalian(result)).toEqual({ ok: false, errors: ["file oltre 1 MB"] });
   });
 
   it("accepts a file of exactly 1 MB", () => {
-    const text = exportConfig(defaultConfig(), { includeToken: true });
+    const text = exportConfig(defaultConfig(), ALL);
     const padded = text + " ".repeat(1024 * 1024 - Buffer.byteLength(text));
     expect(importConfig(defaultConfig(), padded).ok).toBe(true);
   });
@@ -589,6 +631,42 @@ describe("loadConfig and saveConfig", () => {
   it("loads a file written before schemaVersion existed", async () => {
     await writeFile(join(dir, "config.json"), JSON.stringify({ settings: DEFAULT_SETTINGS, hunts: [] }));
     expect(await loadConfig(createStore(dir))).toEqual(defaultConfig());
+  });
+
+  describe("a file of an older version", () => {
+    const { notifications: _addresses, ...settings } = DEFAULT_SETTINGS;
+    const version5 = JSON.stringify({ schemaVersion: 5, settings: { ...settings, telegram: { token: TOKEN, chatId: "-100123" } }, hunts: [] });
+    const saved = async (): Promise<Config> => JSON.parse(await readFile(join(dir, "config.json"), "utf8")) as Config;
+
+    it("is saved in the current version, keeping one copy of it", async () => {
+      await writeFile(join(dir, "config.json"), version5);
+
+      const first = await loadConfig(createStore(dir));
+      const second = await loadConfig(createStore(dir));
+
+      expect(first.settings.notifications).toEqual([MINE]);
+      expect(second).toEqual(first);
+      expect(await saved()).toEqual(first);
+      expect((await readdir(dir)).sort()).toEqual(["config.json", "config.json.bak-v5"]);
+      expect(await readFile(join(dir, "config.json.bak-v5"), "utf8")).toBe(version5);
+    });
+
+    it("stays as it is when asked not to touch it", async () => {
+      await writeFile(join(dir, "config.json"), version5);
+
+      const config = await loadConfig(createStore(dir), { upgradeFile: false });
+
+      expect(config.settings.notifications).toEqual([MINE]);
+      expect(await readdir(dir)).toEqual(["config.json"]);
+      expect(await readFile(join(dir, "config.json"), "utf8")).toBe(version5);
+    });
+
+    it("is not copied when it is already the current version", async () => {
+      await saveConfig(createStore(dir), fullConfig());
+      await loadConfig(createStore(dir));
+
+      expect(await readdir(dir)).toEqual(["config.json"]);
+    });
   });
 
   it("backs up a corrupt file under the hash of its content and throws a clear ConfigError", async () => {

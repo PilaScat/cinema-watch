@@ -1,18 +1,21 @@
+import { createApprise, type AppriseResult, type AppriseRunner } from "./apprise.js";
+import { labelOf, secretsOf } from "./apprise-address.js";
 import { createTtlCache } from "./cache.js";
 import { createDurationLookup } from "./tickets/duration.js";
 import { createTicketStore, type TicketStore } from "./tickets/store.js";
 import { setMessageLocale } from "./i18n/messages.js";
 import {
   ConfigError,
-  effectiveTelegram,
+  effectiveDestinations,
   exportConfig,
   importConfig,
   loadConfig,
   parseConfig,
   saveConfig,
-  telegramSource,
+  type ConfigIssue,
+  type Destinations,
+  type ExportOptions,
   type ParseResult,
-  type TelegramSource,
 } from "./config.js";
 import { copy } from "./copy.js";
 import { romeNow, romeToday } from "./dates.js";
@@ -24,9 +27,9 @@ import { createGuardedFetch, createHttpClient } from "./http.js";
 import { HUNT_ID } from "./keys.js";
 import { createLogger, redact, type Logger } from "./log.js";
 import { expiredHistoryKeys, prunedState, releaseTag, versionCheckDue } from "./maintenance.js";
-import type { Config, Hunt, HuntEvent, HuntState, OutgoingMessage, SentResult, State } from "./model.js";
+import type { Config, Hunt, HuntEvent, HuntState, RoundMessage, State } from "./model.js";
 import { composeDigest, composeRound, type DigestEntry } from "./notify.js";
-import { photoKeys, renderPhotos } from "./photos.js";
+import { renderPhotos } from "./photos.js";
 import { diffRound, snapshotOf } from "./round.js";
 import { roundEntries } from "./round-log.js";
 import { observeHunt, zoneFor, type HuntObservation, type SeatDetail } from "./runner.js";
@@ -64,7 +67,6 @@ import {
 import { analyzeSeats } from "./seats.js";
 import { huntStateOf, loadState, saveState } from "./state.js";
 import { createStore } from "./store.js";
-import { createTelegram, type Telegram } from "./telegram.js";
 import type { CatalogMovie, Chain, IsoDay, MovieTheatre, Occupancy, PerformanceInfo, Showing, Theatre } from "./types.js";
 import { createUciClient, UCI_API_BASE } from "./uci.js";
 import {
@@ -83,7 +85,6 @@ import {
   nextRunAt,
   MANUAL_REFRESH_MS,
   refreshedRecently,
-  urlButtonsAccepted,
   type Delivery,
 } from "./watcher-rules.js";
 import { loadVenueList, mergeCatalogs, probeVenues, saveVenueList, venuesDue, venuesWithMovie, venueTheatres, type VenueList } from "./venues.js";
@@ -93,7 +94,7 @@ import { createWebticDirectClient, localIdOfSlug, moviesOf, WEBTIC_DIRECT_BASE, 
 const MINUTE = 60_000;
 const CACHE_TTL_MS = MINUTE;
 const PERFORMANCE_TTL_MS = 24 * 60 * MINUTE;
-const DRY_RUN_CHAT = "dry-run";
+const LOG_SECRET_LENGTH = 12;
 const PROGRAMMING_TTL_MS = 10 * MINUTE;
 const CATALOG_TTL_MS = 60 * MINUTE;
 const DEFAULT_TOGETHER = 2;
@@ -102,6 +103,7 @@ const T18_PAGE_INTERVAL_MS = 10_000;
 const T18_COOLDOWN_MS = MINUTE;
 const T18_THEATERS_TTL_MS = 24 * 60 * MINUTE;
 const VENUE_TIMEOUT_MS = 30_000;
+const SENT: Delivery = { delivered: true, errors: [], pictureErrors: [] };
 const RELEASES_URL = "https://api.github.com/repos/PilaScat/cinema-watch/releases/latest";
 
 export interface WatcherOptions {
@@ -113,7 +115,8 @@ export interface WatcherOptions {
   sleep?: (ms: number) => Promise<void>;
   env?: NodeJS.ProcessEnv;
   logSink?: (line: string) => void;
-  outbox?: (messages: OutgoingMessage[], photos: Map<string, Uint8Array>) => Promise<void>;
+  outbox?: (message: RoundMessage, photos: Map<string, Uint8Array>) => Promise<void>;
+  apprise?: AppriseRunner;
 }
 
 export interface RunReport {
@@ -121,6 +124,11 @@ export interface RunReport {
   events: number;
   error: string | null;
   skipped: boolean;
+}
+
+export interface SendOutcome {
+  ok: boolean;
+  problems: string[];
 }
 
 export interface HallView extends SeatDetail {
@@ -154,9 +162,9 @@ export interface Watcher {
   tick(): Promise<void>;
   saveConfig(next: Config): Promise<ParseResult>;
   importConfig(text: string): Promise<ParseResult>;
-  exportConfig(includeToken: boolean): string;
-  sendTest(): Promise<SentResult>;
-  sendPhoto(png: Uint8Array, caption: string): Promise<SentResult>;
+  exportConfig(include: ExportOptions): string;
+  sendTest(): Promise<SendOutcome>;
+  sendTicket(card: Uint8Array, caption: string): Promise<SendOutcome>;
   tickets: TicketStore;
   sendSnapshot(huntId: string): Promise<boolean>;
   services: WatcherServices;
@@ -169,16 +177,12 @@ export interface Watcher {
   confirmHallZone(huntId: string, hallKey: string): Promise<void>;
   close(): Promise<void>;
   summaries(huntIds?: string[]): DigestEntry[];
-  primaryChat(): string | null;
-  botToken(): string | null;
-  telegramConfigured(): boolean;
+  destinations(): Destinations;
   huntById(id: string): Hunt | null;
-  telegramSource(): { token: TelegramSource; chatId: TelegramSource };
   history(key: string): Promise<HistoryPoint[]>;
   events(limit?: number): Promise<EventEntry[]>;
   config(): Config;
   state(): State;
-  telegram: Telegram;
   logger: Logger;
 }
 
@@ -210,14 +214,19 @@ export async function createWatcher(options: WatcherOptions): Promise<Watcher> {
   const env = options.env ?? process.env;
   const store = createStore(options.dataDir);
   const dryRun = options.outbox !== undefined;
-  let config = await loadConfig(store);
+  let config = await loadConfig(store, { upgradeFile: !dryRun });
   setMessageLocale(config.settings.language);
   let state = await loadState(store, now);
   const tickets = createTicketStore(store, now, random);
   let queue: Promise<unknown> = Promise.resolve();
   const knownUnknownTypes = new Set<string>();
-  const telegramSettings = () => effectiveTelegram(config, env);
-  const secrets = () => [telegramSettings().token ?? "", config.settings.wallet?.privateKey ?? ""];
+  const apprise = createApprise(options.apprise ? { run: options.apprise } : {});
+  const destinations = () => effectiveDestinations(config, env);
+  const canSend = () => dryRun || destinations().addresses.length > 0;
+  const secrets = () => {
+    const addresses = new Set([...destinations().addresses, ...config.hunts.flatMap((hunt) => hunt.extraNotifications)]);
+    return [...[...addresses].flatMap((address) => secretsOf(address, LOG_SECRET_LENGTH)), config.settings.wallet?.privateKey ?? ""];
+  };
   const logger = createLogger({
     secrets,
     now,
@@ -242,11 +251,6 @@ export async function createWatcher(options: WatcherOptions): Promise<Watcher> {
     backoffMaxMs: 0,
     retryDelayMs: 0,
     fetch: (input, init) => baseFetch(input, { ...init, signal: init?.signal ? AbortSignal.any([init.signal, probeAbort.signal]) : probeAbort.signal }),
-  });
-  const telegram = createTelegram({
-    token: () => telegramSettings().token,
-    ...(options.fetch ? { fetch: options.fetch } : {}),
-    clock: { now, sleep: options.sleep ?? ((ms) => new Promise((resolve) => setTimeout(resolve, ms))) },
   });
   const clock = { now };
   const caches: LegacyCaches = {
@@ -338,7 +342,7 @@ export async function createWatcher(options: WatcherOptions): Promise<Watcher> {
 
   async function reloadConfig(): Promise<void> {
     try {
-      config = await loadConfig(store, { createIfMissing: false });
+      config = await loadConfig(store, { createIfMissing: false, upgradeFile: !dryRun });
       setMessageLocale(config.settings.language);
     } catch (error) {
       if (!(error instanceof ConfigError)) throw error;
@@ -562,39 +566,28 @@ export async function createWatcher(options: WatcherOptions): Promise<Watcher> {
     return { performance, chain, hall, occupancy, rule, tiers: performance.priceTiers ?? [], analysis: analyzeSeats(hall, occupancy, rule), cartUrl: (movieSlug) => circuit.cartUrl(key, performance, movieSlug) };
   }
 
-  function chatFor(): string | null {
-    return telegramSettings().chatId ?? (dryRun ? DRY_RUN_CHAT : null);
+  async function send(message: RoundMessage, photos: Map<string, Uint8Array>, extra: string[] = []): Promise<Delivery> {
+    if (options.outbox) {
+      await options.outbox(message, photos);
+      return SENT;
+    }
+    const primary = destinations().addresses;
+    const pictures = message.photoKeys.flatMap((key) => photos.get(key) ?? []);
+    return deliveryOf(await apprise.deliver([...new Set([...primary, ...extra])], { text: message.text, pictures }), primary);
   }
 
-  async function send(messages: OutgoingMessage[], photos: Map<string, Uint8Array>): Promise<Delivery> {
-    if (options.outbox) {
-      await options.outbox(messages, photos);
-      return { delivered: true, errors: [] };
-    }
-    const results = await telegram.deliver(messages, photos);
-    return deliveryOf(
-      messages.map((message) => message.chatId),
-      results,
-      chatFor(),
-      copy.errors.telegramUnknown,
-    );
+  async function sendTexts(texts: string[]): Promise<Delivery> {
+    const deliveries: Delivery[] = [];
+    for (const text of texts) deliveries.push(await send({ text, photoKeys: [] }, new Map()));
+    return { delivered: deliveries.every((delivery) => delivery.delivered), errors: deliveries.flatMap((delivery) => delivery.errors), pictureErrors: [] };
   }
 
   async function notify(hunt: Hunt, events: HuntEvent[], observation: HuntObservation): Promise<Delivery> {
-    if (events.length === 0) return { delivered: true, errors: [] };
-    const chatId = chatFor();
-    if (chatId === null) return { delivered: false, errors: [] };
-    const names = await theatreNames();
-    const publicUrl = config.settings.publicUrl;
-    const messages = composeRound(events, {
-      hunt,
-      chats: { primary: chatId, extra: hunt.extraChatIds },
-      publicUrl,
-      openAsButton: urlButtonsAccepted(publicUrl, state.publicUrlCheck),
-      albumSize: config.settings.albumSize,
-      theatreNames: names,
-    });
-    return send(messages, renderPhotos(photoKeys(messages), observation, names));
+    if (events.length > 0 && !canSend()) return { ...SENT, delivered: false };
+    const names = events.length === 0 ? {} : await theatreNames();
+    const message = composeRound(events, { hunt, publicUrl: config.settings.publicUrl, albumSize: config.settings.albumSize, theatreNames: names });
+    if (message === null) return SENT;
+    return send(message, renderPhotos(message.photoKeys, observation, names), hunt.extraNotifications);
   }
 
   async function log(entries: EventEntry[]): Promise<void> {
@@ -612,7 +605,7 @@ export async function createWatcher(options: WatcherOptions): Promise<Watcher> {
     state = { ...state, historyDays };
     const newSeatTypes = observation.unknownSeatTypes.filter((type) => !knownUnknownTypes.has(type));
     newSeatTypes.forEach((type) => knownUnknownTypes.add(type));
-    await log(roundEntries({ hunt, observation, events, at, deliveryErrors: delivery.errors, newSeatTypes, secrets: secrets() }));
+    await log(roundEntries({ hunt, observation, events, at, deliveryErrors: [...delivery.errors, ...delivery.pictureErrors], newSeatTypes, secrets: secrets() }));
   }
 
   async function recordRoundSafely(hunt: Hunt, observation: HuntObservation, events: HuntEvent[], at: number, delivery: Delivery): Promise<string | null> {
@@ -627,12 +620,11 @@ export async function createWatcher(options: WatcherOptions): Promise<Watcher> {
   }
 
   async function warnOnErrors(hunt: Hunt, previous: HuntState, errors: string[], at: number): Promise<string | null> {
-    const chatId = chatFor();
-    if (chatId === null || !errorWarningDue(previous, errors, at, chatId)) return previous.errorNotifiedDay;
+    if (!errorWarningDue(previous, errors, at, canSend())) return previous.errorNotifiedDay;
     logger.warn("hunt errors", { hunt: hunt.id, errors });
     const detail = errors.length > 1 ? `${errors[0] ?? ""} (+${errors.length - 1})` : (errors[0] ?? "");
     const text = copy.errors.huntFailed(escapeHtml(hunt.name), escapeHtml(redact(detail, secrets())));
-    const result = await send([{ kind: "text", chatId, text, keyboard: null }], new Map());
+    const result = await sendTexts([text]);
     return result.delivered ? romeToday(new Date(at)) : previous.errorNotifiedDay;
   }
 
@@ -748,12 +740,10 @@ export async function createWatcher(options: WatcherOptions): Promise<Watcher> {
   }
 
   async function sendDigestIfDue(): Promise<void> {
-    const { chatId, token } = telegramSettings();
     const at = now();
-    if (chatId === null || !digestDue(config, state, at, { chatId, canSend: token !== null || dryRun })) return;
+    if (!digestDue(config, state, at, canSend())) return;
     const day = romeNow(new Date(at)).day;
-    const messages: OutgoingMessage[] = composeDigest(digestEntries(config, state, true)).map((text) => ({ kind: "text", chatId, text, keyboard: null }));
-    const delivery = await send(messages, new Map());
+    const delivery = await sendTexts(composeDigest(digestEntries(config, state, true)));
     if (!delivery.delivered) {
       logger.warn("digest", { errors: delivery.errors });
       return;
@@ -796,21 +786,37 @@ export async function createWatcher(options: WatcherOptions): Promise<Watcher> {
     return reports;
   }
 
-  async function saveValidated(next: unknown): Promise<ParseResult> {
-    const result = parseConfig(next);
-    if (result.ok) await writeConfig(result.config);
+  function addressPlaces(source: Config): Array<{ path: string; address: string }> {
+    const placesIn = (prefix: string, addresses: string[]) => addresses.map((address, index) => ({ path: `${prefix}[${index}]`, address }));
+    return [...placesIn("settings.notifications", source.settings.notifications), ...source.hunts.flatMap((hunt, index) => placesIn(`hunts[${index}].extraNotifications`, hunt.extraNotifications))];
+  }
+
+  async function addressIssues(next: Config): Promise<ConfigIssue[]> {
+    const known = new Set(addressPlaces(config).map((place) => place.address));
+    const added = addressPlaces(next).filter((place) => !known.has(place.address));
+    const addresses = [...new Set(added.map((place) => place.address))];
+    const checks = await apprise.check(addresses);
+    const problems = new Map(addresses.map((address, index) => [address, checks[index]]));
+    return added.flatMap(({ path, address }) => {
+      const check = problems.get(address);
+      return check === "valid" ? [] : [{ path, message: check === "unknown" ? "addressUnknown" : "addressUnchecked" }];
+    });
+  }
+
+  async function writeChecked(result: ParseResult): Promise<ParseResult> {
+    if (!result.ok) return result;
+    const issues = await addressIssues(result.config);
+    if (issues.length > 0) return { ok: false, issues };
+    await writeConfig(result.config);
     return result;
+  }
+
+  async function saveValidated(next: unknown): Promise<ParseResult> {
+    return writeChecked(parseConfig(next));
   }
 
   async function importLocked(text: string): Promise<ParseResult> {
-    const result = importConfig(config, text);
-    if (result.ok) await writeConfig(result.config);
-    return result;
-  }
-
-  async function rememberUrlCheck(url: string, accepted: boolean): Promise<void> {
-    state = { ...state, publicUrlCheck: { url, accepted } };
-    await persistState();
+    return writeChecked(importConfig(config, text));
   }
 
   const manualSendAt = new Map<string, number>();
@@ -822,28 +828,30 @@ export async function createWatcher(options: WatcherOptions): Promise<Watcher> {
     return false;
   }
 
-  async function sendPhotoLocked(png: Uint8Array, caption: string): Promise<SentResult> {
-    const chatId = telegramSettings().chatId;
-    if (chatId === null) return { ok: false, messageIds: [], error: copy.errors.telegramNotConfigured };
-    return telegram.sendPhoto(chatId, png, caption);
+  function outcomeOf(results: AppriseResult[], reasonOf: (result: AppriseResult) => string | null): Array<{ label: string; reason: string | null }> {
+    return results.map((result) => ({ label: labelOf(result.address), reason: reasonOf(result) }));
   }
 
-  async function sendTestLocked(): Promise<SentResult> {
-    if (sentRecently("test")) return { ok: false, messageIds: [], error: copy.errors.sentTooSoon };
-    const chatId = telegramSettings().chatId;
-    if (chatId === null) return { ok: false, messageIds: [], error: copy.errors.telegramNotConfigured };
-    const text = `${copy.telegram.test.header}\n${copy.telegram.test.body}`;
+  function problemsOf(outcomes: Array<{ label: string; reason: string | null }>): string[] {
+    return outcomes.flatMap(({ label, reason }) => (reason === null ? [] : [copy.errors.source(label, reason)]));
+  }
+
+  async function sendTicketLocked(card: Uint8Array, caption: string): Promise<SendOutcome> {
+    const { addresses } = destinations();
+    if (addresses.length === 0) return { ok: false, problems: [copy.errors.noDestination] };
+    const outcomes = outcomeOf(await apprise.deliver(addresses, { text: caption, pictures: [card] }), (result) => result.error ?? result.pictureError);
+    return { ok: outcomes.some((outcome) => outcome.reason === null), problems: problemsOf(outcomes) };
+  }
+
+  async function sendTestLocked(): Promise<SendOutcome> {
+    if (sentRecently("test")) return { ok: false, problems: [copy.errors.sentTooSoon] };
+    const { addresses } = destinations();
+    if (addresses.length === 0) return { ok: false, problems: [copy.errors.noDestination] };
+    const { test, link, links } = copy.messages;
     const publicUrl = config.settings.publicUrl;
-    if (publicUrl === null) return telegram.sendMessage(chatId, text);
-    const openApp = copy.telegram.buttons.openApp;
-    const withButton = await telegram.sendMessage(chatId, text, [[{ text: openApp, url: publicUrl }]], false);
-    if (withButton.ok) {
-      await rememberUrlCheck(publicUrl, true);
-      return withButton;
-    }
-    const withLink = await telegram.sendMessage(chatId, `${text}\n\n${openApp}: ${escapeHtml(publicUrl)}`);
-    if (withLink.ok) await rememberUrlCheck(publicUrl, false);
-    return withLink;
+    const lines = [test.header, test.body, ...(publicUrl === null ? [] : ["", link(links.openApp, escapeHtml(publicUrl))])];
+    const problems = problemsOf(outcomeOf(await apprise.deliver(addresses, { text: lines.join("\n"), pictures: [] }), (result) => result.error));
+    return { ok: problems.length === 0, problems };
   }
 
   async function sendSnapshotLocked(huntId: string): Promise<boolean> {
@@ -888,10 +896,10 @@ export async function createWatcher(options: WatcherOptions): Promise<Watcher> {
     tick: () => exclusive(tickNow),
     saveConfig: (next: Config) => exclusive(() => saveValidated(next)),
     importConfig: (text: string) => exclusive(() => importLocked(text)),
-    exportConfig: (includeToken: boolean) => exportConfig(config, { includeToken }),
+    exportConfig: (include: ExportOptions) => exportConfig(config, include),
     tickets,
     sendTest: () => exclusive(sendTestLocked),
-    sendPhoto: (png: Uint8Array, caption: string) => exclusive(() => sendPhotoLocked(png, caption)),
+    sendTicket: (card: Uint8Array, caption: string) => exclusive(() => sendTicketLocked(card, caption)),
     sendSnapshot: (huntId: string) => exclusive(() => sendSnapshotLocked(huntId)),
     services: {
       theatres,
@@ -911,19 +919,12 @@ export async function createWatcher(options: WatcherOptions): Promise<Watcher> {
     confirmHallZone: (huntId: string, hallKey: string) => exclusive(() => confirmHallZoneLocked(huntId, hallKey)),
     close,
     summaries: (huntIds?: string[]) => digestEntries(config, state, false).filter((entry) => huntIds === undefined || huntIds.includes(entry.hunt.id)),
-    primaryChat: () => telegramSettings().chatId,
-    botToken: () => telegramSettings().token,
-    telegramConfigured: () => {
-      const { token, chatId } = telegramSettings();
-      return token !== null && chatId !== null;
-    },
+    destinations,
     huntById,
-    telegramSource: () => telegramSource(config, env),
     history: (key: string) => history.read(key),
     events: (limit?: number) => eventLog.list(limit),
     config: () => config,
     state: () => state,
-    telegram,
     logger,
   };
 }

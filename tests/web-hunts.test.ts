@@ -4,7 +4,7 @@ import type { Config } from "../src/model.js";
 import { createApp } from "../src/web/app.js";
 import { createStore } from "../src/store.js";
 import { fixture } from "./support/fake-world.js";
-import { createHarness, PRIMARY_CHAT, type Harness } from "./support/harness.js";
+import { createHarness, PRIMARY, type Harness } from "./support/harness.js";
 import { occupancyWithTaken, scriptTags, askingFor } from "./support/web.js";
 
 const publicDir = fileURLToPath(new URL("../src/web/public/", import.meta.url));
@@ -126,7 +126,7 @@ describe("hunt form", () => {
   it("adds a valid hunt and goes back to the list", async () => {
     const { instance, watcher } = await app();
 
-    const response = await instance.request("/hunts", post(huntForm({ name: "Altra caccia", format: ["IMAX", "XL"], weekday: ["5", "6"], languages: "ITA, ENG", extraChats: "-1001234\n@canale_test" })));
+    const response = await instance.request("/hunts", post(huntForm({ name: "Altra caccia", format: ["IMAX", "XL"], weekday: ["5", "6"], languages: "ITA, ENG", destinations: "ntfy://friends\nntfy://family" })));
     const added = watcher.config().hunts.find((hunt) => hunt.name === "Altra caccia");
 
     expect(response.status).toBe(303);
@@ -141,7 +141,7 @@ describe("hunt form", () => {
     expect(added?.together).toBe(3);
     expect(added?.zone).toEqual(watcher.config().settings.defaultZone);
     expect(added?.notify).toMatchObject({ newShowings: true, seatsFreed: true, lastSeats: false, digest: false });
-    expect(added?.extraChatIds).toEqual(["-1001234", "@canale_test"]);
+    expect(added?.extraNotifications).toEqual(["ntfy://friends", "ntfy://family"]);
   });
 
   it("saves times of their own for some days, ignores empty rows and shows them back", async () => {
@@ -349,29 +349,29 @@ describe("hunt form", () => {
     expect(after).not.toContain("Film da confermare");
   });
 
-  it("sends the current situation on Telegram", async () => {
+  it("sends the current situation", async () => {
     const { instance, watcher, huntId } = await app();
     await watcher.tick();
-    harness.world.telegram.length = 0;
+    harness.world.sent.length = 0;
 
     const response = await instance.request(`/hunts/${huntId}/send`, post());
     const page = await (await instance.request(response.headers.get("location") ?? "")).text();
 
     expect(response.status).toBe(303);
     expect(response.headers.get("location")).toBe(`/hunts/${huntId}?sent=ok`);
-    expect(page).toContain("Situazione inviata su Telegram.");
-    expect(harness.world.telegram.map((call) => `${call.method}:${call.chatId}`)).toEqual([`sendPhoto:${PRIMARY_CHAT}`, `sendMessage:${PRIMARY_CHAT}`]);
+    expect(page).toContain("Situazione inviata.");
+    expect(harness.world.sent.map((call) => [call.address, call.pictures])).toEqual([[PRIMARY, 0], [PRIMARY, 1]]);
   });
 
-  it("says when sending on Telegram did not work", async () => {
+  it("says when sending did not work", async () => {
     const { instance, huntId } = await app();
-    harness.world.failHost("api.telegram.org", 500);
+    harness.world.refuse();
 
     const response = await instance.request(`/hunts/${huntId}/send`, post());
     const page = await (await instance.request(response.headers.get("location") ?? "")).text();
 
     expect(response.headers.get("location")).toBe(`/hunts/${huntId}?sent=fail`);
-    expect(page).toContain("Invio su Telegram non riuscito.");
+    expect(page).toContain("Invio non riuscito.");
   });
 
   it("titles the form for a new hunt with the verb of the vocabulary", async () => {

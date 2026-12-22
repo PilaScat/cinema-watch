@@ -14,7 +14,7 @@ afterEach(async () => {
 });
 
 function settingsForm(overrides: Record<string, string> = {}): Array<[string, string]> {
-  return Object.entries({ chatId: "4242", interval: "5", albumSize: "3", threshold: "10", sellableTypes: "Standard", digestTime: "09:00", ...overrides });
+  return Object.entries({ interval: "5", albumSize: "3", threshold: "10", sellableTypes: "Standard", digestTime: "09:00", ...overrides });
 }
 
 describe("settings page", () => {
@@ -70,7 +70,7 @@ describe("settings page", () => {
     expect(response.status).toBe(400);
     expect(html).toContain("hunts[0].name: da 1 a 80 caratteri");
     expect(html).toContain("settings.schema: valore non ammesso");
-    expect(html.indexOf("hunts[0].name")).toBeLessThan(html.indexOf('name="token"'));
+    expect(html.indexOf("hunts[0].name")).toBeLessThan(html.indexOf('name="destinations"'));
   });
 
   it("saves quiet hours and clears them when both ends are empty", async () => {

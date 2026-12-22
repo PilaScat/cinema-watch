@@ -52,7 +52,7 @@ describe("web app", () => {
     const { instance } = await app();
     await instance.request("/settings", {
       method: "POST",
-      body: new URLSearchParams({ token: "", chatId: "4242", publicUrl: "https://cw.example", interval: "5", digestEnabled: "1", digestTime: "20:00", albumSize: "3", threshold: "10", sellableTypes: "STANDARD" }),
+      body: new URLSearchParams({ publicUrl: "https://cw.example", interval: "5", digestEnabled: "1", digestTime: "20:00", albumSize: "3", threshold: "10", sellableTypes: "STANDARD" }),
       headers: { "content-type": "application/x-www-form-urlencoded", origin: "http://localhost" },
     });
 
@@ -71,12 +71,12 @@ describe("web app", () => {
     const { instance } = await app();
 
     const health = await instance.request("/health");
-    const status = (await (await instance.request("/api/status")).json()) as { status: string; activeHunts: number; telegramConfigured: boolean; hunts: Array<{ name: string }> };
+    const status = (await (await instance.request("/api/status")).json()) as { status: string; activeHunts: number; notificationsConfigured: boolean; hunts: Array<{ name: string }> };
 
     expect(await health.json()).toEqual({ status: "ok" });
     expect(status.status).toBe("ok");
     expect(status.activeHunts).toBe(1);
-    expect(status.telegramConfigured).toBe(true);
+    expect(status.notificationsConfigured).toBe(true);
     expect(status.hunts.map((hunt) => hunt.name)).toEqual(["Dune IMAX Verona"]);
   });
 
@@ -155,14 +155,14 @@ describe("web app", () => {
     expect(home.status).toBe(200);
   });
 
-  it("warns on the home page when Telegram is not configured", async () => {
+  it("warns on the home page when there is no destination", async () => {
     const { instance } = await app({
       mutate: (config) => {
-        config.settings.telegram = { token: null, chatId: null };
+        config.settings.notifications = [];
       },
     });
 
-    expect(await (await instance.request("/")).text()).toContain("Telegram non configurato");
+    expect(await (await instance.request("/")).text()).toContain("Nessuna destinazione: gli avvisi restano in attesa.");
   });
 
   it("shows a 404 page for unknown addresses", async () => {

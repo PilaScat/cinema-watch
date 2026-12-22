@@ -8,7 +8,7 @@ import { exportConfig, importConfig, issueLines, parseConfig } from "../src/conf
 import { copy } from "../src/copy.js";
 import type { TicketDraft } from "../src/tickets/model.js";
 import { TOKEN_URL, WALLET_SAVE_URL } from "../src/tickets/wallet.js";
-import { createHarness, PRIMARY_CHAT, type Harness } from "./support/harness.js";
+import { createHarness, PRIMARY, type Harness } from "./support/harness.js";
 import { syntheticTicket, ticketPdf, SYNTHETIC_ORDER } from "./support/ticket-pdf.js";
 import { createWebApp, ORIGIN, post } from "./support/web.js";
 
@@ -139,31 +139,43 @@ describe("tickets page", () => {
     expect((await instance.request("/tickets/NOPE/card.png")).status).toBe(404);
   });
 
-  it("sends the card to the main chat after a confirmation, and deletes a ticket", async () => {
+  it("sends the card to the main destinations after a confirmation, and deletes a ticket", async () => {
     const { instance, watcher } = await createWebApp(harness);
     const [ticket] = await watcher.tickets.add([draft]);
     const page = await (await instance.request("/tickets")).text();
 
-    const sent = await instance.request(`/tickets/${ticket?.id}/telegram`, post());
+    const sent = await instance.request(`/tickets/${ticket?.id}/send`, post());
     const deleted = await instance.request(`/tickets/${ticket?.id}/delete`, post());
 
-    expect(page).toMatch(/data-confirm="Conferma: la card porta il codice d(&#39;|')ingresso"/);
+    expect(page).toMatch(/data-confirm="Conferma: la card col codice d(&#39;|')ingresso va a Telegram"/);
     expect(sent.headers.get("location")).toBe("/tickets?sent=ok");
-    expect(harness.world.telegram.map((call) => [call.method, call.chatId, call.photos])).toEqual([["sendPhoto", PRIMARY_CHAT, 1]]);
-    expect(harness.world.telegram[0]?.caption).toContain("<b>Dune: Parte Tre</b>");
+    expect(harness.world.sent.map((call) => [call.address, call.pictures])).toEqual([[PRIMARY, 0], [PRIMARY, 1]]);
+    expect(harness.world.sent[0]?.text).toContain("<b>Dune: Parte Tre</b>");
     expect(deleted.headers.get("location")).toBe("/tickets?deleted=1");
     expect(await watcher.tickets.list()).toEqual([]);
-    expect((await instance.request(`/tickets/${ticket?.id}/telegram`, post())).status).toBe(404);
+    expect((await instance.request(`/tickets/${ticket?.id}/send`, post())).status).toBe(404);
   });
 
-  it("says when Telegram is not set up instead of sending", async () => {
-    const { instance, watcher } = await createWebApp(harness, { mutate: (config) => (config.settings.telegram = { token: null, chatId: null }) });
+  it("says it failed when the text arrives without the card", async () => {
+    const { instance, watcher } = await createWebApp(harness);
+    const [ticket] = await watcher.tickets.add([draft]);
+    harness.world.refusePictures();
+
+    const sent = await instance.request(`/tickets/${ticket?.id}/send`, post());
+
+    expect(harness.world.sent.map((call) => call.pictures)).toEqual([0]);
+    expect(sent.headers.get("location")).toBe("/tickets?sent=fail");
+  });
+
+  it("offers to send only with a destination, and says when it did not work", async () => {
+    const { instance, watcher } = await createWebApp(harness, { mutate: (config) => (config.settings.notifications = []) });
     const [ticket] = await watcher.tickets.add([draft]);
 
-    const sent = await instance.request(`/tickets/${ticket?.id}/telegram`, post());
+    const sent = await instance.request(`/tickets/${ticket?.id}/send`, post());
 
+    expect(await (await instance.request("/tickets")).text()).not.toContain(`/tickets/${ticket?.id}/send`);
     expect(sent.headers.get("location")).toBe("/tickets?sent=fail");
-    expect(await (await instance.request("/tickets?sent=fail")).text()).toContain("Invio su Telegram non riuscito.");
+    expect(await (await instance.request("/tickets?sent=fail")).text()).toContain("Invio della card non riuscito.");
   });
 });
 
@@ -193,7 +205,7 @@ describe("Google Wallet from the tickets page", () => {
     const groups = page.slice(page.indexOf(`/tickets/${ticket?.id}/card.png" alt=`)).split('<div class="flex flex-wrap items-center gap-2">').slice(1, 3);
     expect(groups.map((group) => [...(group.split("</div>")[0] ?? "").matchAll(/<span[^>]*>([^<]+)<\/span>/g)].map((match) => match[1]))).toEqual([
       ["Aggiungi a Google Wallet", "Copia il link di Wallet", "Condividi il link di Wallet"],
-      ["Scarica immagine", "Condividi", "Invia su Telegram", "Elimina"],
+      ["Scarica immagine", "Condividi", "Invia", "Elimina"],
     ]);
     expect(page).toContain(`<form method="post" action="/tickets/${ticket?.id}/delete" class="inline ml-auto">`);
     expect(link.headers.get("cache-control")).toBe("private, no-store");
@@ -231,7 +243,7 @@ describe("Google Wallet from the tickets page", () => {
 });
 
 describe("Google Wallet credentials", () => {
-  const settingsForm = (overrides: Record<string, string> = {}): Record<string, string> => ({ token: "", chatId: PRIMARY_CHAT, publicUrl: "", interval: "5", quietFrom: "", quietTo: "", digestEnabled: "1", digestTime: "20:00", albumSize: "3", threshold: "10", sellableTypes: "STANDARD", zoneFrom: "", zoneTo: "", zoneCenter: "", ...overrides });
+  const settingsForm = (overrides: Record<string, string> = {}): Record<string, string> => ({ publicUrl: "", interval: "5", quietFrom: "", quietTo: "", digestEnabled: "1", digestTime: "20:00", albumSize: "3", threshold: "10", sellableTypes: "STANDARD", zoneFrom: "", zoneTo: "", zoneCenter: "", ...overrides });
   const keyFile = JSON.stringify({ type: "service_account", client_email: wallet.clientEmail, private_key: wallet.privateKey });
 
   it("are read from the JSON file of the key, kept when the field stays empty and never written in the page", async () => {
@@ -273,14 +285,14 @@ describe("Google Wallet credentials", () => {
     const { config } = await createWebApp(harness, { mutate: (settings) => (settings.settings.wallet = wallet) });
     const { wallet: dropped, ...oldSettings } = config.settings;
 
-    const exported = exportConfig(config, { includeToken: false });
+    const exported = exportConfig(config, { addresses: false, wallet: false });
     const imported = importConfig(config, exported);
     const migrated = parseConfig({ ...config, schemaVersion: 4, settings: oldSettings });
     const badKey = parseConfig({ ...config, settings: { ...config.settings, wallet: { ...wallet, privateKey: "nope" } } });
 
     expect(dropped).toEqual(wallet);
     expect(exported).not.toContain("PRIVATE KEY");
-    expect(exportConfig(config, { includeToken: true })).toContain("PRIVATE KEY");
+    expect(exportConfig(config, { addresses: false, wallet: true })).toContain("PRIVATE KEY");
     expect(imported.ok ? imported.config.settings.wallet : null).toEqual(wallet);
     expect(migrated.ok ? migrated.config.settings.wallet : "failed").toBeNull();
     expect(badKey.ok ? [] : issueLines(badKey.issues, copy.validation)).toEqual(["settings.wallet.privateKey: chiave privata in formato PEM"]);

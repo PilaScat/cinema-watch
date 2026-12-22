@@ -1,9 +1,14 @@
+import { createHash } from "node:crypto";
+
 const ADDRESS = /^[a-z0-9]{1,32}:\/\/[^\s\p{Cc}]+$/iu;
 const ADDRESS_START = /(?<![a-z0-9])[a-z0-9]{1,32}:\/\//gi;
 const SEPARATOR = /[\s,;]/;
+const SEGMENTS = /[/?&;]/;
 const PIECES = /[/?&;=@:,#]/;
 const MIN_SECRET_LENGTH = 4;
 const TELEGRAM = "tgram";
+const TAIL_LENGTH = 4;
+const ID_LENGTH = 12;
 
 const FILE_PARAMETERS = new Set(["template", "keyfile", "subfile", "pgppub", "pgpprv"]);
 const DEFAULTS = { overflow: "split", cto: "10", rto: "30", retry: "2", wait: "10" };
@@ -34,6 +39,19 @@ export function schemeOf(address: string): string {
 
 export function isTelegram(address: string): boolean {
   return schemeOf(address) === TELEGRAM;
+}
+
+export function serviceOf(address: string): string {
+  return isTelegram(address) ? "Telegram" : schemeOf(address);
+}
+
+export function labelOf(address: string): string {
+  const target = (address.slice(address.indexOf("://") + 3).split("?")[0] ?? "").replace(/\/$/, "");
+  return `${serviceOf(address)} …${target.slice(-Math.min(TAIL_LENGTH, Math.ceil(target.length / 2)))}`;
+}
+
+export function addressId(address: string): string {
+  return createHash("sha256").update(address).digest("hex").slice(0, ID_LENGTH);
 }
 
 export function telegramAddress(token: string, chatId: string): string {
@@ -69,10 +87,10 @@ export function withDefaults(address: string): string {
   return `${address}${address.includes("?") ? "&" : "?"}${parameters.join("&")}`;
 }
 
-export function secretsOf(address: string): string[] {
+export function secretsOf(address: string, minLength = MIN_SECRET_LENGTH): string[] {
   const rest = address.slice(address.indexOf("://") + 3);
-  const written = [address, rest, ...rest.split(PIECES)];
+  const written = [address, rest, ...rest.split(SEGMENTS), ...rest.split(PIECES)];
   const variants = written.flatMap((piece) => [piece, decoded(piece), encodeURIComponent(decoded(piece))]);
-  const secrets = new Set(variants.flatMap((piece) => [piece, piece.toLowerCase()]).filter((piece) => piece.length >= MIN_SECRET_LENGTH));
+  const secrets = new Set(variants.flatMap((piece) => [piece, piece.toLowerCase()]).filter((piece) => piece.length >= minLength));
   return [...secrets].sort((a, b) => b.length - a.length);
 }

@@ -1,6 +1,7 @@
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { telegramAddress } from "../../src/apprise-address.js";
 import { createHunt, defaultConfig, saveConfig } from "../../src/config.js";
 import type { Config, Hunt } from "../../src/model.js";
 import { createStore } from "../../src/store.js";
@@ -12,7 +13,7 @@ import { moviesOf, parseScheduling, parseVenueCandidates } from "../../src/webti
 import { createFakeWorld, textFixture, FAKE_TOKEN, fixture, type FakeWorld } from "./fake-world.js";
 
 export const MINUTE = 60_000;
-export const PRIMARY_CHAT = "4242";
+export const PRIMARY = telegramAddress(FAKE_TOKEN, "4242");
 
 export interface Harness {
   dataDir: string;
@@ -81,7 +82,7 @@ export async function createHarness(start = Date.parse("2026-12-01T10:00:00Z")):
     },
     async seed(mutate = () => undefined, options = {}) {
       const config = defaultConfig();
-      config.settings.telegram = { token: FAKE_TOKEN, chatId: PRIMARY_CHAT };
+      config.settings.notifications = [PRIMARY];
       config.settings.language = "it";
       config.hunts.push(duneHunt(config));
       mutate(config);
@@ -100,6 +101,7 @@ export async function createHarness(start = Date.parse("2026-12-01T10:00:00Z")):
         env: options.env ?? {},
         dataDir,
         fetch: world.fetch,
+        apprise: world.apprise,
         now: () => clock,
         random: () => 0,
         sleep,

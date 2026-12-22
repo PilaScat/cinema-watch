@@ -13,13 +13,12 @@ const MAX_PROCESSES = 4;
 const MAX_OUTPUT_LENGTH = 64 * 1024;
 const MAX_REASON_LENGTH = 300;
 const EXIT_SENT = 0;
-const EXIT_NOTHING_VALID = 3;
 const EXIT_TIMEOUT = 5;
 const WARNING_LINE = /^\S+ \S+ - WARNING - (.+)$/;
 const UNPARSEABLE = / - ERROR - Unparseable /;
 
 const SEND_ARGS = ["-i", "html", "-v", "-SM", "memory", "-SL", String(SERVICE_LIMIT_SECONDS)];
-const CHECK_ARGS = ["-d", "-b", "check", "-v", "-SM", "memory"];
+const CHECK_ARGS = ["-d", "-b", "check", "-SM", "memory"];
 
 export interface ProcessCall {
   args: string[];
@@ -45,9 +44,11 @@ export interface AppriseResult {
   pictureError: string | null;
 }
 
+export type AddressCheck = "valid" | "unknown" | "unavailable";
+
 export interface Apprise {
   deliver(addresses: string[], message: AppriseMessage): Promise<AppriseResult[]>;
-  check(address: string): Promise<string | null>;
+  check(addresses: string[]): Promise<AddressCheck[]>;
 }
 
 export function runProcess(command: string, call: ProcessCall, limitMs: number): Promise<ProcessResult> {
@@ -80,7 +81,7 @@ function failureOf({ code, output }: ProcessResult, address: string): string | n
     .flatMap((line) => WARNING_LINE.exec(line.trim())?.[1] ?? [])
     .at(-1);
   if (reason !== undefined) return redact(reason, secretsOf(address)).slice(0, MAX_REASON_LENGTH);
-  return code === EXIT_NOTHING_VALID || UNPARSEABLE.test(output) ? copy.errors.addressInvalid : copy.errors.sendUnknown;
+  return UNPARSEABLE.test(output) ? copy.errors.addressInvalid : copy.errors.sendUnknown;
 }
 
 async function inParallel<T, R>(items: T[], limit: number, job: (item: T) => Promise<R>): Promise<R[]> {
@@ -142,8 +143,15 @@ export function createApprise(options: { run?: AppriseRunner; temporaryFolder?: 
     }
   }
 
-  return {
-    deliver,
-    check: (address) => attempt(address, CHECK_ARGS, ""),
-  };
+  async function checkOne(address: string): Promise<AddressCheck> {
+    try {
+      const { code } = await run({ args: CHECK_ARGS, env: environment(address), stdin: "" });
+      if (code === null) return "unavailable";
+      return code === EXIT_SENT ? "valid" : "unknown";
+    } catch {
+      return "unavailable";
+    }
+  }
+
+  return { deliver, check: (addresses) => inParallel(addresses, MAX_PROCESSES, checkOne) };
 }

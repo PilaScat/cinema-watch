@@ -2,6 +2,7 @@ import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { telegramAddress } from "../src/apprise-address.js";
 import { createHunt, defaultConfig, saveConfig } from "../src/config.js";
 import type { Config, Hunt } from "../src/model.js";
 import { createStore } from "../src/store.js";
@@ -12,7 +13,7 @@ import { createWatcher } from "../src/watcher.js";
 import { createFakeWorld, FAKE_TOKEN, fixture, type FakeWorld } from "./support/fake-world.js";
 
 const MINUTE = 60_000;
-const PRIMARY_CHAT = "4242";
+const PRIMARY = telegramAddress(FAKE_TOKEN, "4242");
 
 let dataDir: string;
 let world: FakeWorld;
@@ -47,7 +48,7 @@ function duneHunt(config: Config, overrides: Partial<Hunt> = {}): Hunt {
 
 async function seed(mutate: (config: Config) => void = () => undefined): Promise<Config> {
   const config = defaultConfig();
-  config.settings.telegram = { token: FAKE_TOKEN, chatId: PRIMARY_CHAT };
+  config.settings.notifications = [PRIMARY];
   config.settings.language = "it";
   config.hunts.push(duneHunt(config));
   mutate(config);
@@ -63,6 +64,7 @@ async function watcher(extra: Partial<Parameters<typeof createWatcher>[0]> = {})
   return createWatcher({
     dataDir,
     fetch: world.fetch,
+    apprise: world.apprise,
     now: () => clock,
     random: () => 0,
     sleep: (ms) => {
@@ -84,7 +86,7 @@ function cinemaRequests() {
 }
 
 function sent() {
-  return world.telegram.map((call) => `${call.method}:${call.chatId ?? ""}:${call.photos}`);
+  return world.sent.map((call) => `${call.address}:${call.pictures}`);
 }
 
 describe("watcher", () => {
@@ -97,8 +99,8 @@ describe("watcher", () => {
     clock += 5 * MINUTE;
     await subject.tick();
 
-    expect(afterFirst).toEqual([`sendPhoto:${PRIMARY_CHAT}:1`, `sendMessage:${PRIMARY_CHAT}:0`]);
-    expect(world.telegram[1]?.text).toContain("20:30");
+    expect(afterFirst).toEqual([`${PRIMARY}:0`, `${PRIMARY}:1`]);
+    expect(world.sent[0]?.text).toContain("20:30");
     expect(sent()).toEqual(afterFirst);
   });
 
@@ -117,8 +119,8 @@ describe("watcher", () => {
     await subject.tick();
 
     expect(afterEmpty).toEqual([]);
-    expect(sent()).toEqual([`sendPhoto:${PRIMARY_CHAT}:1`, `sendMessage:${PRIMARY_CHAT}:0`]);
-    expect(world.telegram[1]?.text).toContain("20:30");
+    expect(sent()).toEqual([`${PRIMARY}:0`, `${PRIMARY}:1`]);
+    expect(world.sent[0]?.text).toContain("20:30");
   });
 
   it("stays quiet about a day that enters a rolling window with showings already on sale", async () => {
@@ -141,15 +143,15 @@ describe("watcher", () => {
     await seed();
     const subject = await watcher();
     await subject.tick();
-    world.telegram.length = 0;
+    world.sent.length = 0;
 
     world.setOccupancy(5116, 575978, withoutSeats(fixture("webtic-direct/occupancy-5116-575978.json"), ["H/9", "H/10", "H/11"]));
     clock += 6 * MINUTE;
     await subject.tick();
 
-    expect(sent()).toEqual([`sendPhoto:${PRIMARY_CHAT}:1`, `sendMessage:${PRIMARY_CHAT}:0`]);
-    expect(world.telegram[1]?.text).toContain("Posti liberati");
-    expect(world.telegram[1]?.text).toContain("H 9-11");
+    expect(sent()).toEqual([`${PRIMARY}:0`, `${PRIMARY}:1`]);
+    expect(world.sent[0]?.text).toContain("Posti liberati");
+    expect(world.sent[0]?.text).toContain("H 9-11");
   });
 
   it("skips scheduled rounds in the quiet hours but still runs a manual refresh", async () => {
@@ -164,7 +166,7 @@ describe("watcher", () => {
     await subject.runNow();
 
     expect(scheduledRequests).toBe(0);
-    expect(sent()).toEqual([`sendPhoto:${PRIMARY_CHAT}:1`, `sendMessage:${PRIMARY_CHAT}:0`]);
+    expect(sent()).toEqual([`${PRIMARY}:0`, `${PRIMARY}:1`]);
   });
 
   it("refreshes a hunt by hand at most once every 30 seconds", async () => {
@@ -240,7 +242,7 @@ describe("watcher", () => {
 
     expect(whileMuted).toEqual([]);
     expect(knownWhileMuted).toEqual(["5116-575978"]);
-    expect(world.telegram.at(-1)?.text).toContain("Posti liberati");
+    expect(world.sent[0]?.text).toContain("Posti liberati");
   });
 
   it("archives a hunt marked as bought and stops running it", async () => {
@@ -276,7 +278,7 @@ describe("watcher", () => {
       await subject.tick();
       clock += 10 * MINUTE;
     }
-    const sameDay = world.telegram.map((call) => call.text ?? "");
+    const sameDay = world.sent.map((call) => call.text);
     clock = Date.parse("2026-12-02T10:00:00Z");
     await subject.tick();
 
@@ -285,7 +287,7 @@ describe("watcher", () => {
     expect(sameDay[0]).toContain("lettura non riuscita");
     expect(sameDay[0]).toContain("UCI: risposta 500");
     expect(sameDay[0]).not.toContain("Status");
-    expect(world.telegram).toHaveLength(2);
+    expect(world.sent).toHaveLength(2);
     expect(subject.state().hunts[huntId]?.lastRun?.ok).toBe(false);
   });
 
@@ -301,7 +303,7 @@ describe("watcher", () => {
       clock += 10 * MINUTE;
     }
 
-    expect(world.telegram).toEqual([]);
+    expect(world.sent).toEqual([]);
     expect(subject.state().hunts[huntId]?.errorSince).toBe(start);
     expect(subject.state().hunts[huntId]?.lastRun?.error).toContain("UCI: risposta 502");
   });
@@ -317,14 +319,14 @@ describe("watcher", () => {
     clock += 30 * MINUTE;
     await subject.tick();
 
-    expect(world.telegram).toEqual([]);
+    expect(world.sent).toEqual([]);
     expect(subject.state().hunts[huntId]?.lastRun?.ok).toBe(false);
   });
 
-  it("does not try the daily summary again and again while Telegram is not configured", async () => {
+  it("does not try the daily summary again and again while there is no destination", async () => {
     const logged: string[] = [];
     await seed((config) => {
-      config.settings.telegram = { token: null, chatId: PRIMARY_CHAT };
+      config.settings.notifications = [];
     });
     clock = Date.parse("2026-12-01T19:30:00Z");
     const subject = await watcher({ logSink: (line) => logged.push(line) });
@@ -342,20 +344,14 @@ describe("watcher", () => {
       config.settings.digest = { enabled: true, time: "23:59" };
     });
     clock = Date.parse("2026-12-01T22:59:50Z");
-    let throttled = false;
-    const slow: typeof world.fetch = (input, init) => {
-      const body = typeof init?.body === "string" ? init.body : "";
-      if (!throttled && body.includes("Riepilogo")) {
-        throttled = true;
-        return Promise.resolve(new Response(JSON.stringify({ ok: false, error_code: 429, description: "Too Many Requests", parameters: { retry_after: 20 } }), { status: 429 }));
-      }
-      return world.fetch(input, init);
+    const slow: typeof world.apprise = (call) => {
+      if (call.stdin.includes("Riepilogo")) clock += 20_000;
+      return world.apprise(call);
     };
-    const subject = await watcher({ fetch: slow });
+    const subject = await watcher({ apprise: slow });
 
     await subject.tick();
 
-    expect(throttled).toBe(true);
     expect(clock).toBeGreaterThan(Date.parse("2026-12-01T23:00:00Z"));
     expect(subject.state().lastDigestDate).toBe("2026-12-01");
   });
@@ -365,7 +361,7 @@ describe("watcher", () => {
     clock = Date.parse("2026-12-01T18:50:00Z");
     const subject = await watcher();
     await subject.tick();
-    const digests = () => world.telegram.filter((call) => call.text?.includes("Riepilogo delle cacce")).length;
+    const digests = () => world.sent.filter((call) => call.text.includes("Riepilogo delle cacce")).length;
     const before = digests();
 
     clock = Date.parse("2026-12-01T19:20:00Z");
@@ -375,7 +371,7 @@ describe("watcher", () => {
 
     expect(before).toBe(0);
     expect(digests()).toBe(1);
-    expect(world.telegram.find((call) => call.text?.includes("Riepilogo delle cacce"))?.text).toContain("Dune IMAX Verona");
+    expect(world.sent.find((call) => call.text.includes("Riepilogo delle cacce"))?.text).toContain("Dune IMAX Verona");
   });
 
   it("logs rounds and alerts, and records the hall trend only when it changes", async () => {
@@ -453,36 +449,36 @@ describe("watcher", () => {
 
   it("hands messages and halls to an outbox instead of Telegram in a dry run", async () => {
     await seed();
-    const outbox: Array<{ kinds: string[]; photos: number }> = [];
+    const outbox: Array<{ photoKeys: string[]; photos: string[] }> = [];
     const subject = await watcher({
-      outbox: (messages, photos) => {
-        outbox.push({ kinds: messages.map((message) => message.kind), photos: photos.size });
+      outbox: (message, photos) => {
+        outbox.push({ photoKeys: message.photoKeys, photos: [...photos.keys()] });
         return Promise.resolve();
       },
     });
 
     await subject.tick();
 
-    expect(world.telegram).toEqual([]);
-    expect(outbox).toEqual([{ kinds: ["photo", "text"], photos: 1 }]);
+    expect(world.sent).toEqual([]);
+    expect(outbox).toEqual([{ photoKeys: ["5116-575978"], photos: ["5116-575978"] }]);
   });
 
-  it("keeps the alerts for later while Telegram is not configured", async () => {
+  it("keeps the alerts for later while there is no destination", async () => {
     const config = await seed((draft) => {
-      draft.settings.telegram = { token: null, chatId: null };
+      draft.settings.notifications = [];
     });
     const huntId = config.hunts[0]?.id ?? "";
     const subject = await watcher();
 
     await subject.tick();
     const lastRun = subject.state().hunts[huntId]?.lastRun;
-    config.settings.telegram = { token: FAKE_TOKEN, chatId: PRIMARY_CHAT };
+    config.settings.notifications = [PRIMARY];
     await saveConfig(createStore(dataDir), config);
     clock += 6 * MINUTE;
     await subject.tick();
 
     expect(lastRun?.at).toBe(Date.parse("2026-12-01T10:00:00Z"));
-    expect(sent()).toEqual([`sendPhoto:${PRIMARY_CHAT}:1`, `sendMessage:${PRIMARY_CHAT}:0`]);
+    expect(sent()).toEqual([`${PRIMARY}:0`, `${PRIMARY}:1`]);
   });
 
   it("starts over from a corrupt state file and keeps a copy of it", async () => {
@@ -494,7 +490,7 @@ describe("watcher", () => {
     await subject.tick();
 
     expect((await readdir(dataDir)).some((name) => name.startsWith("state.json.bak-"))).toBe(true);
-    expect(sent()).toEqual([`sendPhoto:${PRIMARY_CHAT}:1`, `sendMessage:${PRIMARY_CHAT}:0`]);
+    expect(sent()).toEqual([`${PRIMARY}:0`, `${PRIMARY}:1`]);
   });
 
   it("still announces a new showing as text when the seat map cannot be read", async () => {
@@ -503,52 +499,38 @@ describe("watcher", () => {
     const subject = await watcher();
 
     await subject.tick();
-    const announcement = world.telegram.find((call) => call.text?.includes("Nuovi spettacoli"));
+    const announcement = world.sent.find((call) => call.text.includes("Nuovi spettacoli"));
 
-    expect(world.telegram.filter((call) => call.photos > 0)).toEqual([]);
+    expect(world.sent.filter((call) => call.pictures > 0)).toEqual([]);
     expect(announcement?.text).toContain("pianta non disponibile");
   });
 
-  it("writes to the extra chats of a hunt too", async () => {
+  it("writes to the extra destinations of a hunt too, once each", async () => {
     await seed((config) => {
       const hunt = config.hunts[0];
-      if (hunt) hunt.extraChatIds = ["-1001234"];
+      if (hunt) hunt.extraNotifications = ["ntfy://friends", PRIMARY];
     });
     const subject = await watcher();
 
     await subject.tick();
 
-    expect(sent()).toEqual([
-      `sendPhoto:${PRIMARY_CHAT}:1`,
-      `sendMessage:${PRIMARY_CHAT}:0`,
-      "sendPhoto:-1001234:1",
-      "sendMessage:-1001234:0",
-    ]);
+    expect(sent().sort()).toEqual([`${PRIMARY}:0`, `${PRIMARY}:1`, "ntfy://friends:0", "ntfy://friends:1"].sort());
   });
 
-  it("does not resend the alerts to everyone when only an extra chat refuses them", async () => {
+  it("does not resend the alerts to everyone when only an extra destination refuses them", async () => {
     await seed((config) => {
       const hunt = config.hunts[0];
-      if (hunt) hunt.extraChatIds = ["-1009999"];
+      if (hunt) hunt.extraNotifications = ["ntfy://friends"];
     });
-    const refusing: typeof world.fetch = (input, init) => {
-      const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
-      const body = init?.body;
-      const field = body instanceof FormData ? body.get("chat_id") : typeof body === "string" ? (JSON.parse(body) as { chat_id?: unknown }).chat_id : null;
-      const chat = typeof field === "string" ? field : "";
-      if (new URL(url).hostname === "api.telegram.org" && chat === "-1009999") {
-        return Promise.resolve(new Response(JSON.stringify({ ok: false, error_code: 400, description: "Bad Request: chat not found" }), { status: 400 }));
-      }
-      return world.fetch(input, init);
-    };
-    const subject = await watcher({ fetch: refusing });
+    world.refuse("ntfy://friends");
+    const subject = await watcher();
 
     await subject.tick();
     const afterFirst = sent();
     clock += 6 * MINUTE;
     await subject.tick();
 
-    expect(afterFirst).toEqual([`sendPhoto:${PRIMARY_CHAT}:1`, `sendMessage:${PRIMARY_CHAT}:0`]);
+    expect(afterFirst).toEqual([`${PRIMARY}:0`, `${PRIMARY}:1`]);
     expect(sent()).toEqual(afterFirst);
     expect((await subject.events()).some((event) => event.kind === "telegramError")).toBe(true);
   });
@@ -563,15 +545,15 @@ describe("watcher", () => {
 
     await subject.tick();
     const beforeConfirm = sent();
-    const appeared = world.telegram[0]?.text;
+    const appeared = world.sent[0]?.text;
     await subject.confirmMovie(huntId, "dune-parte-tre");
     clock += 6 * MINUTE;
     await subject.tick();
 
-    expect(beforeConfirm).toEqual([`sendMessage:${PRIMARY_CHAT}:0`]);
+    expect(beforeConfirm).toEqual([`${PRIMARY}:0`]);
     expect(appeared).toContain("Film comparsi");
     expect(subject.state().hunts[huntId]?.pendingMovieSlugs).toEqual([]);
-    expect(sent().slice(1)).toEqual([`sendPhoto:${PRIMARY_CHAT}:1`, `sendMessage:${PRIMARY_CHAT}:0`]);
+    expect(sent().slice(1)).toEqual([`${PRIMARY}:0`, `${PRIMARY}:1`]);
   });
 
   it("logs a changed seat map so the good zone can be checked again", async () => {
@@ -682,7 +664,7 @@ describe("watcher", () => {
 
     await subject.tick();
 
-    expect(world.telegram).toEqual([]);
+    expect(world.sent).toEqual([]);
   });
 
   it("reads back old state and logs while skipping broken lines", async () => {
@@ -698,7 +680,7 @@ describe("watcher", () => {
     await subject.tick();
     const log = await subject.events();
 
-    expect(world.telegram).toEqual([]);
+    expect(world.sent).toEqual([]);
     expect(subject.state().hunts[huntId]?.showings["5116-575978"]).toBeDefined();
     expect(log.map((entry) => entry.kind)).toEqual(["newShowing", "round"]);
     expect(await subject.history("5116-575978")).toHaveLength(1);
@@ -711,7 +693,7 @@ describe("watcher", () => {
 
     await subject.tick();
 
-    expect(sent()).toEqual([`sendPhoto:${PRIMARY_CHAT}:1`, `sendMessage:${PRIMARY_CHAT}:0`]);
+    expect(sent()).toEqual([`${PRIMARY}:0`, `${PRIMARY}:1`]);
   });
 
   it("never runs the same hunt twice at once, so a refresh during a round sends nothing twice", async () => {
@@ -720,7 +702,7 @@ describe("watcher", () => {
 
     await Promise.all([subject.tick(), subject.runNow()]);
 
-    expect(sent()).toEqual([`sendPhoto:${PRIMARY_CHAT}:1`, `sendMessage:${PRIMARY_CHAT}:0`]);
+    expect(sent()).toEqual([`${PRIMARY}:0`, `${PRIMARY}:1`]);
   });
 
   it("keeps a mute pressed while a round is running", async () => {
@@ -733,18 +715,66 @@ describe("watcher", () => {
     expect(subject.state().hunts[huntId]?.mutedUntil).not.toBeNull();
   });
 
-  it("delivers alerts on the next round when Telegram failed", async () => {
+  it("saves an older configuration in the current version when it starts, but not in a dry run", async () => {
+    const config = await seed();
+    const { notifications: _addresses, ...settings } = config.settings;
+    const { readFile, writeFile, readdir } = await import("node:fs/promises");
+    const version5 = JSON.stringify({ schemaVersion: 5, settings: { ...settings, telegram: { token: FAKE_TOKEN, chatId: "4242" } }, hunts: [] });
+    await writeFile(join(dataDir, "config.json"), version5);
+
+    const dry = await watcher({ outbox: () => Promise.resolve() });
+    const afterDryRun = [await readFile(join(dataDir, "config.json"), "utf8"), (await readdir(dataDir)).includes("config.json.bak-v5")];
+    const subject = await watcher();
+
+    expect(dry.config().settings.notifications).toEqual([PRIMARY]);
+    expect(afterDryRun).toEqual([version5, false]);
+    expect(subject.config().settings.notifications).toEqual([PRIMARY]);
+    expect(await readFile(join(dataDir, "config.json.bak-v5"), "utf8")).toBe(version5);
+    expect(await readFile(join(dataDir, "config.json"), "utf8")).toContain('"schemaVersion":6');
+  });
+
+  it("counts an alert as delivered when one of the main destinations takes it, and records the other", async () => {
+    await seed((config) => {
+      config.settings.notifications = [PRIMARY, "ntfy://home"];
+    });
+    world.refuse(PRIMARY);
+    const subject = await watcher();
+
+    await subject.tick();
+    clock += 6 * MINUTE;
+    await subject.tick();
+    const errors = (await subject.events(20)).filter((entry) => entry.kind === "telegramError").map((entry) => entry.detail);
+
+    expect(sent()).toEqual(["ntfy://home:0", "ntfy://home:1"]);
+    expect(errors).toEqual(["Telegram: Failed to send to ***: refused"]);
+  });
+
+  it("does not send the alert again when only the seat maps are refused", async () => {
+    const config = await seed();
+    world.refusePictures();
+    const subject = await watcher();
+
+    await subject.tick();
+    clock += 6 * MINUTE;
+    await subject.tick();
+
+    expect(sent()).toEqual([`${PRIMARY}:0`]);
+    expect((await subject.events(20)).filter((entry) => entry.kind === "telegramError")).toHaveLength(1);
+    expect(subject.state().hunts[config.hunts[0]?.id ?? ""]?.lastRun?.ok).toBe(true);
+  });
+
+  it("delivers alerts on the next round when every destination failed", async () => {
     await seed();
-    world.failHost("api.telegram.org", 500);
+    world.refuse();
     const subject = await watcher();
     await subject.tick();
     const whileDown = sent();
-    world.restoreHost("api.telegram.org");
+    world.accept();
     clock += 6 * MINUTE;
     await subject.tick();
 
     expect(whileDown).toEqual([]);
-    expect(sent()).toEqual([`sendPhoto:${PRIMARY_CHAT}:1`, `sendMessage:${PRIMARY_CHAT}:0`]);
+    expect(sent()).toEqual([`${PRIMARY}:0`, `${PRIMARY}:1`]);
     expect((await subject.events(20)).map((entry) => entry.kind)).toContain("telegramError");
   });
 
@@ -782,7 +812,7 @@ describe("watcher", () => {
       await subject.tick();
     }
 
-    expect(world.telegram.some((call) => call.text?.includes("Annullati"))).toBe(false);
+    expect(world.sent.some((call) => call.text.includes("Annullati"))).toBe(false);
   });
 
   it("does not report cancellations when a day comes back empty", async () => {
@@ -795,7 +825,7 @@ describe("watcher", () => {
       await subject.tick();
     }
 
-    expect(world.telegram.some((call) => call.text?.includes("Annullati"))).toBe(false);
+    expect(world.sent.some((call) => call.text.includes("Annullati"))).toBe(false);
   });
 
   it("tries the daily summary again when sending it failed", async () => {
@@ -803,10 +833,10 @@ describe("watcher", () => {
     clock = Date.parse("2026-12-01T19:10:00Z");
     const subject = await watcher();
     await subject.mute((subject.config().hunts[0]?.id) ?? "", 60 * MINUTE);
-    world.failHost("api.telegram.org", 500);
+    world.refuse();
     await subject.tick();
     const failedDigest = subject.state().lastDigestDate;
-    world.restoreHost("api.telegram.org");
+    world.accept();
     clock += MINUTE;
     await subject.tick();
 
@@ -814,13 +844,13 @@ describe("watcher", () => {
     expect(subject.state().lastDigestDate).toBe("2026-12-01");
   });
 
-  it("keeps a dry run away from Telegram and from the saved state", async () => {
+  it("keeps a dry run away from the destinations and from the saved state", async () => {
     await seed();
     world.failHost("myuci---uci-backend-production-nfluwp7wga-oc.a.run.app", 500);
     const outbox: string[] = [];
     const subject = await watcher({
-      outbox: (messages) => {
-        outbox.push(...messages.map((message) => message.kind));
+      outbox: (message) => {
+        outbox.push(message.text.split("\n")[0] ?? "");
         return Promise.resolve();
       },
     });
@@ -830,8 +860,8 @@ describe("watcher", () => {
     await subject.runNow();
     const { readdir } = await import("node:fs/promises");
 
-    expect(world.telegram).toEqual([]);
-    expect(outbox).toEqual(["text"]);
+    expect(world.sent).toEqual([]);
+    expect(outbox).toEqual(["⚠️ <b>Dune IMAX Verona</b>: lettura non riuscita"]);
     expect(await readdir(dataDir)).not.toContain("state.json");
   });
 

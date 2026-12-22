@@ -53,12 +53,12 @@ describe("hunts on a The Space cinema", () => {
 
     await watcher.tick();
 
-    const photo = harness.world.telegram.find((call) => call.method === "sendPhoto");
-    const summary = harness.world.telegram.find((call) => call.method === "sendMessage");
-    expect(photo?.photos).toBe(1);
+    const photo = harness.world.sent.find((call) => call.pictures > 0);
+    const summary = harness.world.sent.find((call) => call.pictures === 0);
+    expect(photo?.pictures).toBe(1);
     expect(summary?.text).toContain("Sala 7");
     expect(summary?.text).toContain("The Space Beinasco");
-    expect(JSON.stringify(summary?.replyMarkup)).toContain("https://www.thespacecinema.it/prenotare-il-biglietto/summary/1028/HO00003467/58489");
+    expect(summary?.text).toContain("https://www.thespacecinema.it/prenotare-il-biglietto/summary/1028/HO00003467/58489");
     const id = watcher.config().hunts[0]?.id ?? "";
     expect(watcher.state().hunts[id]?.lastRun).toMatchObject({ ok: true, showings: 1 });
     expect(watcher.state().hunts[id]?.showings[SHOWING]).toMatchObject({ hallKey: "space-1028-sala-7" });
@@ -94,7 +94,7 @@ describe("hunts on a The Space cinema", () => {
       await watcher.tick();
     }
 
-    expect(harness.world.telegram.some((call) => call.text?.includes("Annullati") === true)).toBe(true);
+    expect(harness.world.sent.some((call) => call.text.includes("Annullati") === true)).toBe(true);
   });
 
   it("names The Space as the source when its programming cannot be read", async () => {

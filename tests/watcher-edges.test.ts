@@ -2,7 +2,7 @@ import { mkdir, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { Config } from "../src/model.js";
-import { fixture } from "./support/fake-world.js";
+import { FAKE_TOKEN, fixture } from "./support/fake-world.js";
 import { createHarness, duneHunt, MINUTE, type Harness } from "./support/harness.js";
 import { interceptFetch, mapKeys, occupancyWithout, occupancyWithTaken, rewriteJson, UCI_HOST } from "./support/web.js";
 
@@ -36,28 +36,17 @@ async function errorDetails(watcher: Awaited<ReturnType<Harness["watcher"]>>): P
 }
 
 describe("public address in alerts", () => {
-  it("adds an open hall button when the address is https", async () => {
-    await harness.seed(withPublicUrl("https://cinema.example.com/"));
+  it.each(["https://cinema.example.com/", "http://cinema.local:8080"])("is where the links of the hall and of the hunt go, with %s", async (address) => {
+    const config = await harness.seed(withPublicUrl(address));
     const watcher = await harness.watcher();
+    const base = address.replace(/\/$/, "");
+    const huntId = config.hunts[0]?.id ?? "";
 
     await watcher.tick();
-    const summary = harness.world.telegram.find((call) => call.method === "sendMessage");
-    const buttons = JSON.stringify(summary?.replyMarkup);
+    const lines = (harness.world.sent[0]?.text ?? "").split("\n");
 
-    expect(buttons).toContain('"text":"Apri sala"');
-    expect(buttons).toContain("https://cinema.example.com/showings/5116-575978");
-    expect(summary?.text).not.toContain("Apri sala:");
-  });
-
-  it("writes the link in the text when the address is plain http", async () => {
-    await harness.seed(withPublicUrl("http://cinema.local:8080"));
-    const watcher = await harness.watcher();
-
-    await watcher.tick();
-    const summary = harness.world.telegram.find((call) => call.method === "sendMessage");
-
-    expect(summary?.text).toContain("Apri sala: http://cinema.local:8080/showings/5116-575978");
-    expect(JSON.stringify(summary?.replyMarkup)).not.toContain("Apri sala");
+    expect(lines).toContain(`Apri sala: ${base}/showings/5116-575978?hunt=${huntId}`);
+    expect(lines).toContain(`Apri caccia: ${base}/hunts/${huntId}`);
   });
 });
 
@@ -69,18 +58,18 @@ describe("alerts for every kind of change", () => {
     });
     const watcher = await harness.watcher();
     await watcher.tick();
-    harness.world.telegram.length = 0;
+    harness.world.sent.length = 0;
     const withoutDune = (fixture("uci/programming-uci-cinemas-verona-2026-12-15.json") as { data: Array<{ slug: string }> }).data.filter((movie) => movie.slug !== "dune-parte-tre");
     harness.world.setProgramming("uci-cinemas-verona", "2026-12-15", { data: withoutDune });
 
     harness.advance(6 * MINUTE);
     await watcher.tick();
-    const afterOne = harness.world.telegram.length;
+    const afterOne = harness.world.sent.length;
     harness.advance(6 * MINUTE);
     await watcher.tick();
 
     expect(afterOne).toBe(0);
-    expect(harness.world.telegram.some((call) => call.text?.includes("Annullati"))).toBe(true);
+    expect(harness.world.sent.some((call) => call.text.includes("Annullati"))).toBe(true);
     expect((await watcher.events(10)).some((entry) => entry.kind === "cancelled" && entry.key === "5116-575978" && entry.detail === "mar 15/12 20:30")).toBe(true);
   });
 
@@ -91,7 +80,7 @@ describe("alerts for every kind of change", () => {
     });
     const watcher = await harness.watcher();
     await watcher.tick();
-    harness.world.telegram.length = 0;
+    harness.world.sent.length = 0;
     const withoutDune = (fixture("uci/programming-uci-cinemas-verona-2026-12-15.json") as { data: Array<{ slug: string }> }).data.filter((movie) => movie.slug !== "dune-parte-tre");
     harness.world.setProgramming("uci-cinemas-verona", "2026-12-15", { data: withoutDune });
 
@@ -100,7 +89,7 @@ describe("alerts for every kind of change", () => {
       await watcher.tick();
     }
 
-    expect(harness.world.telegram.some((call) => call.text?.includes("Annullati"))).toBe(false);
+    expect(harness.world.sent.some((call) => call.text.includes("Annullati"))).toBe(false);
   });
 
   it("reports a showing that changed time as moved, when moves are on", async () => {
@@ -110,7 +99,7 @@ describe("alerts for every kind of change", () => {
     });
     const watcher = await harness.watcher();
     await watcher.tick();
-    harness.world.telegram.length = 0;
+    harness.world.sent.length = 0;
     const day = fixture("uci/programming-uci-cinemas-verona-2026-12-15.json");
     const shifted = JSON.parse(JSON.stringify(day).replaceAll("2026-12-15 20:30:00", "2026-12-15 21:15:00").replaceAll('"actual_start_at":"20:30"', '"actual_start_at":"21:15"'));
     harness.world.setProgramming("uci-cinemas-verona", "2026-12-15", shifted);
@@ -118,7 +107,7 @@ describe("alerts for every kind of change", () => {
     harness.advance(6 * MINUTE);
     await watcher.tick();
 
-    expect(harness.world.telegram.some((call) => call.text?.includes("Spostati"))).toBe(true);
+    expect(harness.world.sent.some((call) => call.text.includes("Spostati"))).toBe(true);
     expect((await watcher.events(10)).find((entry) => entry.kind === "moved")?.detail).toBe("mar 15/12 20:30 → mar 15/12 21:15");
   });
 
@@ -131,13 +120,13 @@ describe("alerts for every kind of change", () => {
     const watcher = await harness.watcher();
     harness.world.setOccupancy(5116, 575978, occupancyWithout(fixture(OCCUPANCY), ["H/9", "H/10", "H/11"]));
     await watcher.tick();
-    harness.world.telegram.length = 0;
+    harness.world.sent.length = 0;
     harness.world.setOccupancy(5116, 575978, occupancyWithout(fixture(OCCUPANCY), ["H/9"]));
 
     harness.advance(6 * MINUTE);
     await watcher.tick();
 
-    expect(harness.world.telegram.some((call) => call.text?.includes("Ultimi posti"))).toBe(true);
+    expect(harness.world.sent.some((call) => call.text.includes("Ultimi posti"))).toBe(true);
     expect((await watcher.events(10)).find((entry) => entry.kind === "lastSeats")?.detail).toBe("mar 15/12 20:30");
   });
 
@@ -150,13 +139,13 @@ describe("alerts for every kind of change", () => {
     const watcher = await harness.watcher();
     harness.world.setOccupancy(5116, 575978, occupancyWithout(fixture(OCCUPANCY), ["H/9", "H/10", "H/11"]));
     await watcher.tick();
-    harness.world.telegram.length = 0;
+    harness.world.sent.length = 0;
     harness.world.setOccupancy(5116, 575978, occupancyWithTaken(occupancyWithout(fixture(OCCUPANCY), ["H/9"]), "H/12"));
 
     harness.advance(6 * MINUTE);
     await watcher.tick();
 
-    expect(harness.world.telegram.some((call) => call.text?.includes("Ultimi posti"))).toBe(false);
+    expect(harness.world.sent.some((call) => call.text.includes("Ultimi posti"))).toBe(false);
   });
 });
 
@@ -218,22 +207,21 @@ describe("reading problems are described by their cause", () => {
     const watcher = await harness.watcher();
 
     await tickFor30Minutes(watcher);
-    const warning = harness.world.telegram.find((call) => call.text?.includes("lettura non riuscita"));
+    const warning = harness.world.sent.find((call) => call.text.includes("lettura non riuscita"));
 
     expect(warning?.text).toContain("UCI: risposta in formato inatteso (+1)");
   });
 
-  it("hides the bot token from a failure that mentions it", async () => {
+  it("hides the token in an address from a failure that mentions it", async () => {
     await harness.seed();
-    const token = harness.world.telegram.length === 0 ? (await harness.watcher()).botToken() : null;
-    harness.world.setOccupancy(5116, 575978, { userdata: { StatusOk: false, ReasonCode: 1, Message: `token ${token}` } });
+    harness.world.setOccupancy(5116, 575978, { userdata: { StatusOk: false, ReasonCode: 1, Message: `token ${FAKE_TOKEN}` } });
     const watcher = await harness.watcher();
 
     await tickFor30Minutes(watcher);
-    const warning = harness.world.telegram.find((call) => call.text?.includes("lettura non riuscita"));
+    const warning = harness.world.sent.find((call) => call.text.includes("lettura non riuscita"));
 
     expect(warning?.text).toContain("token ***");
-    expect(warning?.text).not.toContain(String(token));
+    expect(warning?.text).not.toContain(FAKE_TOKEN);
   });
 });
 
@@ -292,7 +280,7 @@ describe("housekeeping", () => {
     const watcher = await harness.watcher();
 
     expect(await watcher.sendSnapshot("zzzzzzzz")).toBe(false);
-    expect(harness.world.telegram).toEqual([]);
+    expect(harness.world.sent).toEqual([]);
   });
 
   it("does not confirm a movie on a hunt that follows slugs", async () => {

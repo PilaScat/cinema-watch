@@ -96,7 +96,7 @@ export function registerHomeRoutes(app: Hono<AppEnv>, deps: AppDeps): void {
     }
     const current = config.hunts.filter((hunt) => hunt.archivedAt === null);
     const archived = config.hunts.filter((hunt) => hunt.archivedAt !== null);
-    const telegramReady = deps.watcher.telegramConfigured();
+    const hasDestination = deps.watcher.destinations().addresses.length > 0;
     return renderPage(c, deps, {
       title: ui.title,
       section: "hunts",
@@ -116,11 +116,11 @@ export function registerHomeRoutes(app: Hono<AppEnv>, deps: AppDeps): void {
               </>
             }
           />
-          {telegramReady ? null : (
+          {hasDestination ? null : (
             <Notice>
-              {ui.telegramMissing}{" "}
+              {ui.noDestination}{" "}
               <a href="/settings" class="font-semibold underline">
-                {ui.telegramMissingLink}
+                {ui.noDestinationLink}
               </a>
             </Notice>
           )}

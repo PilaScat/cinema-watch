@@ -185,16 +185,20 @@ describe("reasons", () => {
 });
 
 describe("check", () => {
-  it("accepts an address without sending anything", async () => {
+  const checkWith = (run: AppriseRunner) => createApprise({ run }).check(["tgram://x/1"]);
+
+  it("looks at each address without sending anything", async () => {
     const { calls, apprise } = recorder();
-    expect(await apprise.check("ntfy://topic")).toBeNull();
-    expect(calls).toHaveLength(1);
-    expect(calls[0]?.args).toContain("-d");
+
+    expect(await apprise.check(["ntfy://topic", "ntfy://other"])).toEqual(["valid", "valid"]);
+    expect(calls.map((call) => call.args.includes("-d"))).toEqual([true, true]);
+    expect(calls.map((call) => call.env["APPRISE_URLS"]?.split("?")[0])).toEqual(["ntfy://topic", "ntfy://other"]);
   });
 
-  it("refuses an address that Apprise does not know", async () => {
-    expect(await createApprise({ run: failing(3, "2026-12-22 11:27:49,445 - ERROR - Unparseable Telegram URL tgram://x/1") }).check("tgram://x/1")).toBe(copy.errors.addressInvalid);
-    expect(await createApprise({ run: failing(3) }).check("tgram://x/1")).toBe(copy.errors.addressInvalid);
+  it("tells an address Apprise does not know from Apprise not answering", async () => {
+    expect(await checkWith(failing(3))).toEqual(["unknown"]);
+    expect(await checkWith(failing(null))).toEqual(["unavailable"]);
+    expect(await checkWith(() => Promise.reject(new Error("spawn apprise ENOENT")))).toEqual(["unavailable"]);
   });
 });
 
