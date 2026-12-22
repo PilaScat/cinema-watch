@@ -242,6 +242,7 @@ export const en = {
       free: (count: number): string => `${count} free`,
       freeGood: (count: number): string => `${count} in the good zone`,
       hallUnavailable: "Seat map not available",
+      started: "Started",
       showAll: (count: number): string => `Show all (${count})`,
       openHall: "Open seat map",
       previewTitle: "Seat map preview",

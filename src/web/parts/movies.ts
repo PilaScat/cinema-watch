@@ -29,7 +29,7 @@ export async function listedMovies(deps: AppDeps, theatres: string[]): Promise<L
     if (programming === null) continue;
     read += 1;
     for (const [day, showings] of [...programming.entries()].sort(([a], [b]) => a.localeCompare(b))) {
-      for (const showing of showings) {
+      for (const showing of showings.filter((item) => !item.delisted)) {
         const entry = movies.get(showing.movie.slug) ?? { title: showing.movie.title, formats: [], firstDay: day };
         if (!entry.formats.includes(showing.formatGroup)) entry.formats.push(showing.formatGroup);
         if (day < entry.firstDay) entry.firstDay = day;

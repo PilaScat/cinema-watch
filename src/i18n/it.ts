@@ -244,6 +244,7 @@ export const it: Copy = {
       free: (count: number): string => `${count} liberi`,
       freeGood: (count: number): string => `${count} nella zona buona`,
       hallUnavailable: "Pianta non disponibile",
+      started: "Iniziato",
       showAll: (count: number): string => `Mostra tutti (${count})`,
       openHall: "Apri pianta",
       previewTitle: "Anteprima della pianta",
