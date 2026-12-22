@@ -36,12 +36,13 @@ Versions follow the `vYYYY.MM.N` format. Each section is written before its tag.
 
 ### Security
 
+- **`@hono/node-server` 2.1.13**: among its fixes, a malformed `Host` header can no longer change the path of a request.
 - **Vite 8.4.4 and `semver` 7.8.6** (development only): the advisory on the Vite development server and the one on the parsing of long version ranges.
 
 ### Project
 
 - The image carries Python 3.14 and Apprise 2.4.0, pinned with their hashes: it goes from 165 to 221 MB. Dependabot follows them too.
-- **`hono` 5.0.3 and `@hono/node-server` 2.1.12.** The signature of the session cookie now covers its name too: with `UI_PASSWORD` set, everyone signed in has to sign in again once after the update.
+- **`hono` 5.0.3.** The signature of the session cookie now covers its name too: with `UI_PASSWORD` set, everyone signed in has to sign in again once after the update.
 - The image starts from Alpine 3.25. Development tools updated.
 - Mutation tests no longer draw the pictures of the halls, and cover `src/webtic.ts` too.
 
