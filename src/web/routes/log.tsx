@@ -5,7 +5,7 @@ import type { EventEntry } from "../../events.js";
 import { renderPage, type AppDeps, type AppEnv } from "../app.js";
 import { Badge, Button, Card, Empty, inputClass, PageHeader, Rows, TextLink, tileClass, type Tone } from "../components.js";
 import { hereOf } from "../parts/navigation.js";
-import { formatDay, formatTime, localized } from "../i18n.js";
+import { copy, formatDay, formatTime, localized } from "../i18n.js";
 
 const ui = localized((all) => all.ui.log);
 const EVENTS_SHOWN = 500;
@@ -25,6 +25,11 @@ function kindLabel(kind: string): string {
 
 function timeOf(entry: EventEntry): string {
   return `${formatDay(romeToday(new Date(entry.t)))} ${formatTime(entry.t)}`;
+}
+
+function detailOf(entry: EventEntry): string {
+  const detail = entry.detail ?? "";
+  return entry.kind === "round" && /^\d+$/.test(detail) ? copy.ui.home.showings(Number(detail)) : detail;
 }
 
 function showingLink(entry: EventEntry, here: string): string | null {
@@ -88,7 +93,7 @@ export function registerLogRoutes(app: Hono<AppEnv>, deps: AppDeps): void {
                       <Badge tone={KIND_TONES[entry.kind] ?? "muted"}>{kindLabel(entry.kind)}</Badge>
                     </span>
                     <span class="min-w-0 break-words">
-                      {entry.detail ?? ""}
+                      {detailOf(entry)}
                       {link ? (
                         <TextLink href={link} class="ml-2">
                           {ui.openShowing}
