@@ -12,12 +12,21 @@ WORKDIR /app
 COPY package.json package-lock.json .npmrc ./
 RUN npm ci --omit=dev
 
+FROM alpine:3.25@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc AS apprise
+RUN apk upgrade --no-cache \
+  && apk add --no-cache python3 py3-pip
+COPY requirements.txt /tmp/
+RUN python3 -m venv --without-pip /opt/apprise \
+  && pip --python /opt/apprise/bin/python3 install --no-cache-dir --only-binary=:all: --require-hashes -r /tmp/requirements.txt
+
 FROM alpine:3.25@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc
 RUN apk upgrade --no-cache \
-  && apk add --no-cache libstdc++ su-exec \
+  && apk add --no-cache libstdc++ python3 su-exec \
   && mkdir -p /data \
   && chown 99:100 /data
 COPY --from=deps /usr/local/bin/node /usr/local/bin/node
+COPY --from=apprise /opt/apprise /opt/apprise
+RUN ln -s /opt/apprise/bin/apprise /usr/local/bin/apprise
 ARG VERSION=dev
 LABEL org.opencontainers.image.source="https://github.com/PilaScat/cinema-watch" \
   org.opencontainers.image.description="Cacce ai biglietti dei cinema italiani (UCI, The Space, i cinema Webtic e 18Tickets): avvisi Telegram con la pianta della sala quando escono gli spettacoli o si liberano posti buoni" \

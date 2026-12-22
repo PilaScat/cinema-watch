@@ -9,7 +9,7 @@ VOLUME="cinema-watch-smoke"
 VOLUME_UID="cinema-watch-smoke-uid"
 PORT="${SMOKE_PORT:-18790}"
 BASE="http://127.0.0.1:$PORT"
-MAX_SIZE_MB=200
+MAX_SIZE_MB=230
 MAX_RAM_MB=100
 FAILED=0
 
@@ -124,6 +124,9 @@ bad=$(run_standard --rm -e PUID=abc -v "$VOLUME_UID:/data" "$IMAGE" 2>&1); code=
 
 asroot=$(run_standard --rm -e PUID=0 -e PGID=0 -v "$VOLUME_UID:/data" "$IMAGE" true 2>&1)
 echo "$asroot" | grep -q 'PUID=0'; check "PUID 0: parte e avvisa che l'app gira come root" $?
+
+sent=$(run_hardened --rm "$IMAGE" sh -c 'node -e "require(\"http\").createServer((q, r) => { q.on(\"data\", (d) => console.log(String(d))); q.on(\"end\", () => r.end()); }).listen(9000)" & sleep 1; echo "smoke body" | APPRISE_URLS=json://127.0.0.1:9000/ HOME=/tmp apprise -i text; echo "exit $?"; kill %1' 2>/dev/null)
+echo "$sent" | grep -q 'smoke body' && echo "$sent" | grep -q 'exit 0'; check "apprise invia dal container in sola lettura con --user 99:100" $?
 
 old=$(run_standard --rm --cap-drop=ALL -v "$VOLUME_UID:/data" "$IMAGE" 2>&1); code=$?
 [ "$code" != "0" ] && echo "$old" | grep -q 'add --user'; check "cap-drop=ALL senza --user: si ferma e dice come correggere" $?
