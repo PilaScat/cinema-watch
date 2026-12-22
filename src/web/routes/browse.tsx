@@ -6,6 +6,7 @@ import type { HallView, VenueStatus } from "../../watcher.js";
 import type { CatalogMovie, IsoDay, Showing, Theatre } from "../../types.js";
 import type { Settings } from "../../model.js";
 import { chainOfSlug } from "../../circuits/index.js";
+import { hasStarted } from "../../day-programme.js";
 import { byDistance } from "../../distance.js";
 import { localIdOfSlug } from "../../webtic-direct.js";
 import { normalizeTitle } from "../../uci.js";
@@ -218,6 +219,7 @@ export function registerBrowseRoutes(app: Hono<AppEnv>, deps: AppDeps): void {
     const theatres = await loadTheatres(deps);
     const theatre = theatres?.find((item) => item.slug === slug);
     if (theatres !== null && !theatre) return c.notFound();
+    if (theatre && !isPrefetch(c)) deps.watcher.services.markOpened(slug);
     const programming = await loadProgramming(deps, slug, !isPrefetch(c));
     const programme = programming ?? new Map<IsoDay, Showing[]>();
     const choices = filterChoices(c, [...programme.values()].flat());
@@ -281,6 +283,7 @@ export function registerBrowseRoutes(app: Hono<AppEnv>, deps: AppDeps): void {
     const theatres = await loadTheatres(deps);
     const theatre = theatres?.find((item) => item.slug === slug);
     if (theatres !== null && !theatre) return c.notFound();
+    if (theatre && !isPrefetch(c)) deps.watcher.services.markOpened(slug);
     const programming = await loadProgramming(deps, slug);
     const group = programming ? groupOfSlug(programmeGroups(programming), movie) : null;
     const versions = new Set(group?.variants.map((variant) => variant.slug) ?? [movie]);
@@ -288,13 +291,21 @@ export function registerBrowseRoutes(app: Hono<AppEnv>, deps: AppDeps): void {
     const choices = filterChoices(c, all.flatMap(([, showings]) => showings));
     const days = matching(all, choices.selected);
     const selected = days.find(([day]) => day === dayParam) ?? days[0];
-    const ordered = [...(selected?.[1] ?? [])].sort((a, b) => a.time.localeCompare(b.time) || a.room.localeCompare(b.room));
-    const showAll = c.req.query("all") === "1";
-    const shown = showAll ? ordered : ordered.slice(0, MAX_SHOWINGS);
+    const ordered = [...(selected?.[1] ?? [])].sort((a, b) => a.startsAt.localeCompare(b.startsAt) || a.room.localeCompare(b.room));
+    const at = (deps.now ?? Date.now)();
+    const started = ordered.filter((showing) => hasStarted(showing, at));
+    const upcoming = ordered.slice(started.length);
+    const shown = c.req.query("all") === "1" ? upcoming : upcoming.slice(0, MAX_SHOWINGS);
     const readable = chainOfSlug(slug) === "t18" ? 0 : MAX_SHOWINGS;
     const views = await Promise.all(shown.slice(0, readable).map((showing) => hallOf(deps, showing.key, undefined, showing.theatreSlug)));
     const title = group?.title ?? movie;
     const huntQuery = queryString({ theatre: slug, movie });
+    const linksOf = (showing: Showing) => ({
+      href: withFrom(`/showings/${showing.key}?${queryString({ theatre: slug, movie: showing.movie.slug })}`, hereOf(c)),
+      previewUrl: `/showings/${showing.key}/preview?${queryString({ theatre: slug })}`,
+      showing,
+      version: versions.size > 1 ? showing.movie.title : undefined,
+    });
     return renderPage(c, deps, {
       title,
       section: "theatres",
@@ -316,18 +327,18 @@ export function registerBrowseRoutes(app: Hono<AppEnv>, deps: AppDeps): void {
             <>
               <DayTabs days={days.map(([day]) => ({ day, label: formatDay(day) }))} selected={selected[0]} keep={{ ...choices.selected, from: fromOf(c) ?? undefined }} />
               <div class="grid gap-3">
+                {started.map((showing) => (
+                  <ShowingRow {...linksOf(showing)} started />
+                ))}
                 {shown.map((showing, index) => (
                   <ShowingRow
-                    href={withFrom(`/showings/${showing.key}?${queryString({ theatre: slug, movie: showing.movie.slug })}`, hereOf(c))}
-                    previewUrl={`/showings/${showing.key}/preview?${queryString({ theatre: slug })}`}
-                    showing={showing}
-                    version={versions.size > 1 ? showing.movie.title : undefined}
+                    {...linksOf(showing)}
                     analysis={index < readable ? (views[index]?.analysis ?? null) : undefined}
                     price={views[index] ? lowestPrice(views[index]) : null}
                   />
                 ))}
               </div>
-              {ordered.length > shown.length ? (
+              {upcoming.length > shown.length ? (
                 <TextLink href={`?${queryString({ day: selected[0], ...choices.selected, from: fromOf(c) ?? undefined, all: "1" })}`} class="mt-3 inline-block">
                   {theatresUi.showAll(ordered.length)}
                 </TextLink>

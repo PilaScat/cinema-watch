@@ -3,7 +3,7 @@ import { romeMidnightsBetween } from "../../dates.js";
 import type { HistoryPoint } from "../../history.js";
 import { renderTrendSvg } from "../../chart-svg.js";
 import type { SeatAnalysis, Showing, Theatre } from "../../types.js";
-import { Badge, Card, cx, displayClass, Icon, linkTileClass, PreviewButton, PreviewPanel, SectionTitle } from "../components.js";
+import { Badge, Card, cx, displayClass, Icon, linkTileClass, PreviewButton, PreviewPanel, SectionTitle, tileClass } from "../components.js";
 import type { FilterChoices } from "./filters.js";
 import { queryString, type PageQuery } from "./navigation.js";
 import { copy, formatDayOf, formatDayTime, formatKm } from "../i18n.js";
@@ -121,35 +121,60 @@ export function ShowingFilters(props: { choices: FilterChoices; keep: PageQuery 
   );
 }
 
-export function ShowingRow(props: { href: string; previewUrl: string; showing: Showing; analysis: SeatAnalysis | null | undefined; price?: string | null; version?: string }) {
+interface ShowingRowProps {
+  href: string;
+  previewUrl: string;
+  showing: Showing;
+  version?: string | undefined;
+  analysis?: SeatAnalysis | null | undefined;
+  price?: string | null;
+  started?: boolean;
+}
+
+function ShowingSeats(props: ShowingRowProps) {
   const ui = copy.ui.theatres;
-  const { showing, analysis } = props;
+  const { analysis } = props;
+  if (props.showing.delisted) return null;
+  if (analysis === null) return <span class="text-muted">{ui.hallUnavailable}</span>;
+  if (analysis === undefined) return <PreviewButton url={props.previewUrl} label={ui.openHall} title={ui.previewTitle} class="text-muted" />;
   return (
-    <div data-preview-row class={cx("flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3", linkTileClass)}>
-      <a href={props.href} class="flex min-w-0 flex-1 basis-full flex-wrap items-center gap-x-4 gap-y-1 sm:basis-0">
-        <span class={displayClass}>{showing.time}</span>
-        <Badge>{showing.formatGroup}</Badge>
-        {showing.language ? <span class="text-sm text-muted">{showing.language}</span> : null}
-        <span class="text-sm text-muted">{showing.room}</span>
-        {props.version ? <span class="text-sm text-muted">{props.version}</span> : null}
-      </a>
+    <>
+      <span>{ui.free(analysis.free)}</span>
+      <PreviewButton
+        url={props.previewUrl}
+        label={ui.freeGood(analysis.freeInZone)}
+        title={ui.previewTitle}
+        class={analysis.freeInZone > 0 ? "font-semibold text-gold" : "text-muted"}
+      />
+    </>
+  );
+}
+
+export function ShowingRow(props: ShowingRowProps) {
+  const { showing } = props;
+  const labelClass = "flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-1";
+  const label = (
+    <>
+      <span class={cx(displayClass, props.started && "text-muted")}>{showing.time}</span>
+      <Badge tone={props.started ? "muted" : "neutral"}>{showing.formatGroup}</Badge>
+      {showing.language ? <span class="text-sm text-muted">{showing.language}</span> : null}
+      <span class="text-sm text-muted">{showing.room}</span>
+      {props.version ? <span class="text-sm text-muted">{props.version}</span> : null}
+    </>
+  );
+  return (
+    <div data-preview-row class={cx("flex flex-wrap items-center gap-x-4 gap-y-1 px-4", showing.delisted ? cx("py-1.5", tileClass) : cx("py-3", linkTileClass))}>
+      {showing.delisted ? (
+        <div class={labelClass}>{label}</div>
+      ) : (
+        <a href={props.href} class={cx("basis-full sm:basis-0", labelClass)}>
+          {label}
+        </a>
+      )}
       <span class="flex flex-wrap items-center gap-x-4 text-sm">
+        {props.started ? <span class="text-muted">{copy.ui.theatres.started}</span> : null}
         {props.price ? <span>{props.price}</span> : null}
-        {analysis ? (
-          <>
-            <span>{ui.free(analysis.free)}</span>
-            <PreviewButton
-              url={props.previewUrl}
-              label={ui.freeGood(analysis.freeInZone)}
-              title={ui.previewTitle}
-              class={analysis.freeInZone > 0 ? "font-semibold text-gold" : "text-muted"}
-            />
-          </>
-        ) : analysis === null ? (
-          <span class="text-muted">{ui.hallUnavailable}</span>
-        ) : (
-          <PreviewButton url={props.previewUrl} label={ui.openHall} title={ui.previewTitle} class="text-muted" />
-        )}
+        <ShowingSeats {...props} />
       </span>
       <PreviewPanel />
     </div>
