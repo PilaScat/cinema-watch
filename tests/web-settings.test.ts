@@ -189,14 +189,16 @@ describe("export and import", () => {
     expect([complete.config.settings.notifications, complete.config.settings.wallet]).toEqual([[PRIMARY], WALLET]);
     expect(without.config.hunts).toHaveLength(1);
     expect(complete.page).not.toContain("Senza UI_PASSWORD");
+    expect(complete.page).toContain('href="/settings/export?credentials=1"');
   });
 
-  it("never exports the addresses without a password, and says so", async () => {
+  it("never exports the credentials without a password, and says so", async () => {
     const complete = await exported({}, "1");
 
     expect(complete.config.settings.notifications).toEqual([]);
-    expect(complete.config.settings.wallet).toEqual(WALLET);
-    expect(complete.page).toContain("Senza UI_PASSWORD le destinazioni restano fuori dall&#39;esportazione.");
+    expect(complete.config.settings.wallet).toBeNull();
+    expect(complete.page).not.toContain('href="/settings/export?credentials=1"');
+    expect(complete.page).toContain("Senza UI_PASSWORD le credenziali restano fuori dall&#39;esportazione.");
   });
 
   it("imports a valid configuration from the text area", async () => {

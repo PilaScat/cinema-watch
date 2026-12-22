@@ -400,18 +400,13 @@ export function parseConfig(json: unknown): ParseResult {
   return { ok: false, issues };
 }
 
-export interface ExportOptions {
-  addresses: boolean;
-  wallet: boolean;
-}
-
-export function exportConfig(config: Config, include: ExportOptions): string {
+export function exportConfig(config: Config, { credentials }: { credentials: boolean }): string {
   const clone = structuredClone(config);
-  if (!include.addresses) {
+  if (!credentials) {
     clone.settings.notifications = [];
+    clone.settings.wallet = null;
     for (const hunt of clone.hunts) hunt.extraNotifications = [];
   }
-  if (!include.wallet) clone.settings.wallet = null;
   return JSON.stringify(clone, null, 2);
 }
 

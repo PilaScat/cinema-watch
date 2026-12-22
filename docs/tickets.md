@@ -80,4 +80,4 @@ The status Google answered with is in the container log (event `wallet`).
 
 ### The key
 
-The private key is handled like the address of a destination: it stays out of Export without credentials, an import that does not carry it keeps the current one, and the log never writes it. If the key leaks, delete it in Google Cloud and create a new one; Delete the Google Wallet credentials in Settings removes it from the app at once.
+The private key is handled like the address of a destination: it stays out of Export without credentials, and without `UI_PASSWORD` it is never exported; an import that does not carry it keeps the current one, and the log never writes it. If the key leaks, delete it in Google Cloud and create a new one; Delete the Google Wallet credentials in Settings removes it from the app at once.

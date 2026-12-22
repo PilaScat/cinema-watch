@@ -14,7 +14,6 @@ import {
   saveConfig,
   type ConfigIssue,
   type Destinations,
-  type ExportOptions,
   type ParseResult,
 } from "./config.js";
 import { copy } from "./copy.js";
@@ -162,7 +161,7 @@ export interface Watcher {
   tick(): Promise<void>;
   saveConfig(next: Config): Promise<ParseResult>;
   importConfig(text: string): Promise<ParseResult>;
-  exportConfig(include: ExportOptions): string;
+  exportConfig(include: { credentials: boolean }): string;
   sendTest(): Promise<SendOutcome>;
   sendTicket(card: Uint8Array, caption: string): Promise<SendOutcome>;
   tickets: TicketStore;
@@ -897,7 +896,7 @@ export async function createWatcher(options: WatcherOptions): Promise<Watcher> {
     tick: () => exclusive(tickNow),
     saveConfig: (next: Config) => exclusive(() => saveValidated(next)),
     importConfig: (text: string) => exclusive(() => importLocked(text)),
-    exportConfig: (include: ExportOptions) => exportConfig(config, include),
+    exportConfig: (include) => exportConfig(config, include),
     tickets,
     sendTest: () => exclusive(sendTestLocked),
     sendTicket: (card: Uint8Array, caption: string) => exclusive(() => sendTicketLocked(card, caption)),

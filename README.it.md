@@ -129,7 +129,7 @@ Un rilascio è un tag annotato `vAAAA.MM.N`, che fa partire `release.yml`: verif
 | `PGID` | `100` | Gruppo a cui va la cartella dei dati e con cui gira l'app. |
 | `PORT` | `8790` | Porta della web UI. |
 | `DATA_DIR` | `/data` | Cartella di configurazione, stato, piante, andamento e registro. |
-| `UI_PASSWORD` | vuota | Password della web UI. Vuota: nessuna password, chi raggiunge la porta cambia le impostazioni, e le destinazioni restano fuori dall'esportazione. Va impostata se la porta è raggiungibile fuori dalla rete di casa. |
+| `UI_PASSWORD` | vuota | Password della web UI. Vuota: nessuna password, chi raggiunge la porta cambia le impostazioni, e le credenziali restano fuori dall'esportazione. Va impostata se la porta è raggiungibile fuori dalla rete di casa. |
 | `TRUST_PROXY` | vuota | Con `1` l'app prende l'IP del client dall'ultimo valore di `X-Forwarded-For`, quello aggiunto dal proxy, per il blocco dei tentativi di accesso. Serve solo con la password, dietro un reverse proxy. |
 | `APPRISE_URLS` | vuota | Destinazioni degli avvisi, separate da uno spazio o da una virgola. Vale solo se nelle Impostazioni non ce ne sono. |
 | `TELEGRAM_TOKEN`, `TELEGRAM_CHAT_ID` | vuote | Token del bot e chat di una sola destinazione Telegram. Valgono solo insieme, se non ce ne sono né nelle Impostazioni né in `APPRISE_URLS`. |
