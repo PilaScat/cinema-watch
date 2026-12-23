@@ -30,8 +30,8 @@ The web UI is reorganised, above all for the phone. `config.json` does not chang
 
 - **The legend of the seat map**, in the messages too: long texts no longer overlap, and Free no longer has the colour of a price.
 - **Enter in a field of Settings saves.** With a Google Wallet key saved, it used to prepare its deletion, and a second Enter deleted it.
-- **Saving a hunt or the settings no longer undoes a change made meanwhile**, such as a pause.
-- **On the days the clocks change**, the start of a ticket was one hour off.
+- **Saving a hunt, a zone or the settings no longer undoes a change made meanwhile**, such as a pause.
+- **On the days the clocks change**, the start of a ticket and the length of a showing of The Space in that night were one hour off.
 
 ## v2026.12.3
 
