@@ -161,6 +161,11 @@ async function loadMovieTheatres(deps: AppDeps, movie: string): Promise<Array<{ 
   }
 }
 
+async function filmByExactTitle(deps: AppDeps, slug: string, title: string): Promise<MovieGroup[]> {
+  if (slug === "" || (await loadMovieTheatres(deps, slug)).length === 0) return [];
+  return [{ slug, title, poster: null, firstDay: null, lastDay: null, formats: [], variants: [{ slug, title }] }];
+}
+
 interface GroupTheatres {
   theatres: Array<{ slug: string; name: string }>;
   versions: Map<string, MovieVariant[]>;
@@ -206,10 +211,10 @@ export function registerBrowseRoutes(app: Hono<AppEnv>, deps: AppDeps): void {
     const venues = deps.watcher.services.venueStatus();
     const catalog = query === "" && chosen === undefined ? [] : await loadCatalog(deps);
     const groups = groupCatalog(catalog ?? []);
-    const films = catalog === null || query === "" ? [] : groupsOfResults(groups, searchMovies(catalog, query));
     const cinemas = (theatres ?? []).filter((theatre) => query === "" || matchesWords(theatre, query));
-    const [onlyFilm] = films;
     const exactSlug = normalizeTitle(query).replaceAll(" ", "-");
+    const films = catalog === null ? await filmByExactTitle(deps, cinemas.length === 0 ? "" : exactSlug, query) : query === "" ? [] : groupsOfResults(groups, searchMovies(catalog, query));
+    const [onlyFilm] = films;
     const guess = catalog === null ? exactSlug : films.length === 1 ? (onlyFilm?.slug ?? "") : "";
     const wanted = chosen ?? (cinemas.length === 0 && guess !== "" ? guess : undefined);
     const group = wanted === undefined ? null : groupOfSlug(groups, wanted);

@@ -147,7 +147,7 @@ function centerHalls() {
   const centred = new WeakSet();
   const observer = new ResizeObserver((entries) => {
     entries.forEach(({ target }) => {
-      if (target.clientWidth === 0 || centred.has(target)) return;
+      if (target.scrollWidth <= target.clientWidth || centred.has(target)) return;
       centred.add(target);
       target.scrollLeft = (target.scrollWidth - target.clientWidth) / 2;
     });

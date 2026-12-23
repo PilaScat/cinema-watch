@@ -49,14 +49,6 @@ export function Rows(props: { children: Child; class?: string }) {
   return <ul class={cx("flex flex-col divide-y divide-border", props.class)}>{props.children}</ul>;
 }
 
-export function FilterForm(props: { action: string; children: Child }) {
-  return (
-    <form method="get" action={props.action} class="mb-6 flex flex-wrap items-end gap-3">
-      {props.children}
-    </form>
-  );
-}
-
 export function PageHeader(props: { title: string; description?: string; actions?: Child; back?: { href: string; label: string }; meta?: Child }) {
   return (
     <div class="mb-6">

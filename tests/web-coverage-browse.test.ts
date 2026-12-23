@@ -248,6 +248,21 @@ describe("search", () => {
     expect(html).toContain('href="/theatres/uci-cinemas-verona/movies/dune-parte-tre?from=');
   });
 
+  it("offers the film with that exact title next to the cinemas when the catalog is down", async () => {
+    failPath(harness, (url) => url.pathname === "/api/movies");
+    rewriteJson(harness, (url) => url.pathname === "/api/theatres", (json) => {
+      const [first] = (json as { data: Array<{ name: string }> }).data;
+      if (first) first.name = "Dune Parte Tre";
+      return json;
+    });
+    const { instance } = await createWebApp(harness);
+
+    const html = await (await instance.request("/theatres?q=dune%20parte%20tre")).text();
+
+    expect(html).toContain('id="cinemas"');
+    expect(html).toContain('href="/theatres?q=dune+parte+tre&amp;movie=dune-parte-tre"');
+  });
+
   it("says no theatre shows the chosen film when UCI lists none", async () => {
     const { instance } = await createWebApp(harness);
 
