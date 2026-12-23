@@ -92,7 +92,7 @@ describe("film with more than 12 showings in a day", () => {
     expect(rows(first)).toBe(12);
     expect(first).toMatch(/href="\?day=2026-12-16&amp;all=1"[^>]*>Mostra tutti \(\d+\)/);
     expect(rows(all)).toBeGreaterThan(12);
-    expect(all).toContain("Apri pianta");
+    expect(all).toContain("Anteprima");
     expect(all).not.toContain("Mostra tutti");
     expect(afterFirst).toBeLessThanOrEqual(12);
     expect(hallReads() - afterFirst).toBeLessThanOrEqual(12);

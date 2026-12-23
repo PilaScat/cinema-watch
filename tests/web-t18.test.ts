@@ -50,7 +50,7 @@ describe("18Tickets cinemas in the web UI", () => {
     const movie = await (await instance.request("/theatres/t18-roma-andromeda/movies/avengers-doomsday?day=2026-12-16")).text();
 
     expect(asked()).toHaveLength(1);
-    expect(movie).toContain("Apri pianta");
+    expect(movie).toContain("Anteprima");
     expect(movie).not.toContain("nella zona buona");
     const preview = await instance.request(`/showings/${SHOWING}/preview?theatre=t18-roma-andromeda`);
     expect(await preview.text()).toContain("nella zona buona");

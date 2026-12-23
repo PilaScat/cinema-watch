@@ -60,7 +60,6 @@ export function huntForm(overrides: Record<string, string | string[]> = {}): Arr
     together: "3",
     threshold: "10",
     notify: ["newShowings", "seatsFreed"],
-    enabled: "1",
     ...overrides,
   };
   return Object.entries(base).flatMap(([key, value]): Array<[string, string]> => (Array.isArray(value) ? value.map((item): [string, string] => [key, item]) : [[key, value]]));

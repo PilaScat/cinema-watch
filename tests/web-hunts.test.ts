@@ -47,7 +47,6 @@ function huntForm(overrides: Record<string, string | string[]> = {}): Array<[str
     together: "3",
     threshold: "10",
     notify: ["newShowings", "seatsFreed"],
-    enabled: "1",
     ...overrides,
   };
   return Object.entries(base).flatMap(([key, value]): Array<[string, string]> => (Array.isArray(value) ? value.map((item): [string, string] => [key, item]) : [[key, value]]));
@@ -123,14 +122,14 @@ describe("hunt form", () => {
     expect(html).toContain("Aggiungi caccia");
   });
 
-  it("adds a valid hunt and goes back to the list", async () => {
+  it("adds a valid hunt and opens it", async () => {
     const { instance, watcher } = await app();
 
     const response = await instance.request("/hunts", post(huntForm({ name: "Altra caccia", format: ["IMAX", "XL"], weekday: ["5", "6"], languages: "ITA, ENG", destinations: "ntfy://friends\nntfy://family" })));
     const added = watcher.config().hunts.find((hunt) => hunt.name === "Altra caccia");
 
     expect(response.status).toBe(303);
-    expect(response.headers.get("location")).toBe("/");
+    expect(response.headers.get("location")).toBe(`/hunts/${added?.id ?? ""}?saved=1`);
     expect(watcher.config().hunts).toHaveLength(2);
     expect(added?.theatres).toEqual(["uci-cinemas-verona"]);
     expect(added?.movie).toEqual({ kind: "slug", slugs: ["dune-parte-tre"] });
@@ -149,7 +148,7 @@ describe("hunt form", () => {
 
     const response = await instance.request("/hunts", post(huntForm({ name: "Weekend", timeFrom: "19:00", dayFrom6: "15:00", dayFrom7: "15:00", dayTo7: "23:30", dayFrom1: "", dayTo1: "" })));
     const added = watcher.config().hunts.find((hunt) => hunt.name === "Weekend");
-    const page = await (await instance.request(`/hunts/${added?.id ?? ""}`)).text();
+    const page = await (await instance.request(`/hunts/${added?.id ?? ""}/edit`)).text();
 
     expect(response.status).toBe(303);
     expect(added?.timeFrom).toBe("19:00");
@@ -203,7 +202,7 @@ describe("hunt form", () => {
   it("renames a hunt and keeps its fixed zone", async () => {
     const { instance, watcher, huntId, config } = await app();
 
-    const page = await instance.request(`/hunts/${huntId}`);
+    const page = await instance.request(`/hunts/${huntId}/edit`);
     const response = await instance.request(`/hunts/${huntId}`, post(huntForm({ name: "Dune rinominata" })));
     const hunt = watcher.config().hunts[0];
 
@@ -277,7 +276,7 @@ describe("hunt form", () => {
     const response = await instance.request(`/hunts/${huntId}/restore`, post());
     const page = await (await instance.request(response.headers.get("location") ?? "")).text();
 
-    expect(response.headers.get("location")).toBe(`/hunts/${huntId}?restore=dates`);
+    expect(response.headers.get("location")).toBe(`/hunts/${huntId}/edit?restore=dates`);
     expect(watcher.config().hunts[0]?.archivedAt).not.toBeNull();
     expect(page).toContain("Le date della caccia sono finite");
     expect(page).toMatch(/<input[^>]*type="hidden"[^>]*name="restore"[^>]*value="1"/);
@@ -326,7 +325,7 @@ describe("hunt form", () => {
     const html = await (await instance.request(`/hunts/${huntId}`)).text();
 
     expect(html).toContain(`/showings/5116-575978?hunt=${huntId}&amp;movie=dune-parte-tre&amp;theatre=uci-cinemas-verona`);
-    expect(html).toContain("Fissa la zona su questa sala");
+    expect(html).toContain("Fissa zona");
   });
 
   it("confirms a movie found by title", async () => {

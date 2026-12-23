@@ -9,6 +9,7 @@ const SHARED = new Set([
   "ui.common.appName",
   "ui.common.theme.system",
   "ui.common.login.password",
+  "ui.hunts.sections.movie",
   "ui.hunts.fields.movieKind",
   "ui.hunts.formats",
   "ui.theatres.chains.uci",

@@ -32,7 +32,7 @@ describe("hunt form variants", () => {
 
     const response = await instance.request(
       "/hunts",
-      post(huntForm({ name: "Aperta", windowKind: "next", windowDays: "14", format: [], notify: [], enabled: [], interval: "", timeFrom: "18:30", timeTo: "22:00" })),
+      post(huntForm({ name: "Aperta", windowKind: "next", windowDays: "14", format: [], notify: [], interval: "", timeFrom: "18:30", timeTo: "22:00" })),
     );
     const added = watcher.config().hunts.find((hunt) => hunt.name === "Aperta");
 
@@ -42,7 +42,7 @@ describe("hunt form variants", () => {
     expect(added?.weekdays).toBeNull();
     expect(added?.languages).toBeNull();
     expect(added?.intervalMinutes).toBeNull();
-    expect(added?.enabled).toBe(false);
+    expect(added?.enabled).toBe(true);
     expect(added?.timeFrom).toBe("18:30");
     expect(added?.timeTo).toBe("22:00");
     expect(added?.notify).toEqual({ newShowings: false, seatsFreed: false, lastSeats: false, cancelled: false, moved: false, movieAppeared: false, digest: false });
@@ -123,7 +123,7 @@ describe("hunt form variants", () => {
       }),
     });
 
-    const html = await (await instance.request(`/hunts/${huntId}`)).text();
+    const html = await (await instance.request(`/hunts/${huntId}/edit`)).text();
 
     expect(html).toMatch(/name="windowKind" value="next" checked/);
     expect(html).toMatch(/name="windowDays"[^>]*value="14"/);
@@ -146,13 +146,13 @@ describe("hunt form variants", () => {
   it("describes a fixed zone with open seat bounds", async () => {
     const { instance, huntId } = await createWebApp(harness, { mutate: replaceHunt({ zone: { kind: "absolute", rows: ["F", "G"], seatFrom: null, seatTo: null } }) });
 
-    expect(await (await instance.request(`/hunts/${huntId}`)).text()).toContain("Zona fissa: file F, G, posti …-…");
+    expect(await (await instance.request(`/hunts/${huntId}/edit`)).text()).toContain("Zona fissa: file F, G, posti …-…");
   });
 
   it("describes a title hunt with an empty slug field", async () => {
     const { instance, huntId } = await createWebApp(harness, { mutate: replaceHunt({ movie: { kind: "title", words: ["dune", "parte"], confirmedSlugs: [] } }) });
 
-    const html = await (await instance.request(`/hunts/${huntId}`)).text();
+    const html = await (await instance.request(`/hunts/${huntId}/edit`)).text();
 
     expect(html).toMatch(/name="movieKind" value="title" checked/);
     expect(html).toMatch(/name="movieWords"[^>]*value="dune parte"/);
@@ -203,12 +203,12 @@ describe("hunt form errors", () => {
     expect(title.indexOf("almeno una parola")).toBeGreaterThan(title.indexOf('name="movieWords"'));
   });
 
-  it("shows errors for a blank name, bad times, repeated weekdays, a bad interval and bad destinations", async () => {
+  it("shows errors for a name too long, bad times, repeated weekdays, a bad interval and bad destinations", async () => {
     const { instance, watcher } = await createWebApp(harness);
 
     const response = await instance.request(
       "/hunts",
-      post(huntForm({ name: "", timeFrom: "7pm", weekday: ["3", "3"], interval: "0", threshold: "-1", destinations: "not-an-address\nntfy://good" })),
+      post(huntForm({ name: "x".repeat(81), timeFrom: "7pm", weekday: ["3", "3"], interval: "0", threshold: "-1", destinations: "not-an-address\nntfy://good" })),
     );
     const html = await response.text();
 
@@ -330,6 +330,7 @@ describe("hunt status cards", () => {
     const html = await (await instance.request(`/hunts/${huntId}`)).text();
 
     expect(html).toContain(`action="/hunts/${huntId}/send"`);
+    expect(html).not.toContain(`action="/hunts/${huntId}/pause"`);
     expect(html).not.toContain(`action="/hunts/${huntId}/refresh"`);
     expect(html).not.toContain(`action="/hunts/${huntId}/mute"`);
   });
@@ -342,8 +343,8 @@ describe("hunt status cards", () => {
     const html = await (await instance.request(`/hunts/${huntId}`)).text();
 
     expect(html).toContain("Posti non letti");
-    expect(html).toContain("Nessuna zona ritoccata.");
-    expect(html).not.toContain("Fissa la zona su questa sala");
+    expect(html).not.toContain("Zone per sala");
+    expect(html).not.toContain("Fissa zona");
   });
 
   it("counts the free seats in the zone, singular and plural", async () => {

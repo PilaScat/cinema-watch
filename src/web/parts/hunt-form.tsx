@@ -1,22 +1,18 @@
 import { ISO_DAY } from "../../keys.js";
-import { byDistance } from "../../distance.js";
 import type { Hunt, NotifyFlags, Settings } from "../../model.js";
 import type { Theatre } from "../../types.js";
-import { Button, Card, Field, inputClass, Notice } from "../components.js";
+import { Button, Card, Disclosure, Field, inputClass, Notice, Pill, Pills, SaveBar } from "../components.js";
 import { changedDestinations, destinationChangeOf, DestinationFields, NO_CHANGE, type DestinationChange } from "./destinations.js";
 import {
   bodyText,
   bodyValues,
-  CheckBox,
   FormGrid,
   Group,
   nullableNumber,
   numberOf,
   optionalText,
-  Radio,
   splitList,
   TextField,
-  Wide,
   zoneFromValues,
   zoneValuesFromBody,
   zoneValuesOf,
@@ -26,7 +22,8 @@ import {
   type ZoneValues,
 } from "./forms.js";
 import { MAX_MOVIE_THEATRES, type ListedMovie } from "./movies.js";
-import { formatKm, localized } from "../i18n.js";
+import { TheatrePicker } from "./theatre-picker.js";
+import { localized } from "../i18n.js";
 
 const ui = localized((all) => all.ui.hunts);
 const NOTIFY_KEYS: Array<keyof NotifyFlags> = ["newShowings", "seatsFreed", "lastSeats", "cancelled", "moved", "movieAppeared", "digest"];
@@ -56,7 +53,6 @@ export interface HuntValues {
   threshold: string;
   notify: string[];
   destinations: DestinationChange;
-  enabled: boolean;
 }
 
 const WEEKDAY_KEYS = ["1", "2", "3", "4", "5", "6", "7"];
@@ -90,7 +86,6 @@ export function valuesOfHunt(hunt: Hunt): HuntValues {
     threshold: String(hunt.lastSeatsThreshold),
     notify: NOTIFY_KEYS.filter((key) => hunt.notify[key]),
     destinations: NO_CHANGE,
-    enabled: hunt.enabled,
   };
 }
 
@@ -133,7 +128,6 @@ export function valuesOfBody(body: FormBody): HuntValues {
     threshold: bodyText(body, "threshold"),
     notify: bodyValues(body, "notify"),
     destinations: destinationChangeOf(body),
-    enabled: bodyValues(body, "enabled").length > 0,
   };
 }
 
@@ -156,7 +150,6 @@ export function huntOfValues(values: HuntValues, base: Hunt): Hunt {
   return {
     ...base,
     name: values.name,
-    enabled: values.enabled,
     theatres: [...values.theatres, ...splitList(values.theatreText)],
     movie:
       values.movieKind === "listed"
@@ -212,64 +205,6 @@ export function huntFieldOf(rest: string): string | null {
   return HUNT_FIELDS[rest.split(/[.[]/)[0] ?? ""] ?? null;
 }
 
-function groupByRegion(theatres: Theatre[]): Array<[string, Theatre[]]> {
-  const groups = new Map<string, Theatre[]>();
-  for (const theatre of theatres) {
-    const region = theatre.region ?? ui.unknownRegion;
-    groups.set(region, [...(groups.get(region) ?? []), theatre]);
-  }
-  return [...groups.entries()]
-    .sort(([a], [b]) => a.localeCompare(b, "it"))
-    .map(([region, list]): [string, Theatre[]] => [region, [...list].sort((a, b) => a.name.localeCompare(b.name, "it"))]);
-}
-
-function TheatreChoices(props: { title: string; theatres: Theatre[]; values: HuntValues; open: boolean; km?: Map<string, number | null> }) {
-  return (
-    <details open={props.open || props.theatres.some((theatre) => props.values.theatres.includes(theatre.slug))} class="rounded-lg border border-border px-3 py-2">
-      <summary class="cursor-pointer text-sm font-semibold">{props.title}</summary>
-      <div class="mt-2 grid gap-2 sm:grid-cols-2">
-        {props.theatres.map((theatre) => {
-          const km = props.km?.get(theatre.slug);
-          return (
-            <CheckBox
-              name="theatre"
-              value={theatre.slug}
-              label={km === null || km === undefined ? theatre.name : `${theatre.name} · ${formatKm(km)}`}
-              checked={props.values.theatres.includes(theatre.slug)}
-            />
-          );
-        })}
-      </div>
-    </details>
-  );
-}
-
-function TheatrePicker(props: { theatres: Theatre[] | null; values: HuntValues; error: string | undefined; settings: Settings }) {
-  if (props.theatres === null) {
-    return (
-      <TextField
-        name="theatreText"
-        label={ui.fields.theatreText}
-        value={[...props.values.theatres, props.values.theatreText].filter(Boolean).join(", ")}
-        error={props.error}
-      />
-    );
-  }
-  const home = props.settings.home;
-  const { near, far } = home === null ? { near: [], far: props.theatres.map((theatre) => ({ theatre, km: null })) } : byDistance(props.theatres, home, props.settings.radiusKm);
-  const km = new Map(near.map((item) => [item.theatre.slug, item.km]));
-  return (
-    <Group legend={ui.fields.theatres} error={props.error}>
-      <div class="flex flex-col gap-2">
-        {near.length > 0 ? <TheatreChoices title={ui.nearHome} theatres={near.map((item) => item.theatre)} values={props.values} open km={km} /> : null}
-        {groupByRegion(far.map((item) => item.theatre)).map(([region, list]) => (
-          <TheatreChoices title={region} theatres={list} values={props.values} open={false} />
-        ))}
-      </div>
-    </Group>
-  );
-}
-
 export function ErrorList(props: { errors: string[] }) {
   if (props.errors.length === 0) return null;
   return (
@@ -313,8 +248,111 @@ function MovieSelect(props: { values: HuntValues; movies: ListedMovie[] | null; 
           </option>
         ))}
       </select>
+      <p data-movie-limit hidden={props.values.theatres.length <= MAX_MOVIE_THEATRES} class="text-xs text-muted">
+        {ui.fields.movieListedLimit(MAX_MOVIE_THEATRES)}
+      </p>
     </Field>
   );
+}
+
+function MovieFields(props: { values: HuntValues; movies: ListedMovie[] | null; errors: FieldErrors["fields"] }) {
+  const { values, errors } = props;
+  const formats = [...ui.formats, ...values.formats.filter((format) => !ui.formats.some((known) => known === format))];
+  const kindOf = (kind: HuntValues["movieKind"]) => <Pill type="radio" name="movieKind" value={kind} label={ui.movieKinds[kind]} checked={values.movieKind === kind} />;
+  const errorOf = (kind: HuntValues["movieKind"]): string | undefined => (values.movieKind === kind ? errors["movie"] : undefined);
+  return (
+    <div class="group/film flex flex-col gap-4">
+      <Group legend={ui.fields.movieKind} hiddenLegend>
+        <Pills>
+          {kindOf("listed")}
+          {kindOf("slug")}
+          {kindOf("title")}
+        </Pills>
+      </Group>
+      <div class="hidden group-has-[input[value=listed]:checked]/film:block">
+        <MovieSelect values={values} movies={props.movies} error={errorOf("listed")} />
+      </div>
+      <div class="hidden group-has-[input[value=slug]:checked]/film:block">
+        <TextField name="movieSlugs" label={ui.fields.movieSlug} value={values.movieSlugs} hint={ui.fields.movieSlugHint} error={errorOf("slug")} />
+      </div>
+      <div class="hidden group-has-[input[value=title]:checked]/film:block">
+        <TextField name="movieWords" label={ui.fields.movieTitle} value={values.movieWords} hint={ui.fields.movieTitleHint} error={errorOf("title")} />
+      </div>
+      <Group legend={ui.fields.formats} hint={ui.fields.formatsHint} error={errors["formats"]}>
+        <Pills>
+          {formats.map((format) => (
+            <Pill type="checkbox" name="format" value={format} label={format} checked={values.formats.includes(format)} />
+          ))}
+        </Pills>
+      </Group>
+    </div>
+  );
+}
+
+function DayTimes(props: { values: HuntValues; error: string | undefined }) {
+  const days = ui.weekdays.map((label, index) => ({ label, day: String(index + 1), range: props.values.dayTimes[String(index + 1)] ?? { from: "", to: "" } }));
+  const chosen = days.filter(({ range }) => range.from !== "" || range.to !== "").map(({ label }) => label);
+  return (
+    <Disclosure title={ui.fields.dayTimes} value={chosen.length > 0 ? chosen.join(", ") : ui.current.noDayTimes} open={props.error !== undefined}>
+      <Group legend={ui.fields.dayTimes} hiddenLegend hint={ui.fields.dayTimesHint} error={props.error}>
+        <div class="flex max-w-md flex-col gap-2">
+          {days.map(({ label, day, range }) => (
+            <div class="grid grid-cols-[3rem_1fr_1fr] items-end gap-3">
+              <span class="pb-2 text-sm font-semibold">{label}</span>
+              <TextField name={`dayFrom${day}`} label={ui.fields.timeFrom} value={range.from} type="time" />
+              <TextField name={`dayTo${day}`} label={ui.fields.timeTo} value={range.to} type="time" />
+            </div>
+          ))}
+        </div>
+      </Group>
+    </Disclosure>
+  );
+}
+
+function WhenFields(props: { values: HuntValues; errors: FieldErrors["fields"] }) {
+  const { values, errors } = props;
+  return (
+    <div class="group/when flex flex-col gap-4">
+      <Group legend={ui.fields.windowKind} hiddenLegend error={errors["windowKind"]}>
+        <Pills>
+          <Pill type="radio" name="windowKind" value="next" label={ui.windowKinds.next} checked={values.windowKind === "next"} />
+          <Pill type="radio" name="windowKind" value="fixed" label={ui.windowKinds.fixed} checked={values.windowKind === "fixed"} />
+        </Pills>
+      </Group>
+      <div class="hidden group-has-[input[value=next]:checked]/when:block">
+        <FormGrid>
+          <TextField name="windowDays" label={ui.fields.windowDays} value={values.windowDays} type="number" error={errors["windowDays"]} />
+        </FormGrid>
+      </div>
+      <div class="hidden group-has-[input[value=fixed]:checked]/when:block">
+        <div class="grid grid-cols-2 gap-4">
+          <TextField name="windowFrom" label={ui.fields.windowFrom} value={values.windowFrom} type="date" error={errors["windowFrom"]} />
+          <TextField name="windowTo" label={ui.fields.windowTo} value={values.windowTo} type="date" error={errors["windowTo"]} />
+        </div>
+      </div>
+      <div class="grid grid-cols-2 gap-4">
+        <TextField name="timeFrom" label={ui.fields.timeFrom} value={values.timeFrom} type="time" error={errors["timeFrom"]} />
+        <TextField name="timeTo" label={ui.fields.timeTo} value={values.timeTo} type="time" error={errors["timeTo"]} />
+      </div>
+      <Group legend={ui.fields.weekdays} hint={ui.fields.weekdaysHint} error={errors["weekdays"]}>
+        <Pills>
+          {ui.weekdays.map((label, index) => (
+            <Pill type="checkbox" name="weekday" value={String(index + 1)} label={label} checked={values.weekdays.includes(String(index + 1))} />
+          ))}
+        </Pills>
+      </Group>
+      <div class="-mb-4">
+        <DayTimes values={values} error={errors["dayTimes"]} />
+        <Disclosure title={ui.fields.languages} value={values.languages === "" ? ui.current.allLanguages : values.languages} open={errors["languages"] !== undefined}>
+          <TextField name="languages" label={ui.fields.languages} value={values.languages} hint={ui.fields.languagesHint} error={errors["languages"]} />
+        </Disclosure>
+      </div>
+    </div>
+  );
+}
+
+function zoneText(zone: ZoneValues, kept: string | undefined): string {
+  return zone.from === "" && zone.to === "" && zone.center === "" ? (kept ?? "") : ui.current.zone(zone.from, zone.to, zone.center);
 }
 
 export function HuntFormBody(props: {
@@ -328,147 +366,56 @@ export function HuntFormBody(props: {
   action: string;
   restore: boolean;
 }) {
-  const { values, errors } = props;
-  const fieldError = errors.fields;
-  const formats = [...ui.formats, ...values.formats.filter((format) => !ui.formats.some((known) => known === format))];
-  const movieError = fieldError["movie"];
+  const { values, settings } = props;
+  const errors = props.errors.fields;
   return (
     <form method="post" action={props.action} class="flex flex-col gap-4">
       {props.restore ? <input type="hidden" name="restore" value="1" /> : null}
-      <Card title={ui.sections.what}>
-        <FormGrid>
-          <Wide>
-            <TextField name="name" label={ui.fields.name} value={values.name} error={fieldError["name"]} />
-          </Wide>
-          <Wide>
-            <Group legend={ui.fields.movieKind}>
-              <div class="flex flex-wrap gap-4">
-                <Radio name="movieKind" value="listed" label={ui.movieKinds.listed} checked={values.movieKind === "listed"} />
-                <Radio name="movieKind" value="slug" label={ui.movieKinds.slug} checked={values.movieKind === "slug"} />
-                <Radio name="movieKind" value="title" label={ui.movieKinds.title} checked={values.movieKind === "title"} />
-              </div>
-            </Group>
-          </Wide>
-          <Wide>
-            <MovieSelect values={values} movies={props.movies} error={values.movieKind === "listed" ? movieError : undefined} />
-          </Wide>
-          <TextField
-            name="movieSlugs"
-            label={ui.fields.movieSlug}
-            value={values.movieSlugs}
-            hint={ui.fields.movieSlugHint}
-            error={values.movieKind === "slug" ? movieError : undefined}
-          />
-          <TextField
-            name="movieWords"
-            label={ui.fields.movieTitle}
-            value={values.movieWords}
-            hint={ui.fields.movieTitleHint}
-            error={values.movieKind === "title" ? movieError : undefined}
-          />
-          <Wide>
-            <Group legend={ui.fields.formats} hint={ui.fields.formatsHint} error={fieldError["formats"]}>
-              <div class="flex flex-wrap gap-x-4 gap-y-2">
-                {formats.map((format) => (
-                  <CheckBox name="format" value={format} label={format} checked={values.formats.includes(format)} />
-                ))}
-              </div>
-            </Group>
-          </Wide>
-        </FormGrid>
+      <Card title={ui.sections.theatres}>
+        <TheatrePicker theatres={props.theatres} chosen={values.theatres} typed={values.theatreText} error={errors["theatres"]} settings={settings} />
       </Card>
-      <Card title={ui.sections.where}>
-        <TheatrePicker theatres={props.theatres} values={values} error={fieldError["theatres"]} settings={props.settings} />
+      <Card title={ui.sections.movie}>
+        <MovieFields values={values} movies={props.movies} errors={errors} />
       </Card>
       <Card title={ui.sections.when}>
-        <FormGrid>
-          <Wide>
-            <Group legend={ui.fields.windowKind} error={fieldError["windowKind"]}>
-              <div class="flex flex-wrap gap-4">
-                <Radio name="windowKind" value="fixed" label={ui.windowKinds.fixed} checked={values.windowKind === "fixed"} />
-                <Radio name="windowKind" value="next" label={ui.windowKinds.next} checked={values.windowKind === "next"} />
-              </div>
-            </Group>
-          </Wide>
-          <TextField name="windowFrom" label={ui.fields.windowFrom} value={values.windowFrom} type="date" error={fieldError["windowFrom"]} />
-          <TextField name="windowTo" label={ui.fields.windowTo} value={values.windowTo} type="date" error={fieldError["windowTo"]} />
-          <TextField name="windowDays" label={ui.fields.windowDays} value={values.windowDays} type="number" min={1} max={60} error={fieldError["windowDays"]} />
-          <div class="hidden sm:block" />
-          <TextField name="timeFrom" label={ui.fields.timeFrom} value={values.timeFrom} type="time" error={fieldError["timeFrom"]} />
-          <TextField name="timeTo" label={ui.fields.timeTo} value={values.timeTo} type="time" error={fieldError["timeTo"]} />
-          <Wide>
-            <Group legend={ui.fields.weekdays} hint={ui.fields.weekdaysHint} error={fieldError["weekdays"]}>
-              <div class="flex flex-wrap gap-x-4 gap-y-2">
-                {ui.weekdays.map((label, index) => (
-                  <CheckBox name="weekday" value={String(index + 1)} label={label} checked={values.weekdays.includes(String(index + 1))} />
-                ))}
-              </div>
-            </Group>
-          </Wide>
-          <Wide>
-            <Group legend={ui.fields.dayTimes} hint={ui.fields.dayTimesHint} error={fieldError["dayTimes"]}>
-              <div class="flex max-w-md flex-col gap-2">
-                {ui.weekdays.map((label, index) => {
-                  const day = String(index + 1);
-                  const range = values.dayTimes[day] ?? { from: "", to: "" };
-                  return (
-                    <div class="grid grid-cols-[3rem_1fr_1fr] items-end gap-3">
-                      <span class="pb-2 text-sm font-semibold">{label}</span>
-                      <TextField name={`dayFrom${day}`} label={ui.fields.timeFrom} value={range.from} type="time" />
-                      <TextField name={`dayTo${day}`} label={ui.fields.timeTo} value={range.to} type="time" />
-                    </div>
-                  );
-                })}
-              </div>
-            </Group>
-          </Wide>
-          <Wide>
-            <TextField name="languages" label={ui.fields.languages} value={values.languages} hint={ui.fields.languagesHint} error={fieldError["languages"]} />
-          </Wide>
-        </FormGrid>
+        <WhenFields values={values} errors={errors} />
       </Card>
       <Card title={ui.sections.seats}>
         <FormGrid>
-          <TextField name="together" label={ui.fields.together} value={values.together} type="number" min={1} max={10} error={fieldError["together"]} />
-          <TextField name="threshold" label={ui.fields.threshold} value={values.threshold} type="number" min={0} error={fieldError["threshold"]} />
-          <Wide>
-            <Group legend={ui.fields.zone}>
-              <ZoneFields
-                prefix="zone"
-                values={values.zone}
-                labels={{ from: ui.fields.zoneFrom, to: ui.fields.zoneTo, center: ui.fields.zoneCenter }}
-                error={fieldError["zone"]}
-                kept={props.zoneKept}
-              />
-            </Group>
-          </Wide>
-          <TextField name="interval" label={ui.fields.interval} value={values.interval} type="number" min={1} hint={ui.fields.intervalHint} error={fieldError["interval"]} />
+          <TextField name="together" label={ui.fields.together} value={values.together} type="number" min={1} max={10} error={errors["together"]} />
         </FormGrid>
+        <div class="mt-4 -mb-4">
+          <Disclosure title={ui.fields.zone} value={zoneText(values.zone, props.zoneKept)} open={errors["zone"] !== undefined}>
+            <ZoneFields prefix="zone" values={values.zone} labels={{ from: ui.fields.zoneFrom, to: ui.fields.zoneTo, center: ui.fields.zoneCenter }} error={errors["zone"]} kept={props.zoneKept} />
+          </Disclosure>
+        </div>
       </Card>
       <Card title={ui.sections.alerts}>
-        <FormGrid>
-          <Wide>
-            <Group legend={ui.fields.notify}>
-              <div class="grid gap-2 sm:grid-cols-2">
-                {NOTIFY_KEYS.map((key) => (
-                  <CheckBox name="notify" value={key} label={ui.notify[key]} checked={values.notify.includes(key)} />
-                ))}
-              </div>
-            </Group>
-          </Wide>
-          <Wide>
-            <Group legend={ui.fields.destinations}>
-              <DestinationFields saved={props.savedDestinations} removed={values.destinations.removed} error={fieldError["destinations"]} />
-            </Group>
-          </Wide>
-          <Wide>
-            <CheckBox name="enabled" value="1" label={ui.fields.enabled} checked={values.enabled} />
-          </Wide>
-        </FormGrid>
+        <Group legend={ui.fields.notify} hiddenLegend>
+          <Pills>
+            {NOTIFY_KEYS.map((key) => (
+              <Pill type="checkbox" name="notify" value={key} label={ui.notify[key]} checked={values.notify.includes(key)} />
+            ))}
+          </Pills>
+        </Group>
+        <div class="mt-4 -mb-4">
+          <Disclosure title={ui.fields.threshold} value={values.threshold} open={errors["threshold"] !== undefined}>
+            <TextField name="threshold" label={ui.fields.threshold} value={values.threshold} type="number" min={0} error={errors["threshold"]} />
+          </Disclosure>
+          <Disclosure title={ui.fields.interval} value={values.interval === "" ? ui.current.defaultInterval(settings.defaultIntervalMinutes) : values.interval} open={errors["interval"] !== undefined}>
+            <TextField name="interval" label={ui.fields.interval} value={values.interval} type="number" min={1} hint={ui.fields.intervalHint} error={errors["interval"]} />
+          </Disclosure>
+          <Disclosure title={ui.fields.destinations} value={props.savedDestinations.length === 0 ? ui.current.noDestinations : String(props.savedDestinations.length)} open={errors["destinations"] !== undefined}>
+            <DestinationFields saved={props.savedDestinations} removed={values.destinations.removed} error={errors["destinations"]} />
+          </Disclosure>
+        </div>
       </Card>
-      <div>
+      <Card>
+        <TextField name="name" label={ui.fields.name} value={values.name} hint={ui.fields.nameHint} error={errors["name"]} />
+      </Card>
+      <SaveBar>
         <Button label={ui.actions.save} icon="check" variant="primary" />
-      </div>
+      </SaveBar>
     </form>
   );
 }

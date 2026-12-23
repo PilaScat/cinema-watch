@@ -28,6 +28,7 @@ export const displayClass = "font-display text-2xl tracking-wide";
 export const tileClass = "rounded-xl border border-border bg-surface";
 export const linkTileClass = `${tileClass} hover:border-muted`;
 export const textLinkClass = "font-semibold underline decoration-muted underline-offset-4 hover:decoration-foreground";
+export const rowLinkClass = "flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-0.5 py-3 hover:underline";
 export const selectedClass = "border-foreground bg-foreground text-background";
 const plainSummaryClass = "list-none [&::-webkit-details-marker]:hidden";
 const focusClass = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
@@ -56,7 +57,7 @@ export function FilterForm(props: { action: string; children: Child }) {
   );
 }
 
-export function PageHeader(props: { title: string; description?: string; actions?: Child; back?: { href: string; label: string } }) {
+export function PageHeader(props: { title: string; description?: string; actions?: Child; back?: { href: string; label: string }; meta?: Child }) {
   return (
     <div class="mb-6">
       {props.back ? (
@@ -69,6 +70,7 @@ export function PageHeader(props: { title: string; description?: string; actions
         <div class="min-w-0">
           <h1 class="font-display text-4xl tracking-wide sm:text-5xl">{props.title}</h1>
           {props.description ? <p class="mt-1 text-muted">{props.description}</p> : null}
+          {props.meta ? <div class="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1">{props.meta}</div> : null}
         </div>
         {props.actions ? <div class="relative flex flex-wrap items-center gap-2">{props.actions}</div> : null}
       </div>
@@ -150,12 +152,12 @@ export function Button(props: ButtonProps) {
   );
 }
 
-export function LinkButton(props: { href: string; label: string; icon?: IconName; variant?: Variant; size?: Size; external?: boolean }) {
+export function LinkButton(props: { href: string; label: string; icon?: IconName; variant?: Variant; size?: Size; external?: boolean; class?: string }) {
   const iconOnly = props.size === "icon";
   return (
     <a
       href={props.href}
-      class={buttonClass(props.variant, props.size)}
+      class={cx(buttonClass(props.variant, props.size), props.class)}
       title={iconOnly ? props.label : undefined}
       aria-label={iconOnly ? props.label : undefined}
       target={props.external ? "_blank" : undefined}
@@ -167,21 +169,17 @@ export function LinkButton(props: { href: string; label: string; icon?: IconName
   );
 }
 
-export function PreviewButton(props: { url: string; label: string; title: string; class?: string }) {
+export function PreviewButton(props: { url: string; label: string; title: string }) {
   return (
     <button
       type="button"
       data-preview={props.url}
       aria-expanded="false"
       title={props.title}
-      class={cx(
-        "inline-flex items-center gap-1 rounded-md underline decoration-dotted underline-offset-4 hover:decoration-solid",
-        focusClass,
-        props.class,
-      )}
+      class={cx(buttonClass("outline", "sm"), "aria-expanded:bg-surface-2")}
     >
       <Icon name="armchair" class="busy-icon" />
-      {props.label}
+      <span class="max-sm:sr-only">{props.label}</span>
     </button>
   );
 }
@@ -297,7 +295,7 @@ export function MoreMenu(props: { label: string; icon?: IconName; size?: Size; c
     <details data-menu class="sm:relative">
       <summary class={cx(buttonClass("outline", props.size), "cursor-pointer", plainSummaryClass)}>
         <Icon name={props.icon ?? "ellipsis"} />
-        <span>{props.label}</span>
+        <span class={props.icon === undefined ? "max-sm:sr-only" : undefined}>{props.label}</span>
       </summary>
       <div class="absolute top-full left-0 z-20 mt-1 flex min-w-60 flex-col rounded-xl border border-border bg-surface p-1 shadow-lg sm:right-0 sm:left-auto [&_a]:w-full [&_a]:justify-start [&_button]:w-full [&_button]:justify-start [&_form]:w-full">
         {props.children}
