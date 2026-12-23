@@ -21,6 +21,7 @@ const SHARED = new Set([
   "ui.theatres.luxe",
   "ui.search.resultsTitle",
   "ui.settings.groups.app",
+  "ui.calendar.google",
   "ui.settings.sections.wallet",
   "ui.settings.fields.walletIssuerId",
   "ui.tickets.fields.title",

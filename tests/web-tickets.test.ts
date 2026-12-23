@@ -214,9 +214,10 @@ describe("Google Wallet from the tickets page", () => {
     expect(page).not.toContain("Google Wallet non configurato.");
     expect(page).toContain(`data-wallet-link="/tickets/${ticket?.id}/wallet/link" data-mode="copy" data-done="Link copiato"`);
     expect(page).toContain('data-mode="share"');
-    const [inSight = "", inMenu = ""] = page.slice(page.indexOf(`/tickets/${ticket?.id}/card.png" alt=`)).split("<details data-menu");
+    const [inSight = "", calendar = "", inMenu = ""] = page.slice(page.indexOf(`/tickets/${ticket?.id}/card.png" alt=`)).split("<details data-menu");
     const labels = (html: string) => [...(html.split("</details>")[0] ?? "").matchAll(/<(?:a|button)[^>]*>(?:<svg.*?<\/svg>)?<span[^>]*>([^<]+)<\/span>/gs)].map((match) => match[1]);
     expect(labels(inSight)).toEqual(["Aggiungi a Google Wallet", "Condividi", "Scarica immagine"]);
+    expect(labels(calendar)).toEqual(["Google Calendar", "File .ics"]);
     expect(labels(inMenu)).toEqual(["Scarica immagine", "Copia il link di Wallet", "Condividi il link di Wallet", "Invia", "Elimina"]);
     expect(link.headers.get("cache-control")).toBe("private, no-store");
     expect(answer.url?.startsWith(WALLET_SAVE_URL)).toBe(true);

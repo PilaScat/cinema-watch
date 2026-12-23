@@ -398,6 +398,12 @@ export const en = {
       afterBought: "Bought the tickets? Add them from the PDF of the order.",
       afterBoughtLink: "Tickets",
     },
+    calendar: {
+      add: "Add to the calendar",
+      short: "Calendar",
+      google: "Google Calendar",
+      file: ".ics file",
+    },
     settings: {
       title: "Settings",
       index: "Sections of the settings",

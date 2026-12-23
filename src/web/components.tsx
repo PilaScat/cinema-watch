@@ -280,12 +280,13 @@ export function Notice(props: { tone?: Tone; children: Child }) {
   );
 }
 
-export function MoreMenu(props: { label: string; icon?: IconName; size?: Size; align?: "start" | "end"; children: Child }) {
+export function MoreMenu(props: { label: string; shortLabel?: string; icon?: IconName; size?: Size; align?: "start" | "end"; children: Child }) {
   return (
     <details data-menu class="sm:relative">
       <summary class={cx(buttonClass("outline", props.size), "cursor-pointer", plainSummaryClass)}>
         <Icon name={props.icon ?? "ellipsis"} />
-        <span class={props.icon === undefined ? "max-sm:sr-only" : undefined}>{props.label}</span>
+        {props.shortLabel ? <span class="sm:hidden">{props.shortLabel}</span> : null}
+        <span class={props.shortLabel ? "max-sm:hidden" : props.icon === undefined ? "max-sm:sr-only" : undefined}>{props.label}</span>
       </summary>
       <div
         class={cx(
