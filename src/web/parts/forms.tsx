@@ -137,10 +137,10 @@ export function Radio(props: { name: string; value: string; label: string; check
   );
 }
 
-export function Group(props: { legend: string; hint?: string; error?: string | undefined; children: Child }) {
+export function Group(props: { legend: string; hiddenLegend?: boolean; hint?: string; error?: string | undefined; children: Child }) {
   return (
     <fieldset class="flex min-w-0 flex-col gap-2">
-      <legend class="mb-1.5 text-sm font-semibold">{props.legend}</legend>
+      <legend class={props.hiddenLegend ? "sr-only" : "mb-1.5 text-sm font-semibold"}>{props.legend}</legend>
       {props.children}
       {props.hint ? <p class="text-xs text-muted">{props.hint}</p> : null}
       {props.error ? <p class="text-xs font-semibold text-danger">{props.error}</p> : null}

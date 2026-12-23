@@ -83,7 +83,7 @@ describe("language of the page", () => {
 
   it("explains a refused form in the language of the page", async () => {
     const { instance } = await createWebApp(harness, { language: null });
-    const send = (language: string) => instance.request("/hunts", post(huntForm({ name: "" }), { origin: ORIGIN, "accept-language": language }));
+    const send = (language: string) => instance.request("/hunts", post(huntForm({ name: "x".repeat(81) }), { origin: ORIGIN, "accept-language": language }));
 
     expect(await (await send("en")).text()).toContain("from 1 to 80 characters");
     expect(await (await send("it")).text()).toContain("da 1 a 80 caratteri");

@@ -41,6 +41,7 @@ const names = [
   "trash-2",
   "upload",
   "wallet",
+  "x",
 ];
 
 function body(svg) {

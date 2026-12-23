@@ -108,7 +108,7 @@ describe("film menu in the hunt form", () => {
   it("shows an existing hunt on a programmed film in the menu", async () => {
     const { instance, huntId } = await createWebApp(harness);
 
-    const html = await (await instance.request(`/hunts/${huntId}`)).text();
+    const html = await (await instance.request(`/hunts/${huntId}/edit`)).text();
 
     expect(html).toMatch(/name="movieKind" value="listed" checked/);
     expect(optionsOf(html).find((option) => option.selected)?.value).toBe("dune-parte-tre");
@@ -122,7 +122,7 @@ describe("film menu in the hunt form", () => {
       },
     });
 
-    const html = await (await instance.request(`/hunts/${huntId}`)).text();
+    const html = await (await instance.request(`/hunts/${huntId}/edit`)).text();
 
     expect(html).toMatch(/name="movieKind" value="slug" checked/);
     expect(html).toMatch(/name="movieSlugs"[^>]*value="dune-parte-tre, film-futuro"/);
@@ -136,7 +136,7 @@ describe("film menu in the hunt form", () => {
       },
     });
 
-    const html = await (await instance.request(`/hunts/${huntId}`)).text();
+    const html = await (await instance.request(`/hunts/${huntId}/edit`)).text();
 
     expect(html).toMatch(/name="movieKind" value="title" checked/);
     expect(html).toMatch(/name="movieWords"[^>]*value="dune"/);

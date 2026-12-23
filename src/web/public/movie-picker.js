@@ -15,7 +15,10 @@ function fill(options, keep) {
 }
 
 function checkedTheatres() {
-  return [...form.querySelectorAll("input[name=theatre]:checked")].map((box) => box.value).slice(0, Number(select.dataset.max));
+  const slugs = [...form.querySelectorAll("input[name=theatre]:checked")].map((box) => box.value);
+  const max = Number(select.dataset.max);
+  form.querySelector("[data-movie-limit]").hidden = slugs.length <= max;
+  return slugs.slice(0, max);
 }
 
 async function reload() {

@@ -1,36 +1,19 @@
 import type { Hono } from "hono";
 import type { Hunt, HuntState } from "../../model.js";
 import { backTo, renderPage, type AppDeps, type AppEnv } from "../app.js";
-import { ActionForm, Badge, Button, Card, cx, displayClass, Empty, LinkButton, Notice, PageHeader, TextLink, type Tone } from "../components.js";
-import { RoundActions } from "../parts/hunt-actions.js";
+import { ActionForm, Badge, Button, Card, cx, displayClass, Empty, LinkButton, Notice, PageHeader, TextLink } from "../components.js";
+import { huntSummary, RoundActions, RoundTimes, StateBadge } from "../parts/hunt-actions.js";
 import { windowEnded } from "../../watcher-rules.js";
-import { copy, formatDay, formatTime } from "../i18n.js";
+import { copy } from "../i18n.js";
 
 const MUTE_MS = 24 * 60 * 60_000;
-
-function windowText(hunt: Hunt): string {
-  const ui = copy.ui.home;
-  return hunt.window.kind === "fixed" ? ui.windowFixed(formatDay(hunt.window.from), formatDay(hunt.window.to)) : ui.windowNext(hunt.window.days);
-}
-
-function stateBadge(hunt: Hunt, state: HuntState | undefined, now: number): { tone: Tone; text: string } {
-  const ui = copy.ui.common.states;
-  if (hunt.archivedAt !== null) return { tone: "muted", text: ui.archived };
-  if (!hunt.enabled) return { tone: "muted", text: ui.paused };
-  if (state?.mutedUntil && state.mutedUntil > now) return { tone: "neutral", text: ui.muted(formatTime(state.mutedUntil)) };
-  if (state?.lastRun && !state.lastRun.ok) return { tone: "danger", text: ui.failed };
-  return { tone: "success", text: ui.active };
-}
 
 function HuntCard(props: { hunt: Hunt; state: HuntState | undefined; theatres: Record<string, string>; now: number }) {
   const { hunt, state, now } = props;
   const ui = copy.ui.home;
-  const actions = copy.ui.common.actions;
   const showings = Object.values(state?.showings ?? {});
   const withSeats = showings.filter((showing) => showing.seats?.ok === true).length;
-  const badge = stateBadge(hunt, state, now);
   const pending = state?.pendingMovieSlugs.length ?? 0;
-  const active = hunt.enabled && hunt.archivedAt === null;
   return (
     <Card>
       <div class="flex flex-wrap items-start justify-between gap-3">
@@ -39,35 +22,22 @@ function HuntCard(props: { hunt: Hunt; state: HuntState | undefined; theatres: R
             <a href={`/hunts/${hunt.id}`} class={cx(displayClass, "hover:underline")}>
               {hunt.name}
             </a>
-            <Badge tone={badge.tone}>{badge.text}</Badge>
+            <StateBadge hunt={hunt} state={state} now={now} />
           </div>
-          <p class="mt-1 text-sm text-muted">
-            {[hunt.theatres.map((slug) => props.theatres[slug] ?? slug).join(", "), hunt.formats.length > 0 ? hunt.formats.join(", ") : ui.allFormats, windowText(hunt)].join(" · ")}
-          </p>
+          <p class="mt-1 text-sm text-muted">{huntSummary(hunt, props.theatres)}</p>
         </div>
         <div class="flex flex-wrap items-center gap-2">
-          <RoundActions hunt={hunt} state={state} now={now} muteSize="icon" />
-          {hunt.archivedAt !== null ? (
-            <ActionForm action={`/hunts/${hunt.id}/restore`}>
-              <Button label={ui.restore} icon="refreshCw" size="sm" variant="outline" />
-            </ActionForm>
-          ) : null}
-          <LinkButton href={`/hunts/${hunt.id}`} label={actions.edit} icon="pencil" size="icon" variant="outline" />
+          <RoundActions hunt={hunt} state={state} now={now} size="sm" />
         </div>
       </div>
       <div class="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-border pt-3 text-sm">
         <Badge tone="neutral">{ui.showings(showings.length)}</Badge>
         <Badge tone={withSeats > 0 ? "gold" : "muted"}>{ui.withSeats(withSeats)}</Badge>
-        <span class="flex flex-wrap gap-x-4 text-xs text-muted sm:ml-auto">
-          {state?.lastRun ? <span>{ui.lastRun(formatTime(state.lastRun.at))}</span> : null}
-          {active && state?.nextRunAt ? <span>{ui.nextRun(formatTime(state.nextRunAt))}</span> : null}
+        {pending > 0 ? <Badge>{ui.pendingMovies(pending)}</Badge> : null}
+        <span class="sm:ml-auto">
+          <RoundTimes hunt={hunt} state={state} now={now} />
         </span>
       </div>
-      {pending > 0 ? (
-        <a href={`/hunts/${hunt.id}`} class="mt-3 inline-block">
-          <Badge>{ui.pendingMovies(pending)}</Badge>
-        </a>
-      ) : null}
     </Card>
   );
 }
@@ -104,7 +74,7 @@ export function registerHomeRoutes(app: Hono<AppEnv>, deps: AppDeps): void {
                     <Button label={ui.refreshAll} icon="refreshCw" />
                   </ActionForm>
                 ) : null}
-                <LinkButton href="/hunts/new" label={ui.addHunt} icon="plus" variant="primary" />
+                <LinkButton href="/hunts/new" label={ui.addHunt} icon="plus" variant="primary" class="max-sm:order-first" />
               </>
             }
           />
@@ -125,7 +95,7 @@ export function registerHomeRoutes(app: Hono<AppEnv>, deps: AppDeps): void {
           )}
           {archived.length > 0 ? (
             <details class="mt-8">
-              <summary class={cx("cursor-pointer text-muted", displayClass)}>{ui.archived}</summary>
+              <summary class={cx("cursor-pointer text-muted", displayClass)}>{ui.archived(archived.length)}</summary>
               <div class="mt-4 grid gap-4">
                 {archived.map((hunt) => (
                   <HuntCard hunt={hunt} state={state.hunts[hunt.id]} theatres={theatres} now={now()} />
@@ -147,18 +117,19 @@ export function registerHomeRoutes(app: Hono<AppEnv>, deps: AppDeps): void {
     const id = c.req.param("id");
     const hunt = deps.watcher.huntById(id);
     if (hunt === null) return c.notFound();
-    if (windowEnded(hunt, (deps.now ?? Date.now)())) return c.redirect(`/hunts/${id}?restore=dates`, 303);
+    if (windowEnded(hunt, (deps.now ?? Date.now)())) return c.redirect(`/hunts/${id}/edit?restore=dates`, 303);
     await deps.watcher.restore(id);
     return c.redirect(`/hunts/${id}`, 303);
   });
 
-  app.post("/hunts/:id/:action{(refresh|mute|resume|bought)}", async (c) => {
+  app.post("/hunts/:id/:action{(refresh|mute|resume|pause|bought)}", async (c) => {
     const id = c.req.param("id");
     if (deps.watcher.huntById(id) === null) return c.notFound();
     const action = c.req.param("action");
     if (action === "refresh") await deps.watcher.runNow(id);
     if (action === "mute") await deps.watcher.mute(id, MUTE_MS);
     if (action === "resume") await deps.watcher.resume(id);
+    if (action === "pause") await deps.watcher.pause(id);
     if (action === "bought") await deps.watcher.markBought(id);
     return backTo(c);
   });

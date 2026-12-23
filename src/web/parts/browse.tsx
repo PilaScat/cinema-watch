@@ -154,16 +154,15 @@ function ShowingSeats(props: ShowingRowProps) {
   const { analysis } = props;
   if (props.showing.delisted) return null;
   if (analysis === null) return <span class="text-muted">{ui.hallUnavailable}</span>;
-  if (analysis === undefined) return <PreviewButton url={props.previewUrl} label={ui.openHall} title={ui.previewTitle} class="text-muted" />;
   return (
     <>
-      <span>{ui.free(analysis.free)}</span>
-      <PreviewButton
-        url={props.previewUrl}
-        label={ui.freeGood(analysis.freeInZone)}
-        title={ui.previewTitle}
-        class={analysis.freeInZone > 0 ? "font-semibold text-gold" : "text-muted"}
-      />
+      {analysis === undefined ? null : (
+        <>
+          <span>{ui.free(analysis.free)}</span>
+          <span class={analysis.freeInZone > 0 ? "font-semibold text-gold" : "text-muted"}>{ui.freeGood(analysis.freeInZone)}</span>
+        </>
+      )}
+      <PreviewButton url={props.previewUrl} label={ui.preview} title={ui.previewTitle} />
     </>
   );
 }
