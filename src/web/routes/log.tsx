@@ -3,12 +3,13 @@ import { SHOWING_KEY } from "../../keys.js";
 import { romeToday } from "../../dates.js";
 import type { EventEntry } from "../../events.js";
 import { renderPage, type AppDeps, type AppEnv } from "../app.js";
-import { Badge, Button, Card, Empty, inputClass, PageHeader, Rows, TextLink, tileClass, type Tone } from "../components.js";
-import { hereOf } from "../parts/navigation.js";
+import { Badge, Button, cx, Empty, inputClass, LinkButton, PageHeader, Rows, SectionTitle, textLinkClass, tileClass, type Tone } from "../components.js";
+import { hereOf, withQuery } from "../parts/navigation.js";
 import { copy, formatDay, formatTime, localized } from "../i18n.js";
 
 const ui = localized((all) => all.ui.log);
-const EVENTS_SHOWN = 500;
+const PAGE_SIZE = 50;
+const ROUND = "round";
 const KIND_TONES: Record<string, Tone> = {
   newShowing: "success",
   seatsFreed: "gold",
@@ -23,18 +24,23 @@ function kindLabel(kind: string): string {
   return (ui.kinds as Record<string, string>)[kind] ?? kind;
 }
 
-function timeOf(entry: EventEntry): string {
-  return `${formatDay(romeToday(new Date(entry.t)))} ${formatTime(entry.t)}`;
-}
-
 function detailOf(entry: EventEntry): string {
   const detail = entry.detail ?? "";
-  return entry.kind === "round" && /^\d+$/.test(detail) ? copy.ui.home.showings(Number(detail)) : detail;
+  return entry.kind === ROUND && /^\d+$/.test(detail) ? copy.ui.home.showings(Number(detail)) : detail;
 }
 
 function showingLink(entry: EventEntry, here: string): string | null {
   if (entry.key === null || !SHOWING_KEY.test(entry.key)) return null;
-  return `/showings/${entry.key}?${new URLSearchParams({ ...(entry.huntId === null ? {} : { hunt: entry.huntId }), from: here }).toString()}`;
+  return withQuery(`/showings/${entry.key}`, { hunt: entry.huntId ?? undefined, from: here });
+}
+
+function byDay(entries: EventEntry[]): Array<[string, EventEntry[]]> {
+  return [...Map.groupBy(entries, (entry) => romeToday(new Date(entry.t)))];
+}
+
+function pageNumber(text: string | undefined, pages: number): number {
+  const page = /^\d{1,4}$/.test(text ?? "") ? Number(text) : 1;
+  return Math.min(Math.max(page, 1), pages);
 }
 
 function Select(props: { name: string; label: string; value: string; options: Array<[string, string]> }) {
@@ -54,57 +60,78 @@ function Select(props: { name: string; label: string; value: string; options: Ar
   );
 }
 
+function EventRow(props: { entry: EventEntry; huntName: string | null; link: string | null }) {
+  const { entry, link } = props;
+  const detail = detailOf(entry);
+  return (
+    <li class="relative flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3 text-sm sm:grid sm:grid-cols-[3rem_11rem_minmax(0,1fr)_minmax(0,18rem)]">
+      <time datetime={new Date(entry.t).toISOString()} class="font-semibold tabular-nums">
+        {formatTime(entry.t)}
+      </time>
+      <span>
+        <Badge tone={KIND_TONES[entry.kind] ?? "muted"}>{kindLabel(entry.kind)}</Badge>
+      </span>
+      <span class="min-w-0 wrap-anywhere">
+        {link === null ? (
+          detail
+        ) : (
+          <a href={link} class={cx(textLinkClass, "after:absolute after:inset-0")}>
+            {detail === "" ? ui.openShowing : detail}
+          </a>
+        )}
+      </span>
+      {props.huntName === null ? null : <span class="min-w-0 truncate text-muted max-sm:basis-full sm:text-right">{props.huntName}</span>}
+    </li>
+  );
+}
+
 export function registerLogRoutes(app: Hono<AppEnv>, deps: AppDeps): void {
   app.get("/log", async (c) => {
     const huntFilter = c.req.query("hunt") ?? "";
     const kindFilter = c.req.query("kind") ?? "";
     const hunts = deps.watcher.config().hunts;
     const names = new Map(hunts.map((hunt) => [hunt.id, hunt.name]));
-    const all = await deps.watcher.events(EVENTS_SHOWN);
-    const entries = all.filter((entry) => (huntFilter === "" || entry.huntId === huntFilter) && (kindFilter === "" || entry.kind === kindFilter));
+    const all = await deps.watcher.events();
+    const matching = all.filter((entry) => (huntFilter === "" || entry.huntId === huntFilter) && (kindFilter === "" ? entry.kind !== ROUND : entry.kind === kindFilter));
+    const pages = Math.max(1, Math.ceil(matching.length / PAGE_SIZE));
+    const page = pageNumber(c.req.query("page"), pages);
+    const entries = matching.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
     const kinds = [...new Set([...Object.keys(ui.kinds), ...all.map((entry) => entry.kind)])];
+    const pageHref = (target: number) => withQuery("/log", { hunt: huntFilter || undefined, kind: kindFilter || undefined, page: target === 1 ? undefined : String(target) });
+    const huntNameOf = (entry: EventEntry) => (entry.huntId === null || huntFilter !== "" ? null : (names.get(entry.huntId) ?? ui.deletedHunt));
     return renderPage(c, deps, {
       title: ui.title,
       section: "hunts",
       body: (
         <>
           <PageHeader title={ui.title} description={ui.description} back={{ href: names.has(huntFilter) ? `/hunts/${huntFilter}` : "/", label: copy.ui.common.actions.back }} />
-          <Card class="mb-4">
-            <form method="get" action="/log" class="grid min-w-0 items-end gap-3 sm:grid-cols-3">
-              <Select name="hunt" label={ui.filters.hunt} value={huntFilter} options={[["", ui.filters.all], ...hunts.map((hunt): [string, string] => [hunt.id, hunt.name])]} />
-              <Select name="kind" label={ui.filters.kind} value={kindFilter} options={[["", ui.filters.allKinds], ...kinds.map((kind): [string, string] => [kind, kindLabel(kind)])]} />
-              <div>
-                <Button label={ui.filters.apply} icon="search" variant="outline" />
-              </div>
-            </form>
-          </Card>
-          {entries.length === 0 ? (
-            <Empty text={ui.empty} />
-          ) : (
-            <Rows class={tileClass}>
-              {entries.map((entry) => {
-                const link = showingLink(entry, hereOf(c));
-                const huntName = entry.huntId === null ? null : (names.get(entry.huntId) ?? ui.deletedHunt);
-                return (
-                  <li class="grid min-w-0 gap-1 px-4 py-3 text-sm sm:grid-cols-[9rem_12rem_11rem_1fr] sm:gap-3">
-                    <span class="text-muted">{timeOf(entry)}</span>
-                    <span class="min-w-0 truncate font-semibold">{huntName ?? ""}</span>
-                    <span>
-                      <Badge tone={KIND_TONES[entry.kind] ?? "muted"}>{kindLabel(entry.kind)}</Badge>
-                    </span>
-                    <span class="min-w-0 break-words">
-                      {detailOf(entry)}
-                      {link ? (
-                        <TextLink href={link} class="ml-2">
-                          {ui.openShowing}
-                        </TextLink>
-                      ) : null}
-                    </span>
-                  </li>
-                );
-              })}
-            </Rows>
-          )}
+          <form method="get" action="/log" class="mb-6 grid min-w-0 grid-cols-2 items-end gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]">
+            <Select name="hunt" label={ui.filters.hunt} value={huntFilter} options={[["", ui.filters.all], ...hunts.map((hunt): [string, string] => [hunt.id, hunt.name])]} />
+            <Select name="kind" label={ui.filters.kind} value={kindFilter} options={[["", ui.filters.allKinds], ...kinds.map((kind): [string, string] => [kind, kindLabel(kind)])]} />
+            <div>
+              <Button label={ui.filters.apply} icon="search" variant="outline" />
+            </div>
+          </form>
+          {entries.length === 0 ? <Empty text={ui.empty} /> : null}
+          <div class="flex flex-col gap-6">
+            {byDay(entries).map(([day, dayEntries]) => (
+              <section>
+                <SectionTitle>{formatDay(day)}</SectionTitle>
+                <Rows class={tileClass}>
+                  {dayEntries.map((entry) => (
+                    <EventRow entry={entry} huntName={huntNameOf(entry)} link={showingLink(entry, hereOf(c))} />
+                  ))}
+                </Rows>
+              </section>
+            ))}
+          </div>
+          {pages > 1 ? (
+            <nav aria-label={ui.pages.label} class="mt-6 flex flex-wrap items-center justify-between gap-3">
+              {page > 1 ? <LinkButton href={pageHref(page - 1)} label={ui.pages.newer} variant="outline" /> : <span />}
+              <span class="text-sm text-muted">{ui.pages.current(page, pages)}</span>
+              {page < pages ? <LinkButton href={pageHref(page + 1)} label={ui.pages.older} variant="outline" /> : <span />}
+            </nav>
+          ) : null}
         </>
       ),
     });

@@ -178,21 +178,21 @@ describe("store lines", () => {
 });
 
 describe("store maintenance", () => {
-  it("keeps the last lines atomically", async () => {
+  it("keeps the chosen lines atomically", async () => {
     const store = createStore(dir);
     for (const line of ["1", "2", "3", "4", "5"]) await store.appendLine("k.jsonl", line);
-    await store.keepLastLines("k.jsonl", 2);
+    await store.keepLines("k.jsonl", (lines) => lines.slice(-2));
     expect(await store.readLines("k.jsonl")).toEqual(["4", "5"]);
     expect(await readdir(dir)).toEqual(["k.jsonl"]);
-    await store.keepLastLines("k.jsonl", 10);
+    await store.keepLines("k.jsonl", (lines) => lines);
     expect(await store.readLines("k.jsonl")).toEqual(["4", "5"]);
-    await store.keepLastLines("k.jsonl", 0);
+    await store.keepLines("k.jsonl", () => []);
     expect(await store.readLines("k.jsonl")).toEqual([]);
   });
 
   it("does nothing when keeping lines of a missing file", async () => {
     const store = createStore(dir);
-    await store.keepLastLines("none.jsonl", 3);
+    await store.keepLines("none.jsonl", (lines) => lines);
     expect(await readdir(dir)).toEqual([]);
   });
 

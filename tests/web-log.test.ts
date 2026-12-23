@@ -26,8 +26,11 @@ async function app(options: { tick?: boolean } = {}) {
   return { instance, watcher, huntId: config.hunts[0]?.id ?? "" };
 }
 
+const rows = (html: string) => [...html.matchAll(/<time /g)].length;
+const badge = (label: string) => new RegExp(`<span class="[^"]*">${label}</span>`);
+
 describe("log page", () => {
-  it("lists the events with Italian labels and a link to the showing", async () => {
+  it("lists the events with Italian labels and a link to the showing, without the rounds", async () => {
     const { instance, huntId } = await app();
 
     const response = await instance.request("/log");
@@ -35,7 +38,7 @@ describe("log page", () => {
 
     expect(response.status).toBe(200);
     expect(html).toContain("Nuovo spettacolo");
-    expect(html).toContain("Giro");
+    expect(html).not.toMatch(badge("Giro"));
     expect(html).toContain("Dune IMAX Verona");
     expect(html).toContain(`/showings/5116-575978?hunt=${huntId}`);
     expect(html).not.toContain("Nessun evento.");
@@ -45,14 +48,17 @@ describe("log page", () => {
     const { instance, huntId } = await app();
 
     const byKind = await (await instance.request("/log?kind=newShowing")).text();
+    const rounds = await (await instance.request("/log?kind=round")).text();
     const byHunt = await (await instance.request(`/log?hunt=${huntId}`)).text();
     const otherHunt = await (await instance.request("/log?hunt=zzzzzzzz")).text();
-    const rows = (html: string) => [...html.matchAll(/<li class="grid/g)].length;
 
     expect(byKind).toContain("Nuovo spettacolo");
-    expect(byKind).not.toMatch(/<span class="[^"]*">Giro<\/span>/);
+    expect(byKind).not.toMatch(badge("Giro"));
     expect(rows(byKind)).toBeGreaterThan(0);
-    expect(rows(byKind)).toBeLessThan(rows(byHunt));
+    expect(rows(byHunt)).toBeGreaterThan(0);
+    expect(byHunt).not.toMatch(badge("Giro"));
+    expect(rounds).toMatch(badge("Giro"));
+    expect(rounds).not.toMatch(badge("Nuovo spettacolo"));
     expect(otherHunt).toContain("Nessun evento.");
   });
 
@@ -63,10 +69,37 @@ describe("log page", () => {
       await store.appendLine("events.jsonl", JSON.stringify({ t: harness.now(), huntId: null, kind, key: null, detail }));
     }
 
-    const html = await (await instance.request("/log")).text();
-    const details = [...html.matchAll(/break-words">([^<]*)</g)].map((match) => match[1]);
+    const rounds = await (await instance.request("/log?kind=round")).text();
+    const events = await (await instance.request("/log")).text();
+    const details = (html: string) => [...html.matchAll(/wrap-anywhere">([^<]*)</g)].map((match) => match[1]);
 
-    expect(details.sort()).toEqual(["0 spettacoli", "1 spettacolo", "12 spettacoli", "7", "ok"]);
+    expect(details(rounds)).toEqual(["ok", "12 spettacoli", "1 spettacolo", "0 spettacoli"]);
+    expect(details(events)).toEqual(["7"]);
+  });
+
+  it("splits the events by day, fifty per page, and keeps the filters from page to page", async () => {
+    const { instance, huntId } = await app({ tick: false });
+    const store = createStore(harness.dataDir);
+    for (let index = 0; index < 120; index += 1) {
+      await store.appendLine("events.jsonl", JSON.stringify({ t: harness.now() + index * 30 * 60_000, huntId, kind: "moved", key: null, detail: `evento ${index}` }));
+    }
+
+    const first = await (await instance.request(`/log?hunt=${huntId}&kind=moved`)).text();
+    const last = await (await instance.request(`/log?hunt=${huntId}&kind=moved&page=3`)).text();
+    const beyond = await (await instance.request("/log?page=99")).text();
+    const nonsense = await (await instance.request("/log?page=x")).text();
+
+    expect(rows(first)).toBe(50);
+    expect(first).toContain("evento 119");
+    expect([...first.matchAll(/<h2 /g)].length).toBeGreaterThan(1);
+    expect(first).toContain(`href="/log?hunt=${huntId}&amp;kind=moved&amp;page=2"`);
+    expect(first).toContain("1 di 3");
+    expect(first).not.toContain("Più recenti");
+    expect(rows(last)).toBe(20);
+    expect(last).toContain("evento 0");
+    expect(last).not.toContain("Meno recenti");
+    expect(beyond).toContain("3 di 3");
+    expect(nonsense).toContain("1 di 3");
   });
 
   it("shows the empty state before any round", async () => {

@@ -295,11 +295,17 @@ export const en = {
         hunt: "Hunt",
         kind: "Kind",
         all: "All",
-        allKinds: "All",
+        allKinds: "All but the rounds",
         apply: "Filter",
       },
       deletedHunt: "Deleted hunt",
       openShowing: "Open showing",
+      pages: {
+        label: "Pages of the log",
+        newer: "Newer",
+        older: "Older",
+        current: (page: number, pages: number): string => `${page} of ${pages}`,
+      },
       kinds: {
         round: "Round",
         newShowing: "New showing",
