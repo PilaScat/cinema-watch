@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { calendarFile, googleCalendarUrl, type CalendarEvent } from "../src/calendar.js";
 import { romeInstant } from "../src/dates.js";
-import { showMinutes } from "../src/show-length.js";
+import { publishedMinutes, showMinutes } from "../src/show-length.js";
 import { showtimeOf } from "../src/tickets/model.js";
 import { showingEvent } from "../src/web/parts/calendar.js";
 import type { PerformanceInfo, Showing, Theatre } from "../src/types.js";
@@ -125,6 +125,18 @@ describe("end of a showing", () => {
     expect(minutesOf(undefined)).toBe(180);
     expect(minutesOf(showing({ endsAt: "2026-12-26T21:10:00" }))).toBe(201);
     expect([null, 0, 100].map(showMinutes)).toEqual([180, 180, 135]);
+  });
+
+  it.each([
+    ["autumn, end on the new clock", "2026-10-24T23:30:00", "2026-10-25T02:10:00", 220],
+    ["autumn, end added up", "2026-10-24T23:30:00", "2026-10-25T03:10:00", 220],
+    ["autumn, over before the change", "2026-10-24T21:30:00", "2026-10-25T01:10:00", 220],
+    ["autumn, begun after midnight", "2026-10-25T00:10:00", "2026-10-25T02:50:00", 220],
+    ["spring, end on the new clock", "2027-03-27T23:30:00", "2027-03-28T04:10:00", 220],
+    ["spring, end added up", "2027-03-27T23:30:00", "2027-03-28T03:10:00", 220],
+    ["the evening after the change", "2026-10-25T20:30:00", "2026-10-26T00:10:00", 220],
+  ])("counts the real minutes on the night the clocks change: %s", (_, startsAt, endsAt, minutes) => {
+    expect(publishedMinutes({ startsAt, endsAt, durationMinutes: 185 })).toBe(minutes);
   });
 
   it("leaves out what is not known", () => {

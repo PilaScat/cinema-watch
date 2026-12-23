@@ -1,7 +1,7 @@
 import type { Context } from "hono";
 import { calendarFile, googleCalendarUrl, type CalendarEvent } from "../../calendar.js";
 import { romeInstant } from "../../dates.js";
-import { showMinutes } from "../../show-length.js";
+import { publishedMinutes, showMinutes } from "../../show-length.js";
 import { showtimeOf, type Ticket } from "../../tickets/model.js";
 import type { PerformanceInfo, Showing, Theatre } from "../../types.js";
 import { LinkButton, MoreMenu } from "../components.js";
@@ -15,8 +15,8 @@ function joined(parts: Array<string | null | undefined>, separator: string): str
 }
 
 function minutesOf(showing: Showing | undefined): number {
-  const published = showing?.endsAt === undefined ? 0 : (Date.parse(`${showing.endsAt}Z`) - Date.parse(`${showing.startsAt}Z`)) / MINUTE_MS;
-  return published > 0 ? published : showMinutes(showing?.durationMinutes ?? null);
+  if (showing === undefined) return showMinutes(null);
+  return publishedMinutes(showing) ?? showMinutes(showing.durationMinutes);
 }
 
 export function showingEvent(input: { title: string; performance: PerformanceInfo; showing: Showing | undefined; theatre: Theatre | undefined; url: string | null }): CalendarEvent {
