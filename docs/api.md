@@ -15,7 +15,7 @@ Base: `https://myuci---uci-backend-production-nfluwp7wga-oc.a.run.app/api`. Requ
 | `GET /theatres` | List of cinemas | `slug`, `name`, `city`, `province`, `region`, `is_luxe`, `screens` (hall formats of the cinema) |
 | `GET /theatres/{slug}/programming/{AAAA-MM-GG}` | Programme of one day | see below |
 | `GET /theatres/{slug}/programming` | Programme of all days, about 2 MB: `data` is a list of `{ day: [film] }` objects. Used only by the UI | as above |
-| `GET /movies` | Catalogue of all films, about 450 KB. Used by the Search page, with a one-hour cache | `slug`, `title`, `poster`, `first_performance`, `last_performance`, `screens[].name` |
+| `GET /movies` | Catalogue of all films, about 450 KB. Used by the search in the Cinemas page, with a one-hour cache | `slug`, `title`, `poster`, `first_performance`, `last_performance`, `screens[].name` |
 | `GET /movies/{slug}` | Detail of a film | `slug`, `title`, `poster` |
 | `GET /movies/{slug}/theatres` | Cinemas where the film is showing | `slug`, `name`, `movie_variants` |
 
@@ -52,7 +52,7 @@ Base: `https://www.thespacecinema.it/api/microservice`. Without a token almost e
 | `POST /auth/token` | Guest token, without login | the cookies of the response: `microservicesToken` (12 hours), `microservicesRefreshToken` and Cloudflare's `__cflb` |
 | `GET /showings/cinemas` | List of the 35 cinemas | `cinemaId`, `cinemaName`, `whatsOnUrl` (the page of the cinema) |
 | `GET /showings/cinemas/{id}/films?minEmbargoLevel=1&includesSession=true` | Programme of all days of a cinema, 450-600 KB | `filmId`, `filmTitle`, `posterImageSrc`, `showingGroups[]` with `date` (cinema day) and `sessions[]` (`sessionId`, `startTime`, `endTime`, `screenName`, `duration`, `bookingUrl`, `attributes[]`) |
-| `GET /showings/films` | Catalogue of films, for the Search page, with a one-hour cache | `filmId`, `filmTitle`, `posterImageSrc`, `releaseDate`, `showingInCinemas` |
+| `GET /showings/films` | Catalogue of films, for the search in the Cinemas page, with a one-hour cache | `filmId`, `filmTitle`, `posterImageSrc`, `releaseDate`, `showingInCinemas` |
 | `GET /booking/Session/{cinemaId}/{sessionId}/seats` | Seat map and taken seats in one call | `seatingData.screenLabel`, `seatRows[]` (`rowLabel`, `columns[]` with `name`, `seatStatus`, `areaCategoryCode`), `areaCategories[]` (`areaCategoryCode`, `areaMainPriceInCents`) |
 
 The `attributes` give the format (`Session` "2D"; `Session_Special` "3D", "INFINITY VISION", "ANTEPRIMA") and the language (`Language` "ITALIANO" or "LINGUA ORIGINALE"). Coordinates and province of a cinema come from its HTML page: `q=lat, lon` in the map link and the abbreviation at the end of `<address>`. The posters are on `www.thespacecinema.it`. The "Buy" link is `https://www.thespacecinema.it/prenotare-il-biglietto/summary/{cinemaId}/{filmId}/{sessionId}`.
@@ -177,6 +177,16 @@ Protected like the rest of the UI. Every `POST` answers `303`; a hunt that is no
 | `POST /hunts/<id>/pause` | Stops the rounds of the hunt until it is resumed |
 | `POST /hunts/<id>/mute` | Stops the alerts for 24 hours; the rounds go on |
 | `POST /hunts/<id>/resume` | Ends the pause and the mute. A paused hunt with its fixed dates over goes to `/edit?restore=dates` instead |
+
+### Cinemas and films
+
+Protected like the rest of the UI.
+
+| Route | What it does |
+|---|---|
+| `GET /theatres` | The cinemas: favourites, then those within the distance, or by region without a home. `q` looks for cinemas (start of the words of name and town) and films (part of the title, small typos included). `movie` (the slug of any version of a film) shows only the cinemas showing it. `all=1` adds the cinemas beyond the distance |
+| `GET /search` | The old address of the search: `301` to `/theatres` with the same parameters |
+| `POST /theatres/<slug>/favourite`, `POST /theatres/<slug>/unfavourite` | Adds the cinema to the favourites or takes it off, then goes back to `from`; with `Accept: application/json` it answers `204` |
 
 ### `POST /theatres/<slug>/refresh`
 
