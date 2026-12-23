@@ -189,6 +189,9 @@ if (huntId) {
   const showingLink = await evaluate("document.querySelector('#showings a[href^=\"/showings/\"]')?.getAttribute('href') ?? ''");
   if (showingLink) {
     await open(showingLink);
+    const hall = await evaluate("(() => { const box = [...document.querySelectorAll('.hall-scroll')].find((item) => item.checkVisibility()); const seat = box.querySelector('rect[data-seat]').getBoundingClientRect(); return { seat: Math.round(seat.width), scrolls: box.scrollWidth > box.clientWidth, centred: box.scrollLeft > 0, page: document.documentElement.scrollWidth <= innerWidth }; })()");
+    check("pianta sul telefono: posti da almeno 28 px, scorre da sola", hall.seat >= 28 && hall.scrolls && hall.centred && hall.page, JSON.stringify(hall));
+    check("lo spettacolo di una caccia accende Cacce", (await evaluate("document.querySelector('nav a[aria-current=page]').getAttribute('href')")) === "/");
     await clickBack();
     check("Indietro dallo spettacolo torna alla caccia", (await evaluate("location.pathname + location.hash")) === `/hunts/${huntId}#showings`, await evaluate("location.href"));
   }
@@ -203,7 +206,11 @@ if (huntId) {
 const showing = await moviesAt("uci-cinemas-verona");
 const wanted = showing.find((movie) => /^[a-z]{6,}/i.test(movie.title)) ?? showing[0];
 await open(`/search?q=${encodeURIComponent(wanted.title.slice(0, 6))}`);
-const foundHref = await call((slug) => [...document.querySelectorAll("main a")].find((a) => a.getAttribute("href").includes(`movie=${slug}`))?.getAttribute("href") ?? "", wanted.slug);
+check("il vecchio indirizzo della ricerca porta ai cinema", (await evaluate("location.pathname")) === "/theatres");
+const foundHref = await call(
+  (slug) => ([...document.querySelectorAll("main a")].find((a) => a.getAttribute("href").includes(`movie=${slug}`)) ? `/theatres?movie=${slug}` : [...document.querySelectorAll("main a")].some((a) => a.getAttribute("href").includes(`/movies/${slug}`)) ? location.pathname + location.search : ""),
+  wanted.slug,
+);
 check("ricerca con parte del titolo", foundHref !== "", wanted.title);
 await open(foundHref);
 const filmLink = `a[href^='/theatres/uci-cinemas-verona/movies/${wanted.slug}?from=']`;
@@ -212,6 +219,18 @@ const searchPage = await evaluate("location.pathname + location.search");
 await click(filmLink);
 await clickBack();
 check("Indietro dal film torna alla ricerca", (await evaluate("location.pathname + location.search")) === searchPage, await evaluate("location.href"));
+
+await open("/theatres/uci-cinemas-verona");
+const star = "document.querySelector('form[data-favourite]')";
+await evaluate(`${star}.requestSubmit()`);
+await new Promise((resolve) => setTimeout(resolve, 500));
+check("stella accesa sul posto", (await evaluate(`${star}.dataset.favourite`)) === "true" && (await evaluate(`${star}.querySelector("button").disabled`)) === false);
+await open("/theatres");
+check("Preferiti in cima all'elenco", (await evaluate("document.querySelector('main h2').textContent")) === "Preferiti");
+await evaluate(`${star}.requestSubmit()`);
+await new Promise((resolve) => setTimeout(resolve, 500));
+await open("/theatres");
+check("stella spenta sul posto", (await evaluate("document.querySelector('main h2')?.textContent ?? ''")) !== "Preferiti");
 
 await open("/settings");
 await evaluate("document.querySelector('form[action=\"/settings\"]').requestSubmit()");
