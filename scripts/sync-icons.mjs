@@ -30,6 +30,7 @@ const names = [
   "send",
   "settings",
   "share-2",
+  "star",
   "sun",
   "ticket",
   "trash-2",

@@ -145,6 +145,7 @@ function settingsOfValues(values: SettingsValues, base: Settings, walletChange: 
     home: homeOf(values.home),
     radiusKm: nullableNumber(values.radiusKm),
     t18Hosts: [...new Set(splitList(values.t18Hosts).map(hostOfEntry))],
+    favouriteTheatres: base.favouriteTheatres,
     language: isLocale(values.language) ? values.language : base.language,
     wallet: walletOf(values.walletIssuerId, walletChange, base.wallet),
   };

@@ -69,6 +69,7 @@ export interface Settings {
   home: { lat: number; lon: number } | null;
   radiusKm: number | null;
   t18Hosts: string[];
+  favouriteTheatres: string[];
   language: Locale;
   wallet: WalletCredentials | null;
 }

@@ -3,9 +3,9 @@ import { romeMidnightsBetween } from "../../dates.js";
 import type { HistoryPoint } from "../../history.js";
 import { renderTrendSvg } from "../../chart-svg.js";
 import type { SeatAnalysis, Showing, Theatre } from "../../types.js";
-import { Badge, Card, cx, displayClass, Icon, linkTileClass, PreviewButton, PreviewPanel, SectionTitle, tileClass } from "../components.js";
+import { ActionForm, Badge, Button, Card, cx, displayClass, Icon, linkTileClass, PreviewButton, PreviewPanel, SectionTitle, tileClass } from "../components.js";
 import type { FilterChoices } from "./filters.js";
-import { queryString, type PageQuery } from "./navigation.js";
+import { queryString, withQuery, type PageQuery } from "./navigation.js";
 import { copy, formatDayOf, formatDayTime, formatKm } from "../i18n.js";
 
 const TREND_WIDTH = 640;
@@ -15,31 +15,49 @@ function kmLabel(city: string, km: number | null | undefined): string {
   return km === null || km === undefined ? city : [city, formatKm(km)].filter((part) => part !== "").join(" · ");
 }
 
-export function TheatreGroup(props: { region: string; theatres: Theatre[]; distances?: Map<string, number | null> }) {
+function FavouriteToggle(props: { slug: string; favourite: boolean; keep: PageQuery }) {
+  const ui = copy.ui.theatres;
+  const { slug, favourite, keep } = props;
+  return (
+    <ActionForm action={withQuery(`/theatres/${slug}/${favourite ? "unfavourite" : "favourite"}`, keep)} class="shrink-0 pt-3 pr-3">
+      <Button label={favourite ? ui.removeFavourite : ui.addFavourite} icon="star" size="icon" variant="ghost" iconClass={favourite ? "fill-current text-gold" : "text-muted"} />
+    </ActionForm>
+  );
+}
+
+export interface TheatreListing {
+  distances?: Map<string, number | null> | undefined;
+  keep: PageQuery;
+}
+
+export function TheatreGroup(props: TheatreListing & { region: string; theatres: Theatre[]; favourite?: boolean }) {
   const ui = copy.ui.theatres;
   return (
     <section class="mb-8">
       <SectionTitle>{props.region}</SectionTitle>
       <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
         {props.theatres.map((theatre) => (
-          <a href={`/theatres/${theatre.slug}`} class={cx("block p-4", linkTileClass)}>
-            <div class="flex items-start justify-between gap-2">
-              <span class="font-semibold">{theatre.name}</span>
-              <span class="flex shrink-0 gap-1.5">
-                {theatre.isLuxe ? <Badge tone="gold">{ui.luxe}</Badge> : null}
-                <Badge tone="muted">{ui.chains[theatre.chain]}</Badge>
-              </span>
-            </div>
-            <p class="mt-1 flex items-center gap-1 text-sm text-muted">
-              <Icon name="mapPin" />
-              {kmLabel(theatre.city, props.distances?.get(theatre.slug))}
-            </p>
-            <div class="mt-3 flex flex-wrap gap-1.5">
-              {theatre.screens.map((screen) => (
-                <Badge>{screen}</Badge>
-              ))}
-            </div>
-          </a>
+          <div class={cx("flex items-start", linkTileClass)}>
+            <a href={`/theatres/${theatre.slug}`} class="block min-w-0 flex-1 self-stretch py-4 pr-2 pl-4">
+              <div class="flex items-start justify-between gap-2">
+                <span class="font-semibold">{theatre.name}</span>
+                <span class="flex shrink-0 gap-1.5">
+                  {theatre.isLuxe ? <Badge tone="gold">{ui.luxe}</Badge> : null}
+                  <Badge tone="muted">{ui.chains[theatre.chain]}</Badge>
+                </span>
+              </div>
+              <p class="mt-1 flex items-center gap-1 text-sm text-muted">
+                <Icon name="mapPin" />
+                {kmLabel(theatre.city, props.distances?.get(theatre.slug))}
+              </p>
+              <div class="mt-3 flex flex-wrap gap-1.5">
+                {theatre.screens.map((screen) => (
+                  <Badge>{screen}</Badge>
+                ))}
+              </div>
+            </a>
+            <FavouriteToggle slug={theatre.slug} favourite={props.favourite === true} keep={props.keep} />
+          </div>
         ))}
       </div>
     </section>

@@ -116,6 +116,7 @@ export interface ButtonProps {
   form?: string;
   confirm?: string;
   formaction?: string;
+  iconClass?: string | undefined;
 }
 
 export function Button(props: ButtonProps) {
@@ -132,7 +133,7 @@ export function Button(props: ButtonProps) {
       title={iconOnly ? props.label : undefined}
       aria-label={iconOnly ? props.label : undefined}
     >
-      {props.icon ? <Icon name={props.icon} class="busy-icon" /> : null}
+      {props.icon ? <Icon name={props.icon} class={cx("busy-icon", props.iconClass)} /> : null}
       {iconOnly ? null : <span data-label>{props.label}</span>}
     </button>
   );

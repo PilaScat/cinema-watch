@@ -21,6 +21,7 @@ export const DEFAULT_SETTINGS: Settings = {
   home: null,
   radiusKm: null,
   t18Hosts: [],
+  favouriteTheatres: [],
   language: "en",
   wallet: null,
 };
@@ -267,6 +268,7 @@ const settingsSchema = z.strictObject({
     .nullable(),
   radiusKm: intIn(1, 1000).nullable(),
   t18Hosts: z.array(z.string().refine(isT18Host, say("t18HostFormat"))),
+  favouriteTheatres: z.array(slug),
   language: z.enum(LOCALES),
   wallet: z
     .strictObject({
@@ -361,7 +363,7 @@ function toVersion6(json: Record<string, unknown>): Record<string, unknown> {
   return {
     ...json,
     schemaVersion: 6,
-    settings: isRecord(json["settings"]) ? { notifications: addressesOf([saved["chatId"]]), ...settings } : json["settings"],
+    settings: isRecord(json["settings"]) ? { notifications: addressesOf([saved["chatId"]]), favouriteTheatres: [], ...settings } : json["settings"],
     hunts: Array.isArray(json["hunts"]) ? json["hunts"].map(huntToVersion6) : json["hunts"],
   };
 }
