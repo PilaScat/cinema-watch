@@ -15,8 +15,10 @@ function chipOf(box) {
   const chip = document.querySelector("template[data-chosen-theatre]").content.firstElementChild.cloneNode(true);
   chip.querySelector("span").textContent = box.dataset.name;
   chip.addEventListener("click", () => {
+    const position = [...chosen.children].indexOf(chip);
     box.checked = false;
     box.dispatchEvent(new Event("change", { bubbles: true }));
+    (chosen.children[position] ?? chosen.lastElementChild ?? filter).focus();
   });
   return chip;
 }
@@ -28,9 +30,12 @@ function showChosen() {
 function bindFilter() {
   const rows = [...list.querySelectorAll("[data-theatre-row]")].map((row) => ({ row, names: plain(row.dataset.search).split(" ") }));
   const groups = [...list.querySelectorAll("[data-theatre-group]")].map((group) => ({ group, open: group.open }));
+  let filtering = false;
   const none = document.querySelector("[data-theatre-none]");
   filter.addEventListener("input", () => {
     const words = plain(filter.value).split(" ").filter((word) => word !== "");
+    const wasFiltering = filtering;
+    filtering = words.length > 0;
     let found = 0;
     rows.forEach(({ row, names }) => {
       const match = words.every((word) => names.some((name) => name.startsWith(word)));
@@ -38,8 +43,9 @@ function bindFilter() {
       if (match) found += 1;
     });
     groups.forEach((entry) => {
+      if (!wasFiltering) entry.open = entry.group.open;
       entry.group.hidden = entry.group.querySelector("[data-theatre-row]:not([hidden])") === null;
-      entry.group.open = words.length > 0 || entry.open;
+      entry.group.open = filtering || entry.open;
     });
     none.hidden = found > 0;
   });

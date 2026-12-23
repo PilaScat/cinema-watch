@@ -91,12 +91,15 @@ export function renderPage(c: Context<AppEnv>, deps: AppDeps, page: { title: str
   );
 }
 
+const ONE_TIME_NOTICES = ["saved", "sent"];
+
 export function backTo(c: Context<AppEnv>, fallback = "/"): Response {
   const referer = c.req.header("referer");
   let target = fallback;
   if (referer) {
     try {
       const url = new URL(referer);
+      for (const notice of ONE_TIME_NOTICES) url.searchParams.delete(notice);
       if (url.host === new URL(c.req.url).host) target = `${url.pathname}${url.search}`;
     } catch {
       target = fallback;

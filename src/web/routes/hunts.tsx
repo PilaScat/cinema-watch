@@ -1,13 +1,13 @@
 import type { Hono } from "hono";
 import { createHunt, issueLines } from "../../config.js";
 import { SLUG } from "../../keys.js";
-import type { Config, Hunt } from "../../model.js";
+import type { Hunt } from "../../model.js";
 import type { Theatre } from "../../types.js";
 import { pageContext, renderPage, type AppDeps, type AppEnv } from "../app.js";
 import { ActionForm, Button, LinkButton, Notice, PageHeader, TextLink } from "../components.js";
 import { absoluteSummary, bodyText, noErrors, splitErrors, type FieldErrors } from "../parts/forms.js";
 import { ErrorList, HuntFormBody, huntFieldOf, huntOfValues, preferListed, valuesOfBody, valuesOfHunt, valuesOfQuery, type HuntValues } from "../parts/hunt-form.js";
-import { huntSummary, MoreActions, RoundActions, RoundTimes, StateBadge } from "../parts/hunt-actions.js";
+import { huntSummary, isActive, MoreActions, RoundActions, RoundTimes, StateBadge } from "../parts/hunt-actions.js";
 import { automaticName } from "../parts/hunt-name.js";
 import { HallZonesCard, PendingCard, ShowingsCard } from "../parts/hunt-status.js";
 import { listedMovies, MAX_MOVIE_THEATRES } from "../parts/movies.js";
@@ -96,7 +96,7 @@ export function registerHuntsRoutes(app: Hono<AppEnv>, deps: AppDeps): void {
     const movies = await listedMovies(deps, page.values.theatres);
     const values = page.status === 200 ? preferListed(page.values, movies) : page.values;
     const zone = absoluteSummary(page.base.zone);
-    const restore = hunt !== null && hunt.archivedAt !== null && (page.restore === true || c.req.query("restore") === "dates");
+    const restore = hunt !== null && !isActive(hunt) && (page.restore === true || c.req.query("restore") === "dates");
     const title = hunt ? ui.titleEdit : ui.titleNew;
     const { nonce } = pageContext(c, deps);
     return renderPage(c, deps, {
@@ -127,21 +127,23 @@ export function registerHuntsRoutes(app: Hono<AppEnv>, deps: AppDeps): void {
   }
 
   async function saveHunt(c: PageContext, hunt: Hunt | null) {
-    const config = watcher.config();
     const base = hunt ?? blankHunt();
     const body = await c.req.parseBody({ all: true });
     const values = valuesOfBody(body);
     const restore = bodyText(body, "restore") === "1";
     const typed = huntOfValues(values, base);
-    const named = typed.name === "" ? { ...typed, name: await automaticName(deps, typed) } : typed;
-    const built = restore ? { ...named, archivedAt: null } : named;
-    const index = hunt ? config.hunts.findIndex((item) => item.id === hunt.id) : config.hunts.length;
-    const next: Config = {
-      ...config,
-      hunts: hunt ? config.hunts.map((item) => (item.id === hunt.id ? built : item)) : [...config.hunts, built],
+    const name = typed.name === "" ? await automaticName(deps, typed) : typed.name;
+    const built = (current: Hunt): Hunt => {
+      const next = { ...huntOfValues(values, current), name };
+      return restore ? { ...next, archivedAt: null, enabled: next.enabled || next.archivedAt === null } : next;
     };
-    const result = await watcher.saveConfig(next);
-    if (result.ok) return c.redirect(`/hunts/${built.id}?saved=1`, 303);
+    const result = await watcher.saveConfig((config) => ({
+      ...config,
+      hunts: hunt ? config.hunts.map((item) => (item.id === hunt.id ? built(item) : item)) : [...config.hunts, built(base)],
+    }));
+    if (result.ok) return c.redirect(`/hunts/${base.id}?saved=1`, 303);
+    const { hunts } = watcher.config();
+    const index = hunt ? hunts.findIndex((item) => item.id === hunt.id) : hunts.length;
     return formPage(c, { hunt, base, values, errors: splitErrors(issueLines(result.issues, copy.validation), `hunts[${index}].`, huntFieldOf), status: 400, restore });
   }
 
@@ -182,8 +184,7 @@ export function registerHuntsRoutes(app: Hono<AppEnv>, deps: AppDeps): void {
   app.post("/hunts/:id/delete", async (c) => {
     const hunt = findHunt(c.req.param("id"));
     if (!hunt) return c.notFound();
-    const config = watcher.config();
-    await watcher.saveConfig({ ...config, hunts: config.hunts.filter((item) => item.id !== hunt.id) });
+    await watcher.saveConfig((config) => ({ ...config, hunts: config.hunts.filter((item) => item.id !== hunt.id) }));
     return c.redirect("/", 303);
   });
 
