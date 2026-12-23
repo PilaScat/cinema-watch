@@ -7,8 +7,6 @@ export const en = {
       nav: {
         hunts: "Hunts",
         theatres: "Cinemas",
-        search: "Search",
-        log: "Log",
         tickets: "Tickets",
         settings: "Settings",
         label: "Main navigation",
@@ -26,7 +24,6 @@ export const en = {
       language: {
         label: "Language",
         auto: "Automatic",
-        apply: "Change",
       },
       actions: {
         save: "Save",
@@ -41,6 +38,7 @@ export const en = {
         back: "Back",
         send: "Send now",
         edit: "Edit",
+        more: "More",
       },
       destinations: {
         add: "Add destinations",
@@ -328,7 +326,6 @@ export const en = {
         description: "The fields read from the PDF, to correct before saving.",
         ticket: (index: number): string => `Ticket ${index}`,
         save: "Save the tickets",
-        cancel: "Cancel",
       },
       fields: {
         title: "Film",
@@ -398,6 +395,7 @@ export const en = {
         home: "Home and distance",
         cinemas: "18Tickets cinemas",
         wallet: "Google Wallet",
+        appearance: "Appearance",
         backup: "Export and import",
       },
       fields: {

@@ -187,7 +187,7 @@ Protected like the rest of the UI. How they work is in [tickets.md](tickets.md).
 
 ### `POST /language`
 
-Chooses the language of the web UI. Field `language`: `en` or `it` saves it in the `language` cookie; `auto`, or any other value, deletes the cookie and goes back to the browser language. It answers `303` to the page it comes from. It is open even before sign-in, because the selector is also on the login page; like every `POST` it rejects requests from another site.
+Chooses the language of the web UI. Field `language`: `en` or `it` saves it in the `language` cookie; `auto`, or any other value, deletes the cookie and goes back to the browser language. It answers `303` to `/settings#appearance`, the only page with the choice. With `UI_PASSWORD` set it needs a session; like every `POST` it rejects requests from another site.
 
 ### `GET /api/movies?theatres=a,b`
 

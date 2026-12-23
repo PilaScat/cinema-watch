@@ -148,7 +148,11 @@ function TheatresPage(props: { theatres: Theatre[] | null; query: string; settin
   const shown = (props.theatres ?? []).filter((theatre) => needle === "" || normalizeTitle(`${theatre.name} ${theatre.city}`).includes(needle));
   return (
     <>
-      <PageHeader title={ui.title} description={props.settings.home === null ? ui.description : ui.descriptionNear} />
+      <PageHeader
+        title={ui.title}
+        description={props.settings.home === null ? ui.description : ui.descriptionNear}
+        actions={<LinkButton href="/search" label={copy.ui.search.title} icon="search" variant="outline" />}
+      />
       <FilterForm action="/theatres">
         <div class="w-full max-w-sm">
           <Field label={ui.filterLabel} for="q">
@@ -259,17 +263,15 @@ export function registerBrowseRoutes(app: Hono<AppEnv>, deps: AppDeps): void {
           <PageHeader
             title={name}
             description={read === null || read.failed ? theatresUi.programmingDescription : `${theatresUi.programmingDescription} ${theatresUi.refreshedAt(formatTime(read.readAt))}`}
+            back={{ href: "/theatres", label: copy.ui.common.actions.back }}
             actions={
-              <>
-                <LinkButton href="/theatres" label={copy.ui.common.actions.back} icon="arrowLeft" variant="outline" />
-                <ActionForm action={withQuery(`/theatres/${slug}/refresh`, choices.selected)}>
-                  <Button label={copy.ui.common.actions.refresh} icon="refreshCw" variant="outline" />
-                </ActionForm>
-              </>
+              <ActionForm action={withQuery(`/theatres/${slug}/refresh`, choices.selected)}>
+                <Button label={copy.ui.common.actions.refresh} icon="refreshCw" variant="outline" />
+              </ActionForm>
             }
           />
           {programming === null ? <Notice tone="danger">{theatresUi.programmingError}</Notice> : null}
-          {read?.failed ? <Notice tone="gold">{theatresUi.refreshFailed(formatTime(read.readAt))}</Notice> : null}
+          {read?.failed ? <Notice>{theatresUi.refreshFailed(formatTime(read.readAt))}</Notice> : null}
           <ShowingFilters choices={choices} keep={{}} />
           {movies.length === 0 ? (
             <Empty text={theatresUi.emptyMovies} />
@@ -349,12 +351,8 @@ export function registerBrowseRoutes(app: Hono<AppEnv>, deps: AppDeps): void {
           <PageHeader
             title={title}
             description={withDuration(theatre?.name ?? slug, ordered)}
-            actions={
-              <>
-                <LinkButton href={backHref(c, withQuery(`/theatres/${slug}`, choices.selected))} label={copy.ui.common.actions.back} icon="arrowLeft" variant="outline" />
-                <LinkButton href={withFrom(`/hunts/new?${huntQuery}`, hereOf(c))} label={theatresUi.addHunt} icon="plus" variant="primary" />
-              </>
-            }
+            back={{ href: backHref(c, withQuery(`/theatres/${slug}`, choices.selected)), label: copy.ui.common.actions.back }}
+            actions={<LinkButton href={withFrom(`/hunts/new?${huntQuery}`, hereOf(c))} label={theatresUi.addHunt} icon="plus" variant="primary" />}
           />
           {programming === null ? <Notice tone="danger">{theatresUi.programmingError}</Notice> : null}
           <ShowingFilters choices={choices} keep={{ day: selected?.[0], from: fromOf(c) ?? undefined }} />
@@ -409,10 +407,10 @@ export function registerBrowseRoutes(app: Hono<AppEnv>, deps: AppDeps): void {
     const showTheatres = selected !== undefined && !(guessed && theatres.length === 0);
     return renderPage(c, deps, {
       title: searchUi.title,
-      section: "search",
+      section: "theatres",
       body: (
         <>
-          <PageHeader title={searchUi.title} description={searchUi.description} />
+          <PageHeader title={searchUi.title} description={searchUi.description} back={{ href: "/theatres", label: copy.ui.common.actions.back }} />
           <FilterForm action="/search">
             <div class="w-full max-w-sm">
               <Field label={searchUi.label} for="q">
@@ -433,7 +431,7 @@ export function registerBrowseRoutes(app: Hono<AppEnv>, deps: AppDeps): void {
                   <ul class="grid gap-2 sm:grid-cols-2">
                     {visible.map((item) => (
                       <li>
-                        <a href={withFrom(`/theatres/${item.slug}/movies/${found?.versions.get(item.slug)?.[0]?.slug ?? selected}`, hereOf(c))} class="font-semibold hover:text-primary">
+                        <a href={withFrom(`/theatres/${item.slug}/movies/${found?.versions.get(item.slug)?.[0]?.slug ?? selected}`, hereOf(c))} class="font-semibold hover:underline">
                           {item.name}
                         </a>
                         {item.km === null ? null : <span class="text-sm text-muted">{` · ${formatKm(item.km)}`}</span>}
@@ -516,7 +514,7 @@ async function performancePage(c: Context<AppEnv>, deps: AppDeps) {
       section: "theatres",
       body: (
         <>
-          <PageHeader title={ui.hallTitle} />
+          <PageHeader title={ui.hallTitle} back={{ href: backHref(c, "/theatres"), label: copy.ui.common.actions.back }} />
           <Notice tone="danger">{ui.hallError}</Notice>
         </>
       ),
@@ -537,7 +535,7 @@ async function performancePage(c: Context<AppEnv>, deps: AppDeps) {
   const showing = [...(programming?.values() ?? [])].flat().find((item) => item.key === key);
   const buyUrl = view.cartUrl(movie);
   const huntHref = theatre && movie ? withFrom(`/hunts/new?${queryString({ theatre, movie, format: showing?.formatGroup, from: day, to: day })}`, hereOf(c)) : null;
-  const back = fromOf(c) ?? (huntId !== undefined ? `/hunts/${huntId}#showings` : theatre && movie ? `/theatres/${theatre}/movies/${movie}?day=${day}` : null);
+  const back = fromOf(c) ?? (huntId !== undefined ? `/hunts/${huntId}#showings` : theatre && movie ? `/theatres/${theatre}/movies/${movie}?day=${day}` : "/theatres");
   return renderPage(c, deps, {
     title: movieTitle,
     section: "theatres",
@@ -546,9 +544,9 @@ async function performancePage(c: Context<AppEnv>, deps: AppDeps) {
         <PageHeader
           title={movieTitle}
           description={withDuration(subtitle, showing ? [showing] : [])}
+          back={{ href: back, label: copy.ui.common.actions.back }}
           actions={
             <>
-              {back ? <LinkButton href={back} label={copy.ui.common.actions.back} icon="arrowLeft" variant="outline" /> : null}
               {huntHref ? <LinkButton href={huntHref} label={ui.addHunt} icon="plus" variant="outline" /> : null}
               {buyUrl ? <LinkButton href={buyUrl} label={copy.ui.common.actions.buy} icon="externalLink" variant="primary" external /> : null}
             </>

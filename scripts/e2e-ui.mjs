@@ -229,13 +229,8 @@ check("tema scuro scelto e mantenuto dopo il cambio pagina", darkNow && (await e
 await open("/settings");
 await click("button[data-theme-choice=light]");
 check("tema chiaro", !(await evaluate("document.documentElement.classList.contains('dark')")));
-await call(() => {
-  const select = document.querySelector("select[name=language]");
-  select.value = "en";
-  select.dispatchEvent(new Event("change", { bubbles: true }));
-});
-await settle();
-check("lingua cambiata dal menu, senza pulsante", (await evaluate("document.documentElement.lang")) === "en" && (await evaluate("location.pathname")) === "/settings");
+await click("button[name=language][value=en]");
+check("lingua cambiata dalle Impostazioni", (await evaluate("document.documentElement.lang")) === "en" && (await evaluate("location.pathname")) === "/settings");
 const menu = await evaluate("(() => { const links = [...document.querySelectorAll('header nav a')].map((a) => a.getBoundingClientRect()); return { count: links.length, inside: links.every((box) => box.left >= 0 && box.right <= innerWidth && box.bottom <= innerHeight) }; })()");
 check("menu del telefono tutto visibile", menu.count === 4 && menu.inside, JSON.stringify(menu));
 check("nessun errore in console", problems.length === 0, problems.join(" | "));

@@ -9,8 +9,6 @@ export const it: Copy = {
       nav: {
         hunts: "Cacce",
         theatres: "Cinema",
-        search: "Cerca",
-        log: "Registro",
         tickets: "Biglietti",
         settings: "Impostazioni",
         label: "Navigazione principale",
@@ -28,7 +26,6 @@ export const it: Copy = {
       language: {
         label: "Lingua",
         auto: "Automatica",
-        apply: "Cambia",
       },
       actions: {
         save: "Salva",
@@ -43,6 +40,7 @@ export const it: Copy = {
         back: "Indietro",
         send: "Invia ora",
         edit: "Modifica",
+        more: "Altro",
       },
       destinations: {
         add: "Aggiungi destinazioni",
@@ -330,7 +328,6 @@ export const it: Copy = {
         description: "I campi letti dal PDF, da correggere prima di salvare.",
         ticket: (index: number): string => `Biglietto ${index}`,
         save: "Salva i biglietti",
-        cancel: "Annulla",
       },
       fields: {
         title: "Film",
@@ -400,6 +397,7 @@ export const it: Copy = {
         home: "Casa e distanza",
         cinemas: "Cinema 18Tickets",
         wallet: "Google Wallet",
+        appearance: "Aspetto",
         backup: "Esporta e importa",
       },
       fields: {

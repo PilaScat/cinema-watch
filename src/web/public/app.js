@@ -106,6 +106,32 @@ function bindPreview() {
   });
 }
 
+function bindMenus() {
+  const openMenus = () => document.querySelectorAll("details[data-menu][open]");
+  document.addEventListener("click", (event) => {
+    openMenus().forEach((menu) => {
+      if (!menu.contains(event.target)) menu.open = false;
+    });
+  });
+  document.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape") return;
+    openMenus().forEach((menu) => {
+      menu.open = false;
+      menu.querySelector("summary").focus();
+    });
+  });
+}
+
+function revealInvalid() {
+  document.addEventListener(
+    "invalid",
+    (event) => {
+      for (let closed = event.target.closest("details:not([open])"); closed; closed = closed.parentElement.closest("details:not([open])")) closed.open = true;
+    },
+    true,
+  );
+}
+
 window.addEventListener("pageshow", (event) => {
   if (!event.persisted) return;
   document.querySelectorAll("[data-busy]").forEach((button) => {
@@ -119,3 +145,5 @@ bindFilePickers();
 bindConfirm();
 bindBusy();
 bindPreview();
+bindMenus();
+revealInvalid();

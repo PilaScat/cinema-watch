@@ -122,7 +122,7 @@ export function TextField(props: {
 export function CheckBox(props: { name: string; value: string; label: string; checked: boolean }) {
   return (
     <label class="flex min-w-0 items-center gap-2 text-sm">
-      <input type="checkbox" name={props.name} value={props.value} checked={props.checked} class="size-4 shrink-0 accent-primary" />
+      <input type="checkbox" name={props.name} value={props.value} checked={props.checked} class="size-4 shrink-0 accent-foreground" />
       <span class="min-w-0">{props.label}</span>
     </label>
   );
@@ -131,7 +131,7 @@ export function CheckBox(props: { name: string; value: string; label: string; ch
 export function Radio(props: { name: string; value: string; label: string; checked: boolean }) {
   return (
     <label class="flex items-center gap-2 text-sm">
-      <input type="radio" name={props.name} value={props.value} checked={props.checked} class="size-4 shrink-0 accent-primary" />
+      <input type="radio" name={props.name} value={props.value} checked={props.checked} class="size-4 shrink-0 accent-foreground" />
       <span>{props.label}</span>
     </label>
   );
