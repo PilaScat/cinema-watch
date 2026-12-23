@@ -50,6 +50,8 @@ const session = attached.sessionId;
 await send("Page.enable", {}, session);
 await send("Runtime.enable", {}, session);
 await send("Log.enable", {}, session);
+await send("Network.enable", {}, session);
+await send("Network.setCookie", { name: "language", value: "it", url: base }, session);
 await send("Emulation.setDeviceMetricsOverride", { width: 390, height: 844, deviceScaleFactor: 2, mobile: true }, session);
 
 async function evaluate(expression) {
@@ -96,7 +98,11 @@ function check(name, ok, detail = "") {
   results.push({ name, ok: Boolean(ok), detail });
 }
 
-async function addAndDeleteHunt(label, theatre, movie, format) {
+async function moviesAt(theatre) {
+  return call(async (slug) => (await fetch(`/api/movies?theatres=${slug}`)).json(), theatre);
+}
+
+async function addAndDeleteHunt(label, theatre) {
   await open("/hunts/new");
   const offered = await call((value) => [...document.querySelectorAll("input[name=theatre]")].some((box) => box.value === value), theatre);
   check(`${label}: cinema nel form`, offered, offered ? "" : "elenco dei cinema non pronto");
@@ -114,24 +120,23 @@ async function addAndDeleteHunt(label, theatre, movie, format) {
     label,
     theatre,
   );
-  const movieListed = () => call((value) => [...document.querySelectorAll("select[name=movieListed] option")].some((option) => option.value === value), movie);
+  const [first] = await moviesAt(theatre);
+  const movie = first?.slug ?? "";
+  const movieListed = () => call((value) => value !== "" && [...document.querySelectorAll("select[name=movieListed] option")].some((option) => option.value === value), movie);
   for (let attempt = 0; attempt < 40 && !(await movieListed()); attempt += 1) {
     await new Promise((resolve) => setTimeout(resolve, 150));
   }
   const listed = await evaluate("[...document.querySelectorAll('select[name=movieListed] option')].map((o) => o.value).filter(Boolean)");
   check(`${label}: menu dei film ricaricato dal cinema scelto`, listed.includes(movie), listed.join(", "));
   await call(
-    (value, chosen) => {
+    (value) => {
+      const day = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
       document.querySelector("select[name=movieListed]").value = value;
-      document.querySelectorAll("input[name=format]").forEach((box) => {
-        box.checked = box.value === chosen;
-      });
       document.querySelector("input[name=windowKind][value=fixed]").checked = true;
-      document.querySelector("input[name=windowFrom]").value = "2026-12-16";
-      document.querySelector("input[name=windowTo]").value = "2026-12-16";
+      document.querySelector("input[name=windowFrom]").value = day;
+      document.querySelector("input[name=windowTo]").value = day;
     },
     movie,
-    format,
   );
   await evaluate("document.querySelector('form[action=\"/hunts\"]').requestSubmit()");
   await settle();
@@ -147,11 +152,14 @@ async function addAndDeleteHunt(label, theatre, movie, format) {
   check(`${label}: Elimina conferma al secondo clic`, (await evaluate("location.pathname")) === "/" && !(await call((name) => document.body.innerText.includes(name), label)));
 }
 
-await addAndDeleteHunt("E2E Avengers XL", "uci-cinemas-verona", "avengers-doomsday", "XL");
-await addAndDeleteHunt("E2E Notorious Merlata", "webtic-5779", "avengers-doomsday", "INFINITY VISION");
+await addAndDeleteHunt("E2E UCI Verona", "uci-cinemas-verona");
+await addAndDeleteHunt("E2E Notorious Merlata", "webtic-5779");
 
 if (huntId) {
-  await open(`/hunts/${huntId}/zone?performance=5116-575978`);
+  await open(`/hunts/${huntId}`);
+  const followed = await evaluate("document.querySelector('#showings a[href^=\"/showings/\"]')?.getAttribute('href') ?? ''");
+  check("la caccia di prova segue uno spettacolo", followed !== "", followed);
+  await open(`/hunts/${huntId}/zone?performance=${/showings\/([\d-]+)/.exec(followed)?.[1] ?? ""}`);
   await evaluate("document.querySelector('.hall-svg:not(.hidden) rect[data-seat=\"G/5\"]').dispatchEvent(new MouseEvent('click', { bubbles: true }))");
   await evaluate("document.querySelector('.hall-svg:not(.hidden) rect[data-seat=\"J/16\"]').dispatchEvent(new MouseEvent('click', { bubbles: true }))");
   const picked = await evaluate("({ rows: document.querySelector('input[name=rows]').value, from: document.querySelector('input[name=seatFrom]').value, to: document.querySelector('input[name=seatTo]').value })");
@@ -175,13 +183,16 @@ if (huntId) {
   check("Riattiva dalla home", !(await evaluate("document.body.innerText")).includes("Silenziata fino alle"));
 }
 
-await open("/search?q=avenger");
-const avengers = await evaluate("[...document.querySelectorAll('a')].find((a) => a.textContent.includes('Avengers: Doomsday'))?.getAttribute('href') ?? ''");
-check("ricerca con parte del titolo", avengers.includes("movie=avengers-doomsday"), avengers);
-await open(avengers);
-check("cinema del film scelto dalla ricerca", (await evaluate("document.body.innerText")).includes("Cinema con Avengers: Doomsday") && (await evaluate("Boolean(document.querySelector('a[href^=\"/theatres/uci-cinemas-verona/movies/avengers-doomsday?from=\"]'))")));
+const showing = await moviesAt("uci-cinemas-verona");
+const wanted = showing.find((movie) => /^[a-z]{6,}/i.test(movie.title)) ?? showing[0];
+await open(`/search?q=${encodeURIComponent(wanted.title.slice(0, 6))}`);
+const foundHref = await call((slug) => [...document.querySelectorAll("main a")].find((a) => a.getAttribute("href").includes(`movie=${slug}`))?.getAttribute("href") ?? "", wanted.slug);
+check("ricerca con parte del titolo", foundHref !== "", wanted.title);
+await open(foundHref);
+const filmLink = `a[href^='/theatres/uci-cinemas-verona/movies/${wanted.slug}?from=']`;
+check("cinema del film scelto dalla ricerca", await call((selector) => Boolean(document.querySelector(selector)), filmLink), wanted.title);
 const searchPage = await evaluate("location.pathname + location.search");
-await click("a[href^='/theatres/uci-cinemas-verona/movies/avengers-doomsday?from=']");
+await click(filmLink);
 await clickBack();
 check("Indietro dal film torna alla ricerca", (await evaluate("location.pathname + location.search")) === searchPage, await evaluate("location.href"));
 
@@ -210,13 +221,23 @@ const firstTheatre = await evaluate("document.querySelector('a[href^=\"/theatres
 check("cinema ordinati per distanza da casa", firstTheatre === "UCI Cinemas Verona" && (await evaluate("document.body.innerText")).includes("Entro 60 km"), firstTheatre);
 await saveHome("", "");
 
-await open("/");
+await open("/settings");
 await click("button[data-theme-choice=dark]");
 const darkNow = await evaluate("document.documentElement.classList.contains('dark')");
-await open("/settings");
+await open("/");
 check("tema scuro scelto e mantenuto dopo il cambio pagina", darkNow && (await evaluate("document.documentElement.classList.contains('dark')")));
+await open("/settings");
 await click("button[data-theme-choice=light]");
 check("tema chiaro", !(await evaluate("document.documentElement.classList.contains('dark')")));
+await call(() => {
+  const select = document.querySelector("select[name=language]");
+  select.value = "en";
+  select.dispatchEvent(new Event("change", { bubbles: true }));
+});
+await settle();
+check("lingua cambiata dal menu, senza pulsante", (await evaluate("document.documentElement.lang")) === "en" && (await evaluate("location.pathname")) === "/settings");
+const menu = await evaluate("(() => { const links = [...document.querySelectorAll('header nav a')].map((a) => a.getBoundingClientRect()); return { count: links.length, inside: links.every((box) => box.left >= 0 && box.right <= innerWidth && box.bottom <= innerHeight) }; })()");
+check("menu del telefono tutto visibile", menu.count === 4 && menu.inside, JSON.stringify(menu));
 check("nessun errore in console", problems.length === 0, problems.join(" | "));
 
 console.log(JSON.stringify(results, null, 1));
