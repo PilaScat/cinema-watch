@@ -1,20 +1,28 @@
-const canShareFiles = typeof navigator.share === "function" && typeof navigator.canShare === "function";
+const CARD_TYPE = { type: "image/png" };
+const canShareFiles =
+  typeof navigator.share === "function" && typeof navigator.canShare === "function" && navigator.canShare({ files: [new File([""], "ticket.png", CARD_TYPE)] });
 
 async function shareCard(button) {
   const response = await fetch(button.dataset.share, { credentials: "same-origin" });
   if (!response.ok) return;
-  const file = new File([await response.blob()], "ticket.png", { type: "image/png" });
-  if (!navigator.canShare({ files: [file] })) return;
+  const file = new File([await response.blob()], "ticket.png", CARD_TYPE);
   await navigator.share({ files: [file], title: button.dataset.shareTitle }).catch(() => undefined);
 }
 
-document.querySelectorAll("button[data-share]").forEach((button) => {
-  if (!canShareFiles) return;
-  button.hidden = false;
-  button.addEventListener("click", () => {
-    void shareCard(button);
+if (canShareFiles) {
+  document.querySelectorAll("[data-without-share]").forEach((link) => {
+    link.hidden = true;
   });
-});
+  document.querySelectorAll("[data-with-share]").forEach((link) => {
+    link.hidden = false;
+  });
+  document.querySelectorAll("button[data-share]").forEach((button) => {
+    button.hidden = false;
+    button.addEventListener("click", () => {
+      void shareCard(button);
+    });
+  });
+}
 
 const RESTORE_MS = 2500;
 
@@ -28,6 +36,7 @@ function say(button, text) {
 }
 
 function showLink(button, url) {
+  button.closest("details[data-menu]").open = false;
   const field = button.closest("section").querySelector("input[data-wallet-url]");
   field.value = url;
   field.hidden = false;

@@ -51,6 +51,18 @@ describe("tickets page", () => {
     expect(html).toContain('data-empty="Nessun file scelto"');
   });
 
+  it("puts the tickets before the upload, and the upload first when there are none", async () => {
+    const { instance, watcher } = await createWebApp(harness);
+
+    const empty = await (await instance.request("/tickets")).text();
+    await watcher.tickets.add([draft]);
+    const filled = await (await instance.request("/tickets")).text();
+
+    expect(empty.indexOf('id="pdf"')).toBeLessThan(empty.indexOf("Nessun biglietto."));
+    expect(filled.indexOf("/card.png")).toBeLessThan(filled.indexOf('id="pdf"'));
+    expect(filled).not.toContain("Nessun biglietto.");
+  });
+
   it("reads the PDF of an order into fields to check, saves them and shows a card for each ticket", async () => {
     const { instance, watcher } = await createWebApp(harness);
     const pdf = ticketPdf([syntheticTicket(), syntheticTicket({ seat: "10", seal: "1122334455667788" })]);
@@ -202,12 +214,10 @@ describe("Google Wallet from the tickets page", () => {
     expect(page).not.toContain("Google Wallet non configurato.");
     expect(page).toContain(`data-wallet-link="/tickets/${ticket?.id}/wallet/link" data-mode="copy" data-done="Link copiato"`);
     expect(page).toContain('data-mode="share"');
-    const groups = page.slice(page.indexOf(`/tickets/${ticket?.id}/card.png" alt=`)).split('<div class="flex flex-wrap items-center gap-2">').slice(1, 3);
-    expect(groups.map((group) => [...(group.split("</div>")[0] ?? "").matchAll(/<span[^>]*>([^<]+)<\/span>/g)].map((match) => match[1]))).toEqual([
-      ["Aggiungi a Google Wallet", "Copia il link di Wallet", "Condividi il link di Wallet"],
-      ["Scarica immagine", "Condividi", "Invia", "Elimina"],
-    ]);
-    expect(page).toContain(`<form method="post" action="/tickets/${ticket?.id}/delete" class="inline ml-auto">`);
+    const [inSight = "", inMenu = ""] = page.slice(page.indexOf(`/tickets/${ticket?.id}/card.png" alt=`)).split("<details data-menu");
+    const labels = (html: string) => [...(html.split("</details>")[0] ?? "").matchAll(/<(?:a|button)[^>]*>(?:<svg.*?<\/svg>)?<span[^>]*>([^<]+)<\/span>/gs)].map((match) => match[1]);
+    expect(labels(inSight)).toEqual(["Aggiungi a Google Wallet", "Condividi", "Scarica immagine"]);
+    expect(labels(inMenu)).toEqual(["Scarica immagine", "Copia il link di Wallet", "Condividi il link di Wallet", "Invia", "Elimina"]);
     expect(link.headers.get("cache-control")).toBe("private, no-store");
     expect(answer.url?.startsWith(WALLET_SAVE_URL)).toBe(true);
     expect(opened.status).toBe(303);
