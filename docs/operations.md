@@ -59,7 +59,7 @@ The backup is a copy of the data folder (`/data` in the container). Writes are a
 | `tickets.json` | Saved tickets with their entry codes, see [tickets.md](tickets.md); each one is deleted 7 days after its showing |
 | `screens/` | Cached seat maps of the halls |
 | `history/` | Trend of the free seats of each showing |
-| `events.jsonl` | Log of the last 500 events |
+| `events.jsonl` | Log: the last 500 events and the last 500 rounds, counted apart |
 | `day-programme.json` | Today's programme of the cinemas read, which keeps the showings already started, and the day each cinema was last opened. The programme starts again every day |
 | `webtic-venues.json`, `space-venues.json`, `t18-venues.json` | Lists of the Webtic, The Space and 18Tickets cinemas from the weekly checks; without them the check starts again |
 | `secret` | Key that signs the sign-in cookies, present only with `UI_PASSWORD` |

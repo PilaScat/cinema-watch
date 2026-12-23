@@ -16,7 +16,7 @@ A destination is an Apprise address, `service://…`. Some examples:
 
 They are set in one of these places, and the first one that has something wins:
 
-1. **Settings, Destinations**: one address per line, up to 20 of up to 500 characters. A saved address is a credential and is never shown again: the list shows the service and its last characters, and the tick deletes it.
+1. **Settings, Destinations**: one address per line, up to 20 of up to 500 characters. A saved address is a credential and is never shown again: the list shows the service and its last characters, and Delete next to it removes it at the next Save.
 2. **`APPRISE_URLS`**: the addresses separated by a space, a comma or a new line.
 3. **`TELEGRAM_TOKEN` with `TELEGRAM_CHAT_ID`**: a single Telegram chat, as in the versions before Apprise. Both are needed.
 
