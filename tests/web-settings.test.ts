@@ -65,7 +65,7 @@ describe("settings page", () => {
 
     expect(response.status).toBe(200);
     expect(html).not.toContain(FAKE_TOKEN);
-    expect(html).toContain("Elimina Telegram …4242");
+    expect(html).toContain('<span class="sr-only">Telegram …4242</span>');
     expect(html).toMatch(/<textarea[^>]*name="destinations"[^>]*><\/textarea>/);
   });
 
@@ -80,6 +80,7 @@ describe("settings page", () => {
     expect(anchors).toEqual(["alerts", "hunts", "cinemas", "tickets", "app"]);
     for (const anchor of anchors) expect(html).toContain(`<section id="${anchor}"`);
     expect(form).toContain('id="wallet"');
+    expect([...form.matchAll(/<button(?![^>]*type="button")(?![^>]* form=)[^>]*>/g)]).toHaveLength(1);
     expect(form.trimEnd()).toMatch(/<span data-label(="[^"]*")?>Salva<\/span><\/button><\/div>$/);
     expect(form).not.toContain('id="appearance"');
     expect(html.indexOf('id="appearance"')).toBeLessThan(html.indexOf('action="/settings/import"'));
@@ -93,7 +94,7 @@ describe("settings page", () => {
     const box = (html: string) => /<input type="checkbox" name="removeDestination"[^>]*>/.exec(html)?.[0] ?? "";
 
     expect(before).toMatch(/>Telegram …4242<\/span>/);
-    expect(box(before)).toContain('aria-label="Elimina Telegram …4242"');
+    expect(before).toMatch(/<label[^>]*><input type="checkbox" name="removeDestination".*?>Elimina<\/span>.*?>Annulla<\/span><span class="sr-only">Telegram …4242<\/span><\/label>/s);
     expect(box(before)).not.toContain("checked");
     expect(box(refused)).toContain("checked");
     expect(refused).toContain("Si elimina al salvataggio");
@@ -326,7 +327,7 @@ describe("destinations from the environment", () => {
 
     const html = await (await instance.request("/settings")).text();
 
-    expect(html).toContain("Elimina Telegram …4242");
+    expect(html).toContain('<span class="sr-only">Telegram …4242</span>');
     expect(html).not.toContain("APPRISE_URLS");
   });
 

@@ -45,7 +45,6 @@ export const it: Copy = {
       destinations: {
         add: "Aggiungi destinazioni",
         hint: "Una per riga, ad esempio ntfy://argomento",
-        remove: (label: string): string => `Elimina ${label}`,
         undo: "Annulla",
         removedOnSave: "Si elimina al salvataggio",
         fromEnv: (label: string, variable: string): string => `${label}, da ${variable}`,

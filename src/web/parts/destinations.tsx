@@ -30,10 +30,11 @@ function SavedDestination(props: { address: string; removed: boolean }) {
         <span class="hidden text-muted group-has-checked:inline">{ui.removedOnSave}</span>
       </span>
       <label class={cx(buttonClass("danger", "sm"), "cursor-pointer has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ring")}>
-        <input type="checkbox" name="removeDestination" value={addressId(props.address)} checked={props.removed} aria-label={ui.remove(label)} class="sr-only" />
+        <input type="checkbox" name="removeDestination" value={addressId(props.address)} checked={props.removed} class="sr-only" />
         <Icon name="trash2" class="group-has-checked:hidden" />
         <span class="group-has-checked:hidden">{copy.ui.common.actions.delete}</span>
         <span class="hidden text-foreground group-has-checked:inline">{ui.undo}</span>
+        <span class="sr-only">{label}</span>
       </label>
     </li>
   );
