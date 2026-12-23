@@ -121,7 +121,7 @@ function TicketActions(props: { ticket: Ticket; walletReady: boolean; services: 
         <Icon name="download" />
         <span>{ui.actions.download}</span>
       </a>
-      <MoreMenu label={copy.ui.common.actions.more}>
+      <MoreMenu label={copy.ui.common.actions.more} align="start">
         <a href={image} download={file} hidden data-with-share class={buttonClass("ghost")}>
           <Icon name="download" />
           <span>{ui.actions.download}</span>

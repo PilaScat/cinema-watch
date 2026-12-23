@@ -64,23 +64,25 @@ function EventRow(props: { entry: EventEntry; huntName: string | null; link: str
   const { entry, link } = props;
   const detail = detailOf(entry);
   return (
-    <li class="relative flex flex-wrap items-center gap-x-3 gap-y-1 px-4 py-3 text-sm sm:grid sm:grid-cols-[3rem_11rem_minmax(0,1fr)_minmax(0,18rem)]">
+    <li class="relative flex flex-wrap items-center gap-x-3 px-4 py-2 text-sm sm:grid sm:py-3 sm:grid-cols-[3rem_11rem_minmax(0,1fr)_minmax(0,18rem)]">
       <time datetime={new Date(entry.t).toISOString()} class="font-semibold tabular-nums">
         {formatTime(entry.t)}
       </time>
       <span>
         <Badge tone={KIND_TONES[entry.kind] ?? "muted"}>{kindLabel(entry.kind)}</Badge>
       </span>
-      <span class="min-w-0 wrap-anywhere">
-        {link === null ? (
-          detail
-        ) : (
-          <a href={link} class={cx(textLinkClass, "after:absolute after:inset-0")}>
-            {detail === "" ? ui.openShowing : detail}
-          </a>
-        )}
-      </span>
-      {props.huntName === null ? null : <span class="min-w-0 truncate text-muted max-sm:basis-full sm:text-right">{props.huntName}</span>}
+      <div class="flex min-w-0 basis-full flex-wrap gap-x-3 sm:contents">
+        <span class="min-w-0 wrap-anywhere">
+          {link === null ? (
+            detail
+          ) : (
+            <a href={link} class={cx(textLinkClass, "after:absolute after:inset-0")}>
+              {detail === "" ? ui.openShowing : detail}
+            </a>
+          )}
+        </span>
+        {props.huntName === null ? null : <span class="min-w-0 truncate text-muted sm:text-right">{props.huntName}</span>}
+      </div>
     </li>
   );
 }
