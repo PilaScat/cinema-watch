@@ -155,6 +155,7 @@ I documenti sono in inglese.
 | [docs/api.md](docs/api.md) | API di UCI e Webtic usate, API esposte dall'app. |
 | [docs/notifications.md](docs/notifications.md) | Destinazioni, avvisi, link e limiti di invio. |
 | [docs/tickets.md](docs/tickets.md) | Biglietti dal PDF dell'ordine, card e Google Wallet. |
+| [docs/calendar.md](docs/calendar.md) | Spettacoli e biglietti in Google Calendar o in un file .ics. |
 | [docs/homepage.md](docs/homepage.md) | Widget per gethomepage. |
 | [docs/operations.md](docs/operations.md) | Deploy, aggiornamenti, backup, rilascio e smoke test. |
 | [docs/UI-COPY.md](docs/UI-COPY.md) | Regole per i testi visibili. |

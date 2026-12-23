@@ -153,6 +153,7 @@ Settings shows when the destinations come from the environment.
 | [docs/api.md](docs/api.md) | UCI and Webtic APIs used, APIs exposed by the app. |
 | [docs/notifications.md](docs/notifications.md) | Destinations, alerts, links and sending limits. |
 | [docs/tickets.md](docs/tickets.md) | Tickets from the PDF of the order, cards and Google Wallet. |
+| [docs/calendar.md](docs/calendar.md) | Showings and tickets in Google Calendar or in an .ics file. |
 | [docs/homepage.md](docs/homepage.md) | Widget for gethomepage. |
 | [docs/operations.md](docs/operations.md) | Deploy, updates, backup, release and smoke test. |
 | [docs/UI-COPY.md](docs/UI-COPY.md) | Rules for the visible texts. |

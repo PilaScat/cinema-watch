@@ -6,7 +6,7 @@ How the Tickets page works, what it keeps, and how to set up Google Wallet.
 
 1. On the Tickets page, under the saved tickets, upload the PDF of the order (up to 10 MB). The app reads it and shows the fields of each ticket: film, day, time, cinema, hall, row, seat, ticket, price, order and entry code.
 2. Correct what is wrong and save. Add by hand opens the same fields empty, for a ticket whose PDF the app does not read.
-3. Each saved ticket has a card with the entry code as a QR code, with Add to Google Wallet and Share in sight. More holds the rest: Download image, Copy and Share the Wallet link, Send, Delete. Where the browser cannot share files, Download image takes the place of Share.
+3. Each saved ticket has a card with the entry code as a QR code, with Add to Google Wallet, Share and Add to the calendar ([calendar.md](calendar.md)) in sight. More holds the rest: Download image, Copy and Share the Wallet link, Send, Delete. Where the browser cannot share files, Download image takes the place of Share.
 
 The PDF is read and not kept. The app reads the ticket@home PDF of UCI; the PDFs of the other circuits can be added when there is an example, and until then their tickets are typed by hand.
 
@@ -19,7 +19,7 @@ In a UCI order each page is a ticket. The entry code is the `Sigillo Fiscale`: t
 ## What is kept, and for how long
 
 - Tickets are in `tickets.json` in the data folder, readable only by the user of the app (like `config.json`). It holds the entry codes: whoever reads it can enter with those tickets.
-- When its showing ends, a ticket moves under Archived at the bottom of the page. The end is the start, plus the length of the film, plus 35 minutes for the ads; without the length, three hours after the start (Filippo's choice of 22/12/2026).
+- When its showing ends, a ticket moves under Archived at the bottom of the page. The end is the start, plus the length of the film, plus 35 minutes for the ads; without the length, three hours after the start (Filippo's choice of 22/12/2026, `src/show-length.ts`).
 - The length is looked up at the next round after the ticket is saved, in the programme of its cinema: the cinema is found by its name and the film by its title. If it is not there, it is looked up again every 6 hours until the showing ends (`src/tickets/duration.ts`).
 - A ticket is deleted on its own 7 days after its showing (Filippo's choice of 12/11/2026); Delete removes it at once.
 - `tickets.json` is at version 2 since v2026.12.3, which added the length. Version 1 is read and rewritten; an app older than v2026.12.3 does not read version 2 and starts from no tickets, so before going back a copy of the file is needed.
