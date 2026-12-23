@@ -151,10 +151,10 @@ describe("log page edge cases", () => {
     const store = createStore(harness.dataDir);
     await store.appendLine("events.jsonl", "not json");
     await store.appendLine("events.jsonl", JSON.stringify({ t: "yesterday", kind: "error" }));
-    await addEvents([{ t: harness.now(), huntId: null, kind: "round", key: null, detail: "ok" }]);
+    await addEvents([{ t: harness.now(), huntId: null, kind: "moved", key: null, detail: "ok" }]);
 
     const html = await (await instance.request("/log")).text();
 
-    expect([...html.matchAll(/<li class="grid/g)]).toHaveLength(1);
+    expect([...html.matchAll(/<time /g)]).toHaveLength(1);
   });
 });

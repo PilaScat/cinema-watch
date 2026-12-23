@@ -125,14 +125,12 @@ export function createStore(dir: string, options: StoreOptions = {}) {
     return text === null ? [] : splitLines(text);
   }
 
-  async function keepLastLines(name: string, count: number): Promise<void> {
+  async function keepLines(name: string, select: (lines: string[]) => string[]): Promise<void> {
     const file = path(name);
     await serialized(file, async () => {
       const text = await readText(name);
       if (text === null) return;
-      const lines = splitLines(text);
-      const kept = count <= 0 ? [] : lines.slice(-count);
-      await atomicWrite(file, kept.map((line) => `${line}\n`).join(""), false);
+      await atomicWrite(file, select(splitLines(text)).map((line) => `${line}\n`).join(""), false);
     });
   }
 
@@ -172,7 +170,7 @@ export function createStore(dir: string, options: StoreOptions = {}) {
     });
   }
 
-  return { readJson, writeJson, appendLine, readLines, keepLastLines, remove, list, backup, path };
+  return { readJson, writeJson, appendLine, readLines, keepLines, remove, list, backup, path };
 }
 
 function splitLines(text: string): string[] {

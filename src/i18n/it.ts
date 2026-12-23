@@ -297,11 +297,17 @@ export const it: Copy = {
         hunt: "Caccia",
         kind: "Tipo",
         all: "Tutte",
-        allKinds: "Tutti",
+        allKinds: "Tutti tranne i giri",
         apply: "Filtra",
       },
       deletedHunt: "Caccia eliminata",
       openShowing: "Apri spettacolo",
+      pages: {
+        label: "Pagine del registro",
+        newer: "Più recenti",
+        older: "Meno recenti",
+        current: (page: number, pages: number): string => `${page} di ${pages}`,
+      },
       kinds: {
         round: "Giro",
         newShowing: "Nuovo spettacolo",
