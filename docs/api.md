@@ -165,6 +165,19 @@ The totals `activeHunts`, `showings` and `withSeats` count only the active hunts
 
 HTML fragment with the compact seat map of a showing in both themes, the free seats, the prices by level and the best seats: it is what the UI loads when the seat count in a list is pressed. Optional parameters `theatre` (slug of the cinema) and `hunt` (to use the zone of a hunt). It answers `404` for a malformed key or slug and `502` if the seat map cannot be read. Protected like the rest of the UI.
 
+### Hunts
+
+Protected like the rest of the UI. Every `POST` answers `303`.
+
+| Route | What it does |
+|---|---|
+| `GET /hunts/<id>` | The state of a hunt: showings, films to confirm, zones by hall and the actions. It is the address the messages link to |
+| `GET /hunts/new`, `GET /hunts/<id>/edit` | The form. `?restore=dates` on `/edit` asks for new dates before a hunt with its fixed dates over can be restored |
+| `POST /hunts`, `POST /hunts/<id>` | Saves and goes to `/hunts/<id>?saved=1`. An empty `name` becomes the film and the cinema |
+| `POST /hunts/<id>/pause` | Stops the rounds of the hunt until it is resumed |
+| `POST /hunts/<id>/mute` | Stops the alerts for 24 hours; the rounds go on |
+| `POST /hunts/<id>/resume` | Ends the pause and the mute |
+
 ### `POST /theatres/<slug>/refresh`
 
 Rereads the programme of one cinema and answers `303` to its page. `GET /theatres/<slug>` does the same reread when the page opens, except for a browser prefetch (`Sec-Purpose` or `Purpose` header with `prefetch`). Both reread at most once every 30 seconds for each cinema: within the interval, or when the circuit does not answer, the programme already read is used; the page shows the time it was read, and a notice when the last reread failed. The other pages keep the programme for 10 minutes. `404` for a malformed slug. The optional parameters `format` and `lang`, the filters of the page, are kept in the redirect when they are on the programme. Protected like the rest of the UI.

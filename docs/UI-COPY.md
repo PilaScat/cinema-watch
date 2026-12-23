@@ -58,11 +58,12 @@ for the web UI, the `messages` section for the messages. The guards are `tests/c
 | where the alerts go | **destinazione** | **destination** | canale, chat, servizio di notifica |
 | buying on the cinema's site | **Acquista** | **Buy** | Compra, Prenota |
 | a check done by hand | **Aggiorna ora** | **Refresh now** | Controlla, Ricarica |
-| stopping alerts for a while | **Silenzia** | **Mute** | Muta, Pausa |
+| stopping alerts for a while | **Silenzia** | **Mute** | Muta |
+| stopping the rounds of a hunt until it is resumed | **Metti in pausa** | **Pause** | Disattiva, Sospendi |
 | closing a successful hunt | **Acquistato** | **Bought** | Fatto, Comprato |
 | adding to a list | **Aggiungi** | **Add** | Crea, Nuova |
 | saving changes | **Salva** | **Save** | Conferma, Applica |
 | removing | **Elimina** | **Delete** | Cancella, Rimuovi |
-| reactivating after Mute | **Riattiva** | **Resume** | Riprendi |
+| reactivating after Mute or Pause | **Riattiva** | **Resume** | Riprendi, Attiva |
 
 In English, write English (`cinema`, `film`, `centre`, `programme`), like the dates.
