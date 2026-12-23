@@ -62,6 +62,7 @@ for the web UI, the `messages` section for the messages. The guards are `tests/c
 | stopping the rounds of a hunt until it is resumed | **Metti in pausa** | **Pause** | Disattiva, Sospendi |
 | closing a successful hunt | **Acquistato** | **Bought** | Fatto, Comprato |
 | adding to a list | **Aggiungi** | **Add** | Crea, Nuova |
+| a showing in the calendar of the phone | **Aggiungi al calendario** (on the phone **Calendario**) | **Add to the calendar** (**Calendar**) | Salva la data, Promemoria |
 | saving changes | **Salva** | **Save** | Conferma, Applica |
 | removing | **Elimina** | **Delete** | Cancella, Rimuovi |
 | reactivating after Mute or Pause | **Riattiva** | **Resume** | Riprendi, Attiva |

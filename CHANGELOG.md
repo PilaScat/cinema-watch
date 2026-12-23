@@ -2,6 +2,37 @@
 
 Versions follow the `vYYYY.MM.N` format. Each section is written before its tag. Sections up to v2026.10.15 are in Italian, as they were released; the later ones are in English.
 
+## v2026.12.4
+
+The web UI is reorganised, above all for the phone. `config.json` does not change, and the links already sent keep working.
+
+### New
+
+- **Add to the calendar**, on the page of a showing and on every ticket: Google Calendar with the event filled in, or an .ics file. A ticket carries row and seat, never the entry code. How it works is in [docs/calendar.md](docs/calendar.md).
+- **Pause a hunt and resume it** from its page. It takes the place of the Active box in the form.
+- **The name of a hunt is optional**: left empty, it is written from the film and the cinema.
+- **One search for films, cinemas and towns**, in Cinemas. It takes the place of the Search page.
+
+### Changes
+
+- **Four menu entries** instead of six: Hunts, Cinemas, Tickets, Settings, in a bar at the bottom on the phone. The log opens from Hunts and from each hunt; theme and language are in Settings.
+- **A hunt has two pages**: its state, with the showings by day and the actions, and the form, which shows only the fields of the choice made and has Save always in sight.
+- **Cinemas in compact rows**, with the regions closed. The star works without reloading the page, and is on the page of the cinema too.
+- **Names of the cinemas no longer all in capitals**, in the messages too: `CINEMA TEATRO BELLINI MONTAGNANA` is Cinema Teatro Bellini Montagnana.
+- **A showing opens its page, and Preview opens the seat map in the list**, in a hunt and in a cinema alike. Today's showings already started are together under Already started.
+- **On the phone the seat map scrolls sideways**, with seats large enough to touch.
+- **The log keeps the last 500 events and the last 500 rounds apart.** Before, the rounds pushed the events out in about two days. The page shows the events, 50 at a time, by day; the rounds are under the kind Round.
+- **Tickets come before the upload**, with the main actions in sight and the others under More.
+- **Settings in five groups with an index**, and Save always in sight. A destination has its own Delete, applied at the next Save.
+- **Yellow means a good seat, and nothing else.** Red is for the main action; links, filters and selections are neutral, and have more contrast.
+
+### Fixes
+
+- **The legend of the seat map**, in the messages too: long texts no longer overlap, and Free no longer has the colour of a price.
+- **Enter in a field of Settings saves.** With a Google Wallet key saved, it used to prepare its deletion, and a second Enter deleted it.
+- **Saving a hunt or the settings no longer undoes a change made meanwhile**, such as a pause.
+- **On the days the clocks change**, the start of a ticket was one hour off.
+
 ## v2026.12.3
 
 ### Before updating
