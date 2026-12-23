@@ -6,6 +6,7 @@ const EMOJI_ALL = /\p{Extended_Pictographic}/gu;
 const EMOJI_KEYS = new Set(["messages.huntHeader", "messages.digest.header", "messages.test.header", "messages.ticketCaption", "errors.huntFailed"]);
 
 const SHARED = new Set([
+  "ui.search.placeholder",
   "ui.common.appName",
   "ui.common.theme.system",
   "ui.common.login.password",

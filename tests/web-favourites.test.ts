@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { createHarness, type Harness } from "./support/harness.js";
-import { createWebApp, post } from "./support/web.js";
+import { createWebApp, ORIGIN, post } from "./support/web.js";
 
 const VERONA = "uci-cinemas-verona";
 const AREZZO = "uci-cinemas-arezzo";
@@ -20,11 +20,11 @@ type Instance = Awaited<ReturnType<typeof createWebApp>>["instance"];
 
 function sections(html: string): Array<{ title: string; slugs: string[]; starred: string[] }> {
   return html
-    .split('<section class="mb-8">')
+    .split(/<section class="mb-6">|<details/)
     .slice(1)
     .map((section) => ({
-      title: /<h2[^>]*>([^<]*)</.exec(section)?.[1] ?? "",
-      slugs: [...section.matchAll(/<a href="\/theatres\/([a-z0-9-]+)"/g)].map((match) => match[1] ?? ""),
+      title: /<(?:h2|summary)[^>]*>([^<(]*?) ?(?:\(\d+\))?</.exec(section)?.[1] ?? "",
+      slugs: [...section.matchAll(/<a href="\/theatres\/([a-z0-9-]+)["?]/g)].map((match) => match[1] ?? ""),
       starred: [...section.matchAll(/action="\/theatres\/([a-z0-9-]+)\/unfavourite/g)].map((match) => match[1] ?? ""),
     }));
 }
@@ -65,9 +65,9 @@ describe("favourite cinemas", () => {
 
   it("go back to their place when taken off, and the page keeps the filter", async () => {
     const { instance, watcher } = await createWebApp(harness);
-    const added = await instance.request(`/theatres/${VERONA}/favourite?q=verona&all=1`, post());
+    const added = await instance.request(`/theatres/${VERONA}/favourite?from=${encodeURIComponent("/theatres?q=verona&all=1")}`, post());
     const saved = watcher.config().settings.favouriteTheatres;
-    const removed = await instance.request(`/theatres/${VERONA}/unfavourite?q=verona`, post());
+    const removed = await instance.request(`/theatres/${VERONA}/unfavourite?from=${encodeURIComponent("/theatres?q=verona")}`, post());
 
     expect([added.status, added.headers.get("location"), saved]).toEqual([303, "/theatres?q=verona&all=1", [VERONA]]);
     expect([removed.status, removed.headers.get("location"), watcher.config().settings.favouriteTheatres]).toEqual([303, "/theatres?q=verona", []]);
@@ -78,7 +78,7 @@ describe("favourite cinemas", () => {
     const { instance } = await createWebApp(harness);
     const html = await (await instance.request("/theatres?q=verona")).text();
 
-    expect(html).toContain(`action="/theatres/${VERONA}/favourite?q=verona"`);
+    expect(html).toContain(`action="/theatres/${VERONA}/favourite?from=${encodeURIComponent("/theatres?q=verona")}"`);
     expect(html).toContain('aria-label="Aggiungi ai preferiti"');
   });
 
@@ -105,5 +105,25 @@ describe("favourite cinemas", () => {
 
     expect(saved.status).toBe(303);
     expect(watcher.config().settings.favouriteTheatres).toEqual([VERONA]);
+  });
+
+  it("are answered without a page to a script, and go back to the list without one", async () => {
+    const { instance, watcher } = await createWebApp(harness);
+    const quiet = await instance.request(`/theatres/${VERONA}/favourite`, post([], { origin: ORIGIN, accept: "application/json" }));
+    const outside = await instance.request(`/theatres/${VERONA}/unfavourite?from=${encodeURIComponent("//example.com")}`, post());
+
+    expect([quiet.status, await quiet.text()]).toEqual([204, ""]);
+    expect([outside.status, outside.headers.get("location")]).toEqual([303, "/theatres"]);
+    expect(watcher.config().settings.favouriteTheatres).toEqual([]);
+  });
+
+  it("can be chosen from the page of the cinema", async () => {
+    const { instance } = await createWebApp(harness);
+    const before = await (await instance.request(`/theatres/${VERONA}`)).text();
+    const saved = await instance.request(`/theatres/${VERONA}/favourite?from=${encodeURIComponent(`/theatres/${VERONA}`)}`, post());
+    const after = await (await instance.request(saved.headers.get("location") ?? "")).text();
+
+    expect(before).toContain('aria-label="Aggiungi ai preferiti"');
+    expect(after).toContain('aria-label="Togli dai preferiti"');
   });
 });

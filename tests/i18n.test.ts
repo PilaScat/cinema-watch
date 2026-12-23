@@ -73,7 +73,7 @@ describe("language of the page", () => {
 
     expect(html).toContain(">SCREEN</text>");
     expect(html).toContain("Normale €12.90");
-    expect(html).toContain(">Vip €13.90</text>");
+    expect(html).toMatch(/<\/svg>Vip €13.90<\/li>/);
     expect(html).not.toContain("13,90 €");
     expect(html).toContain("Best seats");
     expect(html).toContain("Wed 16/12");

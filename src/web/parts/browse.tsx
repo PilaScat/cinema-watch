@@ -1,12 +1,16 @@
+import type { Child } from "hono/jsx";
 import { raw } from "hono/html";
-import { romeMidnightsBetween } from "../../dates.js";
-import type { HistoryPoint } from "../../history.js";
 import { renderTrendSvg } from "../../chart-svg.js";
-import type { SeatAnalysis, Showing, Theatre } from "../../types.js";
-import { ActionForm, Badge, Button, Card, cx, displayClass, Icon, linkTileClass, PreviewButton, PreviewPanel, SectionTitle, selectedClass, tileClass } from "../components.js";
+import { romeMidnightsBetween } from "../../dates.js";
+import { formatGroup } from "../../format.js";
+import { hallLegend, renderHallSvg } from "../../hall-svg.js";
+import type { HistoryPoint } from "../../history.js";
+import type { HallRenderOptions, SeatAnalysis, Showing, Theatre, ThemeName } from "../../types.js";
+import type { HallView } from "../../watcher.js";
+import { Badge, Button, Card, cx, displayClass, Icon, linkTileClass, PreviewButton, PreviewPanel, rowLinkClass, Rows, SectionTitle, selectedClass, tileClass } from "../components.js";
+import { copy, formatDayOf, formatDayTime, formatKm, formatTier } from "../i18n.js";
 import type { FilterChoices } from "./filters.js";
-import { queryString, withQuery, type PageQuery } from "./navigation.js";
-import { copy, formatDayOf, formatDayTime, formatKm } from "../i18n.js";
+import { queryString, withFrom, type PageQuery } from "./navigation.js";
 
 const TREND_WIDTH = 640;
 const TREND_HEIGHT = 240;
@@ -15,52 +19,73 @@ function kmLabel(city: string, km: number | null | undefined): string {
   return km === null || km === undefined ? city : [city, formatKm(km)].filter((part) => part !== "").join(" · ");
 }
 
-function FavouriteToggle(props: { slug: string; favourite: boolean; keep: PageQuery }) {
+export function FavouriteToggle(props: { slug: string; favourite: boolean; from: string; variant?: "ghost" | "outline" }) {
   const ui = copy.ui.theatres;
-  const { slug, favourite, keep } = props;
+  const { slug, favourite } = props;
   return (
-    <ActionForm action={withQuery(`/theatres/${slug}/${favourite ? "unfavourite" : "favourite"}`, keep)} class="shrink-0 pt-3 pr-3">
-      <Button label={favourite ? ui.removeFavourite : ui.addFavourite} icon="star" size="icon" variant="ghost" iconClass={favourite ? "fill-current text-foreground" : "text-muted"} />
-    </ActionForm>
+    <form
+      method="post"
+      action={withFrom(`/theatres/${slug}/${favourite ? "unfavourite" : "favourite"}`, props.from)}
+      data-favourite={String(favourite)}
+      data-add={ui.addFavourite}
+      data-remove={ui.removeFavourite}
+      class="shrink-0"
+    >
+      <Button label={favourite ? ui.removeFavourite : ui.addFavourite} icon="star" size="icon" variant={props.variant ?? "ghost"} iconClass={favourite ? "fill-current" : undefined} />
+    </form>
   );
 }
 
 export interface TheatreListing {
   distances?: Map<string, number | null> | undefined;
-  keep: PageQuery;
+  favourites: ReadonlySet<string>;
+  from: string;
+  hrefOf: (theatre: Theatre) => string;
 }
 
-export function TheatreGroup(props: TheatreListing & { region: string; theatres: Theatre[]; favourite?: boolean }) {
+export function TheatreRows(props: { listing: TheatreListing; theatres: Theatre[] }) {
   const ui = copy.ui.theatres;
+  const { listing } = props;
   return (
-    <section class="mb-8">
-      <SectionTitle>{props.region}</SectionTitle>
-      <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        {props.theatres.map((theatre) => (
-          <div class={cx("flex items-start", linkTileClass)}>
-            <a href={`/theatres/${theatre.slug}`} class="block min-w-0 flex-1 self-stretch py-4 pr-2 pl-4">
-              <div class="flex items-start justify-between gap-2">
-                <span class="font-semibold">{theatre.name}</span>
-                <span class="flex shrink-0 gap-1.5">
-                  {theatre.isLuxe ? <Badge>{ui.luxe}</Badge> : null}
-                  <Badge tone="muted">{ui.chains[theatre.chain]}</Badge>
-                </span>
-              </div>
-              <p class="mt-1 flex items-center gap-1 text-sm text-muted">
-                <Icon name="mapPin" />
-                {kmLabel(theatre.city, props.distances?.get(theatre.slug))}
-              </p>
-              <div class="mt-3 flex flex-wrap gap-1.5">
-                {theatre.screens.map((screen) => (
-                  <Badge>{screen}</Badge>
-                ))}
-              </div>
-            </a>
-            <FavouriteToggle slug={theatre.slug} favourite={props.favourite === true} keep={props.keep} />
-          </div>
-        ))}
+    <ul class="-mb-px grid sm:grid-cols-2 sm:gap-x-8">
+      {props.theatres.map((theatre) => (
+        <li class="flex items-center gap-2 border-b border-border">
+          <a href={listing.hrefOf(theatre)} class={rowLinkClass}>
+            <span class="font-semibold">{theatre.name}</span>
+            <span class="basis-full text-sm text-muted">
+              {[kmLabel(theatre.city, listing.distances?.get(theatre.slug)), ui.chains[theatre.chain], theatre.isLuxe ? ui.luxe : "", theatre.screens.join(", ")].filter((part) => part !== "").join(" · ")}
+            </span>
+          </a>
+          <FavouriteToggle slug={theatre.slug} favourite={listing.favourites.has(theatre.slug)} from={listing.from} />
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+export function TheatreGroup(props: { title: string; listing: TheatreListing; theatres: Theatre[] }) {
+  return (
+    <section class="mb-6">
+      <SectionTitle>{props.title}</SectionTitle>
+      <div class={cx("overflow-hidden px-4", tileClass)}>
+        <TheatreRows listing={props.listing} theatres={props.theatres} />
       </div>
     </section>
+  );
+}
+
+export function RegionGroups(props: { regions: Array<[string, Theatre[]]>; listing: TheatreListing; open: boolean }) {
+  return (
+    <Rows class={cx("mb-6 overflow-hidden", tileClass)}>
+      {props.regions.map(([region, theatres]) => (
+        <li>
+          <details open={props.open} class="px-4">
+            <summary class="cursor-pointer py-3 font-semibold">{`${region} (${theatres.length})`}</summary>
+            <TheatreRows listing={props.listing} theatres={theatres} />
+          </details>
+        </li>
+      ))}
+    </Rows>
   );
 }
 
@@ -89,13 +114,13 @@ export function MovieCard(props: { href: string; title: string; poster: string |
 
 export function DayTabs(props: { days: Array<{ day: string; label: string }>; selected: string; keep: PageQuery }) {
   return (
-    <nav aria-label={copy.ui.theatres.daysLabel} class="mb-4 flex flex-wrap gap-2">
+    <nav aria-label={copy.ui.theatres.daysLabel} data-scroll-row class="mb-4 flex gap-2 max-sm:-mx-4 max-sm:overflow-x-auto max-sm:px-4 max-sm:py-1 sm:flex-wrap">
       {props.days.map((item) => (
         <a
           href={`?${queryString({ day: item.day, ...props.keep })}`}
           aria-current={item.day === props.selected ? "page" : undefined}
           class={cx(
-            "rounded-lg border px-3 py-2 text-sm font-semibold",
+            "shrink-0 rounded-lg border px-3 py-2 text-sm font-semibold",
             item.day === props.selected ? selectedClass : "border-border bg-surface hover:bg-surface-2",
           )}
         >
@@ -149,84 +174,106 @@ interface ShowingRowProps {
   started?: boolean;
 }
 
-function ShowingSeats(props: ShowingRowProps) {
+function SeatCount(props: { analysis: SeatAnalysis }) {
   const ui = copy.ui.theatres;
-  const { analysis } = props;
-  if (props.showing.delisted) return null;
-  if (analysis === null) return <span class="text-muted">{ui.hallUnavailable}</span>;
+  const { free, freeInZone } = props.analysis;
   return (
     <>
-      {analysis === undefined ? null : (
-        <>
-          <span>{ui.free(analysis.free)}</span>
-          <span class={analysis.freeInZone > 0 ? "font-semibold text-gold" : "text-muted"}>{ui.freeGood(analysis.freeInZone)}</span>
-        </>
-      )}
-      <PreviewButton url={props.previewUrl} label={ui.preview} title={ui.previewTitle} />
+      <span>{ui.free(free)}</span>
+      <span class={freeInZone > 0 ? "font-semibold text-gold" : "text-muted"}>{ui.freeGood(freeInZone)}</span>
     </>
   );
 }
 
 export function ShowingRow(props: ShowingRowProps) {
-  const { showing } = props;
-  const labelClass = "flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-1";
+  const ui = copy.ui.theatres;
+  const { showing, analysis } = props;
   const label = (
     <>
-      <span class={cx(displayClass, props.started && "text-muted")}>{showing.time}</span>
+      <span class={cx(displayClass, "tabular-nums", props.started && "text-muted")}>{showing.time}</span>
       <Badge tone={props.started ? "muted" : "neutral"}>{showing.formatGroup}</Badge>
-      {showing.language ? <span class="text-sm text-muted">{showing.language}</span> : null}
-      <span class="text-sm text-muted">{showing.room}</span>
-      {props.version ? <span class="text-sm text-muted">{props.version}</span> : null}
+      {[showing.language, showing.room, props.version].map((text) => (text ? <span class="text-sm text-muted">{text}</span> : null))}
+      {props.price || analysis !== undefined ? (
+        <span class="flex flex-wrap items-center gap-x-3 text-sm max-sm:basis-full sm:ml-auto">
+          {props.price ? <span>{props.price}</span> : null}
+          {analysis === null ? <span class="text-muted">{ui.hallUnavailable}</span> : null}
+          {analysis ? <SeatCount analysis={analysis} /> : null}
+        </span>
+      ) : null}
     </>
   );
+  if (showing.delisted) return <li class="flex flex-wrap items-center gap-x-3 py-1.5">{label}</li>;
   return (
-    <div data-preview-row class={cx("flex flex-wrap items-center gap-x-4 gap-y-1 px-4", showing.delisted ? cx("py-1.5", tileClass) : cx("py-3", linkTileClass))}>
-      {showing.delisted ? (
-        <div class={labelClass}>{label}</div>
-      ) : (
-        <a href={props.href} class={cx("basis-full sm:basis-0", labelClass)}>
-          {label}
-        </a>
-      )}
-      <span class="flex flex-wrap items-center gap-x-4 text-sm">
-        {props.started ? <span class="text-muted">{copy.ui.theatres.started}</span> : null}
-        {props.price ? <span>{props.price}</span> : null}
-        <ShowingSeats {...props} />
-      </span>
+    <li data-preview-row class="flex flex-wrap items-center gap-x-3">
+      <a href={props.href} class={rowLinkClass}>
+        {label}
+      </a>
+      {analysis === null ? null : <PreviewButton url={props.previewUrl} label={ui.preview} title={ui.previewTitle} />}
       <PreviewPanel />
-    </div>
+    </li>
   );
 }
 
-export function HallPreview(props: { dark: string; light: string; analysis: SeatAnalysis; best: string[]; prices: string[] }) {
-  const ui = copy.ui.theatres;
+export function StartedShowings(props: { count: number; open: boolean; children: Child }) {
   return (
-    <div class="mt-3 rounded-lg border border-border bg-background p-3">
+    <details open={props.open} class={cx("mt-4 px-4", tileClass)}>
+      <summary class="cursor-pointer py-3 text-sm font-semibold text-muted">{copy.ui.theatres.started(props.count)}</summary>
+      <Rows class="border-t border-border">{props.children}</Rows>
+    </details>
+  );
+}
+
+function HallDrawing(props: { view: HallView; theme: ThemeName; scroll: boolean }) {
+  const { hall, occupancy, analysis, rule, tiers } = props.view;
+  const options: HallRenderOptions = { title: "", subtitle: "", labels: copy.hall.labels, formatTier, tiers, compact: true, theme: props.theme };
+  return (
+    <>
+      <div class={cx("hall-drawing", props.scroll && "hall-scroll")}>{raw(renderHallSvg(hall, occupancy, analysis, rule, options))}</div>
+      <ul class="mt-3 flex flex-wrap gap-x-4 gap-y-1.5 text-sm">
+        {hallLegend(hall, occupancy, analysis, rule, options).map((item) => (
+          <li class="flex items-center gap-1.5">
+            {raw(item.swatch)}
+            {item.text}
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
+
+export function HallPair(props: { view: HallView; scroll?: boolean }) {
+  const scroll = props.scroll !== false;
+  return (
+    <>
+      <div class="hall-svg dark:hidden">
+        <HallDrawing view={props.view} theme="light" scroll={scroll} />
+      </div>
+      <div class="hall-svg hidden dark:block">
+        <HallDrawing view={props.view} theme="dark" scroll={scroll} />
+      </div>
+    </>
+  );
+}
+
+export function HallPreview(props: { view: HallView; prices: string[] }) {
+  const best = props.view.analysis.best.map(formatGroup);
+  return (
+    <div class="mb-3 rounded-lg border border-border bg-background p-3">
       <p class="mb-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
-        <span>{ui.free(props.analysis.free)}</span>
-        <span class={props.analysis.freeInZone > 0 ? "font-semibold text-gold" : "text-muted"}>{ui.freeGood(props.analysis.freeInZone)}</span>
+        <SeatCount analysis={props.view.analysis} />
         {props.prices.map((price) => (
           <span class="text-muted">{price}</span>
         ))}
       </p>
-      <HallPair dark={props.dark} light={props.light} />
-      {props.best.length > 0 ? (
+      <HallPair view={props.view} scroll={false} />
+      {best.length > 0 ? (
         <p class="mt-2 flex flex-wrap gap-1.5">
-          {props.best.map((group) => (
+          {best.map((group) => (
             <Badge tone="gold">{group}</Badge>
           ))}
         </p>
       ) : null}
     </div>
-  );
-}
-
-export function HallPair(props: { dark: string; light: string }) {
-  return (
-    <>
-      <div class="hall-svg dark:hidden">{raw(props.light)}</div>
-      <div class="hall-svg hidden dark:block">{raw(props.dark)}</div>
-    </>
   );
 }
 

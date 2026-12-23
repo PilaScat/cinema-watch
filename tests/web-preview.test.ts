@@ -24,7 +24,7 @@ describe("hall preview from a list of showings", () => {
 
     expect(response.status).toBe(200);
     expect(html).not.toContain("<html");
-    expect([...html.matchAll(/<svg xmlns/g)]).toHaveLength(2);
+    expect([...html.matchAll(/class="hall-drawing"/g)]).toHaveLength(2);
     expect(html).toContain("44 liberi");
     expect(html).not.toContain("style=");
   });

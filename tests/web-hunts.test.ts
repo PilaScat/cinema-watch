@@ -396,8 +396,7 @@ describe("hall zone", () => {
     expect(html).toContain("hall-svg hidden dark:block");
     expect(html).toContain('src="/assets/hall-picker.js"');
     expect(html).toMatch(/name="rows"[^>]*value="F, G, H, J, K, L"/);
-    expect(html).toContain("Dune: Parte Tre");
-    expect(html).not.toContain("Parte Tre Sala Imax");
+    expect(html).toContain("Dune IMAX Verona · SALA 1 IMAX");
   });
 
   it("saves the zone of that hall and removes it again", async () => {

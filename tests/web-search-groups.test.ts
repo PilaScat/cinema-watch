@@ -31,7 +31,7 @@ describe("search with the versions of a film merged", () => {
   it("shows one result for the film, whatever version matches", async () => {
     const { instance } = await createWebApp(harness);
 
-    const html = await (await instance.request("/search?q=avenger")).text();
+    const html = await (await instance.request("/theatres?q=avenger")).text();
 
     expect(html.match(/movie=avengers-endgame-extra[^"]*"/g)).toEqual(['movie=avengers-endgame-extra"']);
     expect(html).not.toContain("Avengers: Endgame Extra (Infinity Vision)");
@@ -41,9 +41,9 @@ describe("search with the versions of a film merged", () => {
   it("lists each cinema once, leading to the film in that cinema", async () => {
     const { instance } = await createWebApp(harness);
 
-    const html = await (await instance.request(`/search?q=avenger&movie=${PLAIN}&all=1`)).text();
+    const html = await (await instance.request(`/theatres?q=avenger&movie=${PLAIN}&all=1`)).text();
 
-    expect(html).toContain("Cinema con Avengers: Endgame Extra");
+    expect(html).toMatch(/<h1[^>]*>Avengers: Endgame Extra<\/h1>/);
     expect(html.match(/UCI Cinemas Verona/g)).toHaveLength(1);
     expect(html).toContain(`href="/theatres/uci-cinemas-arezzo/movies/${PLAIN}?from=`);
     expect(html).toContain(`href="/theatres/uci-cinemas-verona/movies/${PLAIN}?from=`);
@@ -53,9 +53,9 @@ describe("search with the versions of a film merged", () => {
   it("takes the slug of any version and shows the whole film", async () => {
     const { instance } = await createWebApp(harness);
 
-    const html = await (await instance.request(`/search?movie=${VISION}&all=1`)).text();
+    const html = await (await instance.request(`/theatres?movie=${VISION}&all=1`)).text();
 
-    expect(html).toContain("Cinema con Avengers: Endgame Extra");
+    expect(html).toMatch(/<h1[^>]*>Avengers: Endgame Extra<\/h1>/);
     expect(html).toContain(`href="/theatres/uci-cinemas-arezzo/movies/${PLAIN}?from=`);
   });
 
@@ -86,7 +86,7 @@ describe("search with the versions of a film merged", () => {
   it("asks UCI only for the films of its own catalogue", async () => {
     const { instance } = await createWebApp(harness);
 
-    await instance.request("/search?q=avenger&movie=not-a-uci-film");
+    await instance.request("/theatres?q=avenger&movie=not-a-uci-film");
 
     expect(theatreReads()).toEqual([]);
   });

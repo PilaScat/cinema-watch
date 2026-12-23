@@ -27,9 +27,9 @@ describe("Webtic cinemas in the web UI", () => {
     expect(html).toContain("I cinema, raggruppati per regione.");
     expect(html).toContain('href="/theatres/webtic-5779"');
     expect(html).toContain("Notorious Cascina Merlata");
-    expect(html).toContain(">Webtic</span>");
-    expect(html).toContain(">UCI</span>");
-    expect(html.indexOf(">Lombardia</h2>")).toBeLessThan(html.indexOf("Notorious Cascina Merlata"));
+    expect(html).toContain(" · Webtic</span>");
+    expect(html).toContain(" · UCI · ");
+    expect(html.indexOf(">Lombardia (")).toBeLessThan(html.indexOf("Notorious Cascina Merlata"));
   });
 
   it("shows the programming of a Webtic cinema and the showings of a film", async () => {
@@ -51,11 +51,11 @@ describe("Webtic cinemas in the web UI", () => {
   });
 
   it("finds a film shown only on Webtic and the Webtic cinemas of a UCI film", async () => {
-    const results = await page("/search?q=primetime");
-    const primetime = await page("/search?movie=primetime");
-    const dune = await page("/search?movie=dune-parte-tre");
+    const results = await page("/theatres?q=primetime");
+    const primetime = await page("/theatres?movie=primetime");
+    const dune = await page("/theatres?movie=dune-parte-tre");
 
-    expect(results).toContain("/search?q=primetime&amp;movie=primetime");
+    expect(results).toContain('href="/theatres/webtic-5779/movies/primetime?from=');
     expect(primetime).toContain('href="/theatres/webtic-5779/movies/primetime?from=');
     expect(dune).toContain('href="/theatres/webtic-5779/movies/dune-parte-tre?from=');
     expect(dune).toContain('href="/theatres/uci-cinemas-verona/movies/dune-parte-tre?from=');
