@@ -172,6 +172,7 @@ export interface Watcher {
   services: WatcherServices;
   runNow(huntId?: string): Promise<RunReport[]>;
   mute(huntId: string, durationMs: number): Promise<void>;
+  pause(huntId: string): Promise<void>;
   resume(huntId: string): Promise<void>;
   markBought(huntId: string): Promise<void>;
   restore(huntId: string): Promise<void>;
@@ -937,6 +938,15 @@ export async function createWatcher(options: WatcherOptions): Promise<Watcher> {
     await writeConfig({ ...config, hunts: config.hunts.map((hunt) => (hunt.id === huntId ? { ...hunt, archivedAt: null } : hunt)) });
   }
 
+  async function setEnabled(huntId: string, enabled: boolean): Promise<void> {
+    await writeConfig({ ...config, hunts: config.hunts.map((hunt) => (hunt.id === huntId ? { ...hunt, enabled } : hunt)) });
+  }
+
+  async function resumeLocked(huntId: string): Promise<void> {
+    if (huntById(huntId)?.enabled === false) await setEnabled(huntId, true);
+    await setMute(huntId, null);
+  }
+
   async function setFavouriteLocked(theatreSlug: string, favourite: boolean): Promise<void> {
     const others = config.settings.favouriteTheatres.filter((slug) => slug !== theatreSlug);
     await writeConfig({ ...config, settings: { ...config.settings, favouriteTheatres: favourite ? [...others, theatreSlug] : others } });
@@ -968,7 +978,8 @@ export async function createWatcher(options: WatcherOptions): Promise<Watcher> {
     },
     runNow: (huntId?: string) => exclusive(() => runNowLocked(huntId)),
     mute: (huntId: string, durationMs: number) => exclusive(() => setMute(huntId, now() + durationMs)),
-    resume: (huntId: string) => exclusive(() => setMute(huntId, null)),
+    pause: (huntId: string) => exclusive(() => setEnabled(huntId, false)),
+    resume: (huntId: string) => exclusive(() => resumeLocked(huntId)),
     markBought: (huntId: string) => exclusive(() => archive([huntId])),
     restore: (huntId: string) => exclusive(() => restoreLocked(huntId)),
     setFavourite: (theatreSlug: string, favourite: boolean) => exclusive(() => setFavouriteLocked(theatreSlug, favourite)),
