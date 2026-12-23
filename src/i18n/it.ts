@@ -327,7 +327,7 @@ export const it: Copy = {
       description: "Dal PDF dell'ordine a una card per ogni biglietto.",
       empty: "Nessun biglietto.",
       emptyHint: "Si carica il PDF di un ordine, o si aggiunge un biglietto a mano.",
-      archived: "Archiviati",
+      archived: (count: number): string => `Archiviati (${count})`,
       upload: {
         title: "Aggiungi dal PDF",
         file: "PDF dell'ordine",

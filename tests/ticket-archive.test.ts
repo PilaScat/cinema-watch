@@ -135,7 +135,7 @@ describe("archived tickets", () => {
     await watcher.tick();
     const sections = async (): Promise<string[][]> => {
       const html = await (await instance.request("/tickets")).text();
-      const [current = "", archived = ""] = html.split("<details");
+      const [current = "", archived = ""] = html.split('<details class="mt-8"');
       return [current, archived].map((part) => [...part.matchAll(/<img src="\/tickets\/([a-z0-9]{12})\/card\.png"/g)].map((match) => match[1] ?? ""));
     };
 
@@ -145,7 +145,7 @@ describe("archived tickets", () => {
     expect(await sections()).toEqual([["secondsecond", "laterlaterla"], [ticket.id, "sameshowings"]]);
     harness.set(STARTS + 205 * MINUTE);
     expect(await sections()).toEqual([["laterlaterla"], ["secondsecond", ticket.id, "sameshowings"]]);
-    expect(await (await instance.request("/tickets")).text()).toContain("Archiviati</summary>");
+    expect(await (await instance.request("/tickets")).text()).toMatch(/Archiviati \(\d+\)<\/summary>/);
     harness.set(STARTS + 7 * 24 * HOUR + 30 * MINUTE + 1);
     expect(await sections()).toEqual([["laterlaterla"], []]);
   });

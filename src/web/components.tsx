@@ -289,7 +289,7 @@ export function MoreMenu(props: { label: string; icon?: IconName; size?: Size; c
         <Icon name={props.icon ?? "ellipsis"} />
         <span class={props.icon === undefined ? "max-sm:sr-only" : undefined}>{props.label}</span>
       </summary>
-      <div class="absolute top-full left-0 z-20 mt-1 flex min-w-60 flex-col rounded-xl border border-border bg-surface p-1 shadow-lg sm:right-0 sm:left-auto [&_a]:w-full [&_a]:justify-start [&_button]:w-full [&_button]:justify-start [&_form]:w-full">
+      <div class="absolute top-full left-0 z-20 mt-1 flex min-w-60 flex-col rounded-xl border border-border bg-surface p-1 shadow-lg sm:right-0 sm:left-auto [&_a]:w-full [&_a]:justify-start [&_button]:h-auto [&_button]:min-h-10 [&_button]:w-full [&_button]:justify-start [&_button]:py-2 [&_button]:text-left [&_form]:w-full">
         {props.children}
       </div>
     </details>

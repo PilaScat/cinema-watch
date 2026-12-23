@@ -10,7 +10,7 @@ import { parseUciTickets } from "../../tickets/uci.js";
 import { normalizeTitle } from "../../uci.js";
 import { WALLET_HOSTS, WalletError, walletSaveUrl } from "../../tickets/wallet.js";
 import { pageContext, renderPage, type AppDeps, type AppEnv } from "../app.js";
-import { ActionForm, Button, buttonClass, Card, cx, displayClass, Empty, FilePicker, Icon, inputClass, Notice, PageHeader, TextLink, type Tone } from "../components.js";
+import { ActionForm, Button, buttonClass, Card, cx, displayClass, Empty, FilePicker, Icon, inputClass, MoreMenu, Notice, PageHeader, TextLink, type Tone } from "../components.js";
 import { copy, currentLocale, formatDayOf, localized } from "../i18n.js";
 import { bodyValues, FormGrid, type FormBody } from "../parts/forms.js";
 
@@ -100,53 +100,88 @@ function ReviewPage(props: { drafts: DraftValues[]; notice: PageNotice | null })
   );
 }
 
-function TicketCard(props: { ticket: Ticket; walletReady: boolean; services: string }) {
-  const { ticket } = props;
-  const image = `/tickets/${ticket.id}/card.png`;
-  const alt = ui.card.alt(ticket.title, ticket.row, ticket.seat);
+function TicketActions(props: { ticket: Ticket; walletReady: boolean; services: string; alt: string }) {
+  const { ticket, alt } = props;
+  const base = `/tickets/${ticket.id}`;
+  const image = `${base}/card.png`;
+  const file = `ticket-${ticket.id}.png`;
   return (
-    <Card>
-      <img src={image} alt={alt} width="900" height="440" loading="lazy" class="h-auto w-full max-w-2xl rounded-lg" />
-      <div class="mt-4 flex flex-col gap-2">
+    <div class="relative mt-4 flex flex-wrap items-center gap-2">
+      {props.walletReady ? (
+        <a href={`${base}/wallet`} target="_blank" rel="noopener noreferrer" class={buttonClass("primary")}>
+          <Icon name="wallet" />
+          <span>{ui.actions.wallet}</span>
+        </a>
+      ) : null}
+      <button type="button" hidden data-share={image} data-share-title={alt} class={buttonClass("outline")}>
+        <Icon name="share2" />
+        <span>{ui.actions.share}</span>
+      </button>
+      <a href={image} download={file} data-without-share class={buttonClass("outline")}>
+        <Icon name="download" />
+        <span>{ui.actions.download}</span>
+      </a>
+      <MoreMenu label={copy.ui.common.actions.more}>
+        <a href={image} download={file} hidden data-with-share class={buttonClass("ghost")}>
+          <Icon name="download" />
+          <span>{ui.actions.download}</span>
+        </a>
         {props.walletReady ? (
-          <div class="flex flex-wrap items-center gap-2">
-            <a href={`/tickets/${ticket.id}/wallet`} target="_blank" rel="noopener noreferrer" class={buttonClass("primary")}>
-              <Icon name="wallet" />
-              <span>{ui.actions.wallet}</span>
-            </a>
-            <button type="button" data-wallet-link={`/tickets/${ticket.id}/wallet/link`} data-mode="copy" data-done={ui.actions.walletCopied} data-failed={ui.actions.walletLinkFailed} class={buttonClass("outline")}>
+          <>
+            <button type="button" data-wallet-link={`${base}/wallet/link`} data-mode="copy" data-done={ui.actions.walletCopied} data-failed={ui.actions.walletLinkFailed} class={buttonClass("ghost")}>
               <Icon name="copy" />
               <span data-label>{ui.actions.walletCopy}</span>
             </button>
-            <button type="button" hidden data-wallet-link={`/tickets/${ticket.id}/wallet/link`} data-mode="share" data-failed={ui.actions.walletLinkFailed} data-share-title={alt} class={buttonClass("outline")}>
+            <button type="button" hidden data-wallet-link={`${base}/wallet/link`} data-mode="share" data-failed={ui.actions.walletLinkFailed} data-share-title={alt} class={buttonClass("ghost")}>
               <Icon name="share2" />
               <span data-label>{ui.actions.walletShare}</span>
             </button>
-          </div>
+          </>
         ) : null}
-        <div class="flex flex-wrap items-center gap-2">
-          <a href={image} download={`ticket-${ticket.id}.png`} class={buttonClass("outline")}>
-            <Icon name="download" />
-            <span>{ui.actions.download}</span>
-          </a>
-          <button type="button" hidden data-share={image} data-share-title={alt} class={buttonClass("outline")}>
-            <Icon name="share2" />
-            <span>{ui.actions.share}</span>
-          </button>
-          {props.services === "" ? null : (
-            <ActionForm action={`/tickets/${ticket.id}/send`}>
-              <Button label={ui.actions.send} icon="send" variant="outline" confirm={ui.actions.confirmSend(props.services)} />
-            </ActionForm>
-          )}
-          <ActionForm action={`/tickets/${ticket.id}/delete`} class="ml-auto">
-            <Button label={ui.actions.delete} icon="trash2" variant="danger" confirm={copy.ui.common.actions.confirmDelete} />
+        {props.services === "" ? null : (
+          <ActionForm action={`${base}/send`}>
+            <Button label={ui.actions.send} icon="send" variant="ghost" confirm={ui.actions.confirmSend(props.services)} />
           </ActionForm>
-        </div>
-      </div>
+        )}
+        <ActionForm action={`${base}/delete`}>
+          <Button label={ui.actions.delete} icon="trash2" variant="danger" confirm={copy.ui.common.actions.confirmDelete} />
+        </ActionForm>
+      </MoreMenu>
+    </div>
+  );
+}
+
+function TicketCard(props: { ticket: Ticket; walletReady: boolean; services: string }) {
+  const { ticket } = props;
+  const alt = ui.card.alt(ticket.title, ticket.row, ticket.seat);
+  return (
+    <Card>
+      <img src={`/tickets/${ticket.id}/card.png`} alt={alt} width="900" height="440" loading="lazy" class="h-auto w-full max-w-2xl rounded-lg" />
+      <TicketActions ticket={ticket} walletReady={props.walletReady} services={props.services} alt={alt} />
       {props.walletReady ? <input type="text" readonly hidden data-wallet-url aria-label={ui.actions.walletCopy} class={cx(inputClass, "mt-3")} /> : null}
       <p class="mt-3 text-xs text-muted">
         {[ui.keptUntil(formatDayOf(showtimeOf(ticket) + TICKET_KEEP_DAYS * DAY_MS)), props.walletReady ? ui.walletNote : ""].filter((part) => part !== "").join(" · ")}
       </p>
+    </Card>
+  );
+}
+
+function UploadCard(props: { first: boolean }) {
+  return (
+    <Card title={ui.upload.title}>
+      <form method="post" action="/tickets/read" enctype="multipart/form-data" class="flex flex-col gap-1.5">
+        <label for="pdf" class="text-sm font-semibold">
+          {ui.upload.file}
+        </label>
+        <div class="flex flex-wrap items-center gap-3">
+          <FilePicker id="pdf" name="pdf" accept="application/pdf,.pdf" required choose={copy.ui.common.file.choose} none={copy.ui.common.file.none} />
+          <Button label={ui.upload.button} icon="upload" variant={props.first ? "primary" : "outline"} />
+          <TextLink href="/tickets/new" class="text-sm">
+            {ui.upload.byHand}
+          </TextLink>
+        </div>
+        <p class="text-xs text-muted">{ui.upload.hint}</p>
+      </form>
     </Card>
   );
 }
@@ -199,32 +234,21 @@ export function registerTicketsRoutes(app: Hono<AppEnv>, deps: AppDeps): void {
         <>
           <PageHeader title={ui.title} description={ui.description} />
           {notice ? <Notice tone={notice.tone}>{notice.text}</Notice> : null}
-          {walletReady ? null : (
-            <Notice tone="muted">
-              {ui.walletMissing} <TextLink href="/settings">{ui.walletMissingLink}</TextLink>
-            </Notice>
-          )}
           <div class="grid gap-4">
-            <Card title={ui.upload.title}>
-              <form method="post" action="/tickets/read" enctype="multipart/form-data" class="flex flex-col gap-1.5">
-                <label for="pdf" class="text-sm font-semibold">
-                  {ui.upload.file}
-                </label>
-                <div class="flex flex-wrap items-center gap-3">
-                  <FilePicker id="pdf" name="pdf" accept="application/pdf,.pdf" required choose={copy.ui.common.file.choose} none={copy.ui.common.file.none} />
-                  <Button label={ui.upload.button} icon="upload" variant="primary" />
-                  <TextLink href="/tickets/new" class="text-sm">
-                    {ui.upload.byHand}
-                  </TextLink>
-                </div>
-                <p class="text-xs text-muted">{ui.upload.hint}</p>
-              </form>
-            </Card>
-            {current.length === 0 ? <Empty text={ui.empty} hint={ui.emptyHint} /> : current.map((ticket) => <TicketCard ticket={ticket} walletReady={walletReady} services={services} />)}
+            {current.map((ticket) => (
+              <TicketCard ticket={ticket} walletReady={walletReady} services={services} />
+            ))}
+            <UploadCard first={current.length === 0} />
+            {current.length === 0 ? <Empty text={ui.empty} hint={ui.emptyHint} /> : null}
           </div>
+          {walletReady ? null : (
+            <p class="mt-4 text-sm text-muted">
+              {ui.walletMissing} <TextLink href="/settings#wallet">{ui.walletMissingLink}</TextLink>
+            </p>
+          )}
           {archived.length > 0 ? (
             <details class="mt-8">
-              <summary class={cx("cursor-pointer text-muted", displayClass)}>{ui.archived}</summary>
+              <summary class={cx("cursor-pointer text-muted", displayClass)}>{ui.archived(archived.length)}</summary>
               <div class="mt-4 grid gap-4">
                 {archived.map((ticket) => (
                   <TicketCard ticket={ticket} walletReady={walletReady} services={services} />
