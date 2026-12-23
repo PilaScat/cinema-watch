@@ -6,6 +6,7 @@ import { readLimitedText, type GuardedFetch } from "../http.js";
 import { regionOfPostalCode, regionOfProvince } from "../regions.js";
 import type { createStore } from "../store.js";
 import type { HallStore } from "../webtic.js";
+import { readableName } from "../theatre-names.js";
 import { normalizeTitle } from "../uci.js";
 import { parseTitle } from "../webtic-direct.js";
 import type { CatalogMovie, Hall, IsoDay, Occupancy, PerformanceInfo, Seat, Showing, TakenStatus, Theatre } from "../types.js";
@@ -409,7 +410,7 @@ const venueListSchema = z.object({
       host: z.string().refine(isT18Host),
       theatre: z.object({
         slug: z.string().regex(T18_SLUG),
-        name: z.string(),
+        name: z.string().transform(readableName),
         city: z.string(),
         province: z.string().nullable(),
         region: z.string().nullable(),
@@ -435,7 +436,7 @@ const venueListSchema = z.object({
 
 export function venueOf(host: string, home: T18Home, fallbackAddress: string | null = null): T18Venue {
   const place = placeOf(home.address ?? fallbackAddress);
-  const name = home.places.length === 1 ? (home.places[0] as string) : home.title || host;
+  const name = readableName(home.places.length === 1 ? (home.places[0] as string) : home.title || host);
   return {
     host,
     theatre: { slug: t18Slug(host), name, city: place.city, province: place.province, region: place.region, isLuxe: false, screens: [], lat: null, lon: null, chain: "t18" },

@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { HttpError } from "./errors.js";
 import type { createStore } from "./store.js";
+import { readableName } from "./theatre-names.js";
 import type { CatalogMovie, MovieTheatre, Theatre } from "./types.js";
 import { localIdOfSlug, moviesOf, WEBTIC_SLUG, type WebticDirectClient, type WebticVenue } from "./webtic-direct.js";
 
@@ -18,7 +19,7 @@ const nullableNumber = z.number().nullable();
 
 const theatreSchema = z.object({
   slug: z.string().regex(WEBTIC_SLUG),
-  name: z.string(),
+  name: z.string().transform(readableName),
   city: z.string(),
   province: z.string().nullable(),
   region: z.string().nullable(),

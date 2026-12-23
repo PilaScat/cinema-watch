@@ -97,6 +97,6 @@ describe("Webtic cinemas in the web UI", () => {
     }
 
     expect(html).toContain("Primo controllo dei cinema Webtic in corso: 1 trovati finora.");
-    expect(html).toContain("CINEMA TEATRO JOLLY OLGINATE");
+    expect(html).toContain("Cinema Teatro Jolly Olginate");
   });
 });
