@@ -31,7 +31,7 @@
 - **Links in the message**: Buy, Open hall and Open hunt. Refresh now, Mute for 24 h and Bought are in the web UI.
 - **Cinemas**: UCI Cinemas, the 35 The Space Cinema, about 300 cinemas that sell with Webtic (Notorious, Cinelandia, Movie Planet and many independents) and the 18Tickets cinemas, sortable by distance from home; a missing 18Tickets cinema is added in Settings.
 - **Tickets**: from the PDF of the order, a card with the entry code for each ticket, to save in Google Wallet, download, share or send to the destinations of the alerts ([how](docs/tickets.md)).
-- **Web UI**: hunts, programme with length, prices, filters by format and language and today's showings already started, showing page with the live seat map and the trend of the seats, search for a film even with a typo; it installs as an app behind HTTPS.
+- **Web UI**: hunts, programme with length, prices, filters by format and language, today's showings already started and favourite cinemas, showing page with the live seat map and the trend of the seats, search for a film even with a typo; it installs as an app behind HTTPS.
 
 <p align="center">
   <img src="docs/img/pianta.png" width="32%" alt="The seat map of the hall as it arrives with an alert">

@@ -47,6 +47,7 @@ for the web UI, the `messages` section for the messages. The guards are `tests/c
 | a watched search | **caccia** | **hunt** | ricerca, alert, monitoraggio |
 | a screening with date and time | **spettacolo** | **showing** | proiezione, show, replica |
 | a showing of today past its start time | **Iniziato** | **Started** | passato, in corso |
+| a cinema kept at the top of the list | **Preferiti** | **Favourites** | salvati, stelle |
 | the type of hall (IMAX, XL…) | **formato** | **format** | tecnologia, tipo |
 | the drawing of the seats of a hall | **pianta** | **seat map** | mappa, piantina |
 | the wanted part of the hall | **zona buona** | **good zone** | zona preferita, area |

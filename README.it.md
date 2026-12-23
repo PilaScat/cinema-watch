@@ -31,7 +31,7 @@
 - **Link nel messaggio**: Acquista, Apri sala e Apri caccia. Aggiorna ora, Silenzia 24 h e Acquistato sono nella web UI.
 - **Cinema**: UCI Cinemas, i 35 The Space Cinema, circa 300 cinema che vendono con Webtic (Notorious, Cinelandia, Movie Planet e molti indipendenti) e i cinema 18Tickets, ordinabili per distanza da casa; un cinema 18Tickets che manca si aggiunge nelle Impostazioni.
 - **Biglietti**: dal PDF dell'ordine, una card col codice d'ingresso per ogni biglietto, da salvare in Google Wallet, scaricare, condividere o inviare alle destinazioni degli avvisi ([come](docs/tickets.md)).
-- **Web UI**: cacce, programmazione con durata, prezzi, filtri per formato e lingua e spettacoli di oggi già iniziati, pagina dello spettacolo con la pianta dal vivo e l'andamento dei posti, ricerca di un film anche con un errore di battitura; si installa come app dietro HTTPS.
+- **Web UI**: cacce, programmazione con durata, prezzi, filtri per formato e lingua, spettacoli di oggi già iniziati e cinema preferiti, pagina dello spettacolo con la pianta dal vivo e l'andamento dei posti, ricerca di un film anche con un errore di battitura; si installa come app dietro HTTPS.
 
 <p align="center">
   <img src="docs/img/pianta.png" width="32%" alt="La pianta della sala come arriva con un avviso">
