@@ -167,16 +167,16 @@ HTML fragment with the compact seat map of a showing in both themes, the free se
 
 ### Hunts
 
-Protected like the rest of the UI. Every `POST` answers `303`.
+Protected like the rest of the UI. Every `POST` answers `303`; a hunt that is not valid is not saved and answers `400` with the form and its errors.
 
 | Route | What it does |
 |---|---|
 | `GET /hunts/<id>` | The state of a hunt: showings, films to confirm, zones by hall and the actions. It is the address the messages link to |
-| `GET /hunts/new`, `GET /hunts/<id>/edit` | The form. `?restore=dates` on `/edit` asks for new dates before a hunt with its fixed dates over can be restored |
+| `GET /hunts/new`, `GET /hunts/<id>/edit` | The form. `?restore=dates` on `/edit` asks for new dates before a hunt with its fixed dates over can be restored or resumed |
 | `POST /hunts`, `POST /hunts/<id>` | Saves and goes to `/hunts/<id>?saved=1`. An empty `name` becomes the film and the cinema |
 | `POST /hunts/<id>/pause` | Stops the rounds of the hunt until it is resumed |
 | `POST /hunts/<id>/mute` | Stops the alerts for 24 hours; the rounds go on |
-| `POST /hunts/<id>/resume` | Ends the pause and the mute |
+| `POST /hunts/<id>/resume` | Ends the pause and the mute. A paused hunt with its fixed dates over goes to `/edit?restore=dates` instead |
 
 ### `POST /theatres/<slug>/refresh`
 
