@@ -103,7 +103,7 @@ describe("parseVenueCandidates", () => {
     });
 
     expect(venues).toEqual([
-      { slug: "webtic-1", name: "CINEMA PARIS", city: "Sant'Agata Li Battiati", province: null, region: null, isLuxe: false, screens: [], lat: null, lon: null, chain: "webtic" },
+      { slug: "webtic-1", name: "Cinema Paris", city: "Sant'Agata Li Battiati", province: null, region: null, isLuxe: false, screens: [], lat: null, lon: null, chain: "webtic" },
     ]);
   });
 

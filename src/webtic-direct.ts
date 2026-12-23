@@ -3,6 +3,7 @@ import { isIsoDay } from "./dates.js";
 import { ApiShapeError, WebticError } from "./errors.js";
 import { hallKey, showingKey } from "./keys.js";
 import { regionOfProvince } from "./regions.js";
+import { readableName } from "./theatre-names.js";
 import { normalizeTitle } from "./uci.js";
 import { drawableSeats, parseSeatId, priceReductions, priceTiers, sectorPriceSchema, type SeatTransport } from "./webtic.js";
 import type { CatalogMovie, Hall, HttpClient, IsoDay, MovieRef, Occupancy, PerformanceInfo, Seat, Showing, TakenStatus, Theatre } from "./types.js";
@@ -181,7 +182,7 @@ function theatreOf(venue: z.infer<typeof venueSchema>): Theatre {
   const located = lat !== null && lon !== null;
   return {
     slug: webticSlug(venue.LocalId),
-    name: cleanName(venue.Description),
+    name: readableName(venue.Description),
     city: townName(venue.Town),
     province: cleanName(venue.District) || null,
     region: regionOfProvince(venue.DistrictAbbreviation),
