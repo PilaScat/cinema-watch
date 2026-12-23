@@ -99,7 +99,7 @@ export const en = {
     hunts: {
       titleNew: "Add hunt",
       sent: { ok: "Status sent.", fail: "Sending failed." },
-      restoreDates: "The dates of the hunt are over: change them and save to restore it.",
+      restoreDates: "The dates of the hunt are over: change them and save to start it again.",
       descriptionNew: "What to watch, where and with which seats.",
       titleEdit: "Edit hunt",
       titleZone: "Good zone of a hall",

@@ -124,8 +124,10 @@ export function registerHomeRoutes(app: Hono<AppEnv>, deps: AppDeps): void {
 
   app.post("/hunts/:id/:action{(refresh|mute|resume|pause|bought)}", async (c) => {
     const id = c.req.param("id");
-    if (deps.watcher.huntById(id) === null) return c.notFound();
+    const hunt = deps.watcher.huntById(id);
+    if (hunt === null) return c.notFound();
     const action = c.req.param("action");
+    if (action === "resume" && !hunt.enabled && windowEnded(hunt, (deps.now ?? Date.now)())) return c.redirect(`/hunts/${id}/edit?restore=dates`, 303);
     if (action === "refresh") await deps.watcher.runNow(id);
     if (action === "mute") await deps.watcher.mute(id, MUTE_MS);
     if (action === "resume") await deps.watcher.resume(id);

@@ -101,7 +101,7 @@ export const it: Copy = {
     hunts: {
       titleNew: "Aggiungi caccia",
       sent: { ok: "Situazione inviata.", fail: "Invio non riuscito." },
-      restoreDates: "Le date della caccia sono finite: cambiarle e salvare per ripristinarla.",
+      restoreDates: "Le date della caccia sono finite: cambiarle e salvare per farla ripartire.",
       descriptionNew: "Cosa sorvegliare, dove e con quali posti.",
       titleEdit: "Modifica caccia",
       titleZone: "Zona buona di una sala",

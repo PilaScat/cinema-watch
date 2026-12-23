@@ -257,3 +257,56 @@ describe("name of a hunt", () => {
     expect(html).toMatch(/name="name"[^>]*value=""/);
   });
 });
+
+describe("saving while something else changes", () => {
+  it("keeps a pause that arrives while the name is being written", async () => {
+    const { instance, watcher, huntId } = await createWebApp(harness);
+    const theatres = watcher.services.theatres.bind(watcher.services);
+    let paused = false;
+    watcher.services.theatres = async () => {
+      if (!paused) {
+        paused = true;
+        await watcher.pause(huntId);
+      }
+      return theatres();
+    };
+
+    const response = await instance.request(`/hunts/${huntId}`, post(huntForm({ name: "" })));
+
+    expect(response.headers.get("location")).toBe(`/hunts/${huntId}?saved=1`);
+    expect(paused).toBe(true);
+    expect(watcher.config().hunts[0]?.enabled).toBe(false);
+  });
+
+  it("does not repeat «Caccia salvata.» after another command", async () => {
+    const { instance, huntId } = await createWebApp(harness);
+
+    const response = await instance.request(`/hunts/${huntId}/pause`, post({}, { origin: "http://localhost", referer: `http://localhost/hunts/${huntId}?saved=1&from=%2F` }));
+
+    expect(response.headers.get("location")).toBe(`/hunts/${huntId}?from=%2F`);
+  });
+});
+
+describe("a paused hunt with its dates over", () => {
+  const over = changeHunt({ enabled: false, window: { kind: "fixed", from: "2026-11-01", to: "2026-11-15" } });
+
+  it("asks for new dates instead of resuming towards the archive", async () => {
+    const { instance, watcher, huntId } = await createWebApp(harness, { mutate: over });
+
+    const response = await instance.request(`/hunts/${huntId}/resume`, post());
+    const page = await (await instance.request(response.headers.get("location") ?? "")).text();
+
+    expect(response.headers.get("location")).toBe(`/hunts/${huntId}/edit?restore=dates`);
+    expect(watcher.config().hunts[0]?.enabled).toBe(false);
+    expect(page).toContain("Le date della caccia sono finite");
+  });
+
+  it("resumes once the new dates are saved", async () => {
+    const { instance, watcher, huntId } = await createWebApp(harness, { mutate: over });
+
+    await instance.request(`/hunts/${huntId}`, post(huntForm({ restore: "1" })));
+
+    expect(watcher.config().hunts[0]?.enabled).toBe(true);
+    expect(watcher.config().hunts[0]?.archivedAt).toBeNull();
+  });
+});

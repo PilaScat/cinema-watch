@@ -162,7 +162,7 @@ export interface WatcherServices {
 
 export interface Watcher {
   tick(): Promise<void>;
-  saveConfig(next: Config): Promise<ParseResult>;
+  saveConfig(next: Config | ((current: Config) => Config)): Promise<ParseResult>;
   importConfig(text: string): Promise<ParseResult>;
   exportConfig(include: { credentials: boolean }): string;
   sendTest(): Promise<SendOutcome>;
@@ -959,7 +959,7 @@ export async function createWatcher(options: WatcherOptions): Promise<Watcher> {
 
   return {
     tick: () => exclusive(tickNow),
-    saveConfig: (next: Config) => exclusive(() => saveValidated(next)),
+    saveConfig: (next) => exclusive(() => saveValidated(typeof next === "function" ? next(config) : next)),
     importConfig: (text: string) => exclusive(() => importLocked(text)),
     exportConfig: (include) => exportConfig(config, include),
     tickets,
