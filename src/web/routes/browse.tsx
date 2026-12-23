@@ -556,9 +556,9 @@ async function performancePage(c: Context<AppEnv>, deps: AppDeps) {
           back={{ href: back, label: copy.ui.common.actions.back }}
           actions={
             <>
+              {buyUrl ? <LinkButton href={buyUrl} label={copy.ui.common.actions.buy} icon="externalLink" variant="primary" external class="sm:order-last" /> : null}
               {huntHref ? <LinkButton href={huntHref} label={ui.addHunt} icon="plus" variant="outline" /> : null}
               {started ? null : <CalendarMenu event={event} file={withQuery(`/showings/${key}/calendar.ics`, { hunt: huntId, movie, theatre })} />}
-              {buyUrl ? <LinkButton href={buyUrl} label={copy.ui.common.actions.buy} icon="externalLink" variant="primary" external class="max-sm:order-first" /> : null}
             </>
           }
         />
