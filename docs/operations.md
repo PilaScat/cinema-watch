@@ -72,7 +72,7 @@ Seat maps are downloaded again on their own; without `history/` the trend starts
 
 | Action | Effect |
 |---|---|
-| Untick "Hunt active" in the form of the hunt | The hunt is paused: no rounds and no alerts. It resumes when the tick is put back |
+| Pause (page of the hunt, under More) | The hunt stops: no rounds and no alerts, until Resume. Saving the form does not change it |
 | Mute for 24 h (home) | For 24 hours the hunt keeps reading but sends no alerts, and those of those hours are not recovered. Resume removes the mute earlier |
 | Bought (page of the hunt) | Archives the hunt: it is no longer active and appears among the Archived |
 | Dates over | A hunt with fixed dates archives itself when the last day has passed |
