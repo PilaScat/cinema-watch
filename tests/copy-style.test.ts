@@ -20,6 +20,7 @@ const SHARED = new Set([
   "ui.theatres.filterPlaceholder",
   "ui.theatres.luxe",
   "ui.search.resultsTitle",
+  "ui.settings.groups.app",
   "ui.settings.sections.wallet",
   "ui.settings.fields.walletIssuerId",
   "ui.tickets.fields.title",
