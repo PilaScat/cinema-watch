@@ -1,9 +1,10 @@
 import type { Hono } from "hono";
+import type { Child } from "hono/jsx";
 import { issueLines, type Destinations } from "../../config.js";
 import { isLocale, LOCALE_NAMES, LOCALES, type Locale } from "../../i18n/index.js";
 import type { Config, Settings } from "../../model.js";
 import { pageContext, renderPage, type AppDeps, type AppEnv } from "../app.js";
-import { Button, Card, cx, Field, FilePicker, Icon, inputClass, LinkButton, Notice, PageHeader, segmentClass, Segments, textareaClass, textLinkClass, type Tone } from "../components.js";
+import { Button, Card, cx, Field, FilePicker, Icon, inputClass, LinkButton, Notice, PageHeader, SaveBar, segmentClass, Segments, textareaClass, textLinkClass, type Tone } from "../components.js";
 import type { IconName } from "../icon-set.js";
 import { copy, localized } from "../i18n.js";
 import { changedDestinations, destinationChangeOf, DestinationFields, NO_CHANGE, type DestinationChange } from "../parts/destinations.js";
@@ -184,32 +185,149 @@ const THEMES: Array<{ choice: "light" | "dark" | "system"; icon: IconName }> = [
   { choice: "system", icon: "monitor" },
 ];
 
-function AppearanceCard(props: { languageChoice: Locale | "auto" }) {
+const GROUPS = ["alerts", "hunts", "cinemas", "tickets", "app"] as const;
+
+function GroupIndex() {
+  return (
+    <nav aria-label={ui.index} class="mb-6 flex flex-wrap gap-2">
+      {GROUPS.map((group) => (
+        <LinkButton href={`#${group}`} label={ui.groups[group]} variant="outline" size="sm" />
+      ))}
+    </nav>
+  );
+}
+
+function Group(props: { id: (typeof GROUPS)[number]; children: Child }) {
+  return (
+    <Card id={props.id} title={ui.groups[props.id]} class="scroll-mt-4">
+      <div class="flex flex-col gap-6">{props.children}</div>
+    </Card>
+  );
+}
+
+function Part(props: { title?: string; id?: string; actions?: Child; children: Child }) {
+  return (
+    <section id={props.id} class="scroll-mt-4 border-t border-border pt-4 first:border-t-0 first:pt-0">
+      {props.title ? (
+        <div class="mb-3 flex min-h-8 flex-wrap items-center justify-between gap-2">
+          <h3 class="font-semibold">{props.title}</h3>
+          {props.actions}
+        </div>
+      ) : null}
+      {props.children}
+    </section>
+  );
+}
+
+function AppearanceChoices(props: { languageChoice: Locale | "auto" }) {
   const common = copy.ui.common;
   return (
-    <Card id="appearance" title={ui.sections.appearance}>
-      <div class="flex flex-wrap gap-x-10 gap-y-4">
-        <div data-needs-js>
-          <Segments label={common.theme.label}>
-            {THEMES.map((theme) => (
-              <button type="button" data-theme-choice={theme.choice} class={segmentClass}>
-                <Icon name={theme.icon} />
-                {common.theme[theme.choice]}
-              </button>
-            ))}
-          </Segments>
-        </div>
-        <form method="post" action="/language">
-          <Segments label={common.language.label}>
-            {(["auto", ...LOCALES] as const).map((choice) => (
-              <button name="language" value={choice} aria-pressed={choice === props.languageChoice ? "true" : "false"} class={segmentClass}>
-                {choice === "auto" ? common.language.auto : LOCALE_NAMES[choice]}
-              </button>
-            ))}
-          </Segments>
-        </form>
+    <div class="flex flex-wrap gap-x-10 gap-y-4">
+      <div data-needs-js>
+        <Segments label={common.theme.label}>
+          {THEMES.map((theme) => (
+            <button type="button" data-theme-choice={theme.choice} class={segmentClass}>
+              <Icon name={theme.icon} />
+              {common.theme[theme.choice]}
+            </button>
+          ))}
+        </Segments>
       </div>
-    </Card>
+      <form method="post" action="/language">
+        <Segments label={common.language.label}>
+          {(["auto", ...LOCALES] as const).map((choice) => (
+            <button name="language" value={choice} aria-pressed={choice === props.languageChoice ? "true" : "false"} class={segmentClass}>
+              {choice === "auto" ? common.language.auto : LOCALE_NAMES[choice]}
+            </button>
+          ))}
+        </Segments>
+      </form>
+    </div>
+  );
+}
+
+function WalletFields(props: { issuerId: string; email: string | null; errors: Record<string, string> }) {
+  return (
+    <FormGrid>
+      <TextField
+        name="walletIssuerId"
+        label={ui.fields.walletIssuerId}
+        value={props.issuerId}
+        hint={ui.fields.walletIssuerIdHint}
+        error={props.errors["walletIssuerId"]}
+        autocomplete="off"
+      />
+      <Wide>
+        <Field label={ui.fields.walletKey} for="walletKey" hint={ui.fields.walletKeyHint} error={props.errors["walletKey"]}>
+          <textarea
+            id="walletKey"
+            name="walletKey"
+            rows={3}
+            autocomplete="off"
+            spellcheck={false}
+            placeholder={props.email === null ? ui.fields.walletUnset : ui.fields.walletSet(props.email)}
+            class={textareaClass}
+          ></textarea>
+        </Field>
+        {props.email === null ? null : (
+          <div class="mt-3">
+            <Button label={ui.fields.walletClear} icon="trash2" variant="danger" formaction="/settings/wallet/delete" confirm={copy.ui.common.actions.confirmDelete} />
+          </div>
+        )}
+      </Wide>
+    </FormGrid>
+  );
+}
+
+function BackupFields(props: { hasPassword: boolean }) {
+  return (
+    <>
+      <div class="mb-4 flex flex-wrap gap-2">
+        <LinkButton href="/settings/export?credentials=0" label={ui.actions.exportWithout} icon="download" variant="outline" />
+        {props.hasPassword ? <LinkButton href="/settings/export?credentials=1" label={ui.actions.exportWith} icon="download" variant="outline" /> : null}
+      </div>
+      {props.hasPassword ? null : <p class="mb-4 text-xs text-muted">{ui.backup.withoutPassword}</p>}
+      <form method="post" action="/settings/import" enctype="multipart/form-data" class="flex flex-col gap-4">
+        <Field label={ui.backup.config} for="config" hint={ui.backup.configHint}>
+          <textarea id="config" name="config" rows={3} class={cx(textareaClass, "font-mono")}></textarea>
+        </Field>
+        <Field label={ui.backup.file} for="file">
+          <FilePicker id="file" name="file" accept="application/json,.json" choose={copy.ui.common.file.choose} none={copy.ui.common.file.none} />
+        </Field>
+        <div>
+          <Button label={ui.actions.import} icon="upload" variant="outline" />
+        </div>
+      </form>
+    </>
+  );
+}
+
+function PageNotices(props: { notice: PageNotice | null; errors: string[] }) {
+  const { notice, errors } = props;
+  return (
+    <>
+      {notice ? (
+        <Notice tone={notice.tone}>
+          {notice.text}
+          {notice.lines ? <Lines items={notice.lines} /> : null}
+        </Notice>
+      ) : null}
+      {errors.length > 0 ? (
+        <Notice tone="danger">
+          <Lines items={errors} />
+        </Notice>
+      ) : null}
+    </>
+  );
+}
+
+function Lines(props: { items: string[] }) {
+  return (
+    <ul>
+      {props.items.map((item) => (
+        <li>{item}</li>
+      ))}
+    </ul>
   );
 }
 
@@ -227,163 +345,107 @@ function SettingsPage(props: {
   const fieldError = props.errors.fields;
   return (
     <>
-      <PageHeader title={ui.title} description={ui.description} />
-      {props.notice ? (
-        <Notice tone={props.notice.tone}>
-          {props.notice.text}
-          {props.notice.lines ? (
-            <ul class="mt-1">
-              {props.notice.lines.map((line) => (
-                <li>{line}</li>
-              ))}
-            </ul>
-          ) : null}
-        </Notice>
-      ) : null}
-      {props.errors.general.length > 0 ? (
-        <Notice tone="danger">
-          <ul>
-            {props.errors.general.map((error) => (
-              <li>{error}</li>
-            ))}
-          </ul>
-        </Notice>
-      ) : null}
+      <PageHeader title={ui.title} />
+      <PageNotices notice={props.notice} errors={props.errors.general} />
+      <GroupIndex />
       <div class="flex flex-col gap-4">
         <form method="post" action="/settings" class="flex flex-col gap-4">
-          <Card title={ui.sections.destinations} actions={<Button label={ui.actions.test} icon="send" size="sm" variant="outline" form="settings-test" />}>
-            <FormGrid>
-              <Wide>
-                <DestinationFields
-                  saved={props.destinations.source === "config" ? props.destinations.addresses : []}
-                  removed={values.destinations.removed}
-                  fromEnv={props.destinations.source === "config" ? undefined : props.destinations}
-                  hint={props.destinations.source === null || props.destinations.source === "config" ? undefined : ui.fields.envHint}
-                  error={fieldError["destinations"]}
-                />
-              </Wide>
-              <Wide>
-                <TextField name="publicUrl" label={ui.fields.publicUrl} value={values.publicUrl} type="url" hint={ui.fields.publicUrlHint} error={fieldError["publicUrl"]} />
-              </Wide>
-            </FormGrid>
-          </Card>
-          <Card title={ui.sections.rounds}>
-            <FormGrid>
-              <TextField name="interval" label={ui.fields.interval} value={values.interval} type="number" min={1} max={1440} error={fieldError["interval"]} />
-              <TextField name="albumSize" label={ui.fields.albumSize} value={values.albumSize} type="number" min={1} max={10} error={fieldError["albumSize"]} />
-              <TextField name="quietFrom" label={ui.fields.quietFrom} value={values.quietFrom} type="time" error={fieldError["quietFrom"]} />
-              <TextField name="quietTo" label={ui.fields.quietTo} value={values.quietTo} type="time" hint={ui.fields.quietHint} error={fieldError["quietTo"]} />
-              <TextField name="digestTime" label={ui.fields.digestTime} value={values.digestTime} type="time" error={fieldError["digestTime"]} />
-              <div class="flex items-end pb-2">
-                <CheckBox name="digestEnabled" value="1" label={ui.fields.digestEnabled} checked={values.digestEnabled} />
-              </div>
-              <Field label={ui.fields.language} for="messageLanguage" hint={ui.fields.languageHint}>
-                <select id="messageLanguage" name="messageLanguage" class={inputClass}>
-                  {LOCALES.map((locale) => (
-                    <option value={locale} selected={values.language === locale}>
-                      {LOCALE_NAMES[locale]}
-                    </option>
-                  ))}
-                </select>
-              </Field>
-              <TextField name="threshold" label={ui.fields.threshold} value={values.threshold} type="number" min={0} error={fieldError["threshold"]} />
-              <TextField
-                name="sellableTypes"
-                label={ui.fields.sellableTypes}
-                value={values.sellableTypes}
-                hint={ui.fields.sellableTypesHint}
-                error={fieldError["sellableTypes"]}
+          <Group id="alerts">
+            <Part title={ui.sections.destinations} actions={<Button label={ui.actions.test} icon="send" size="sm" variant="outline" form="settings-test" />}>
+              <DestinationFields
+                saved={props.destinations.source === "config" ? props.destinations.addresses : []}
+                removed={values.destinations.removed}
+                fromEnv={props.destinations.source === "config" ? undefined : props.destinations}
+                hint={props.destinations.source === null || props.destinations.source === "config" ? undefined : ui.fields.envHint}
+                error={fieldError["destinations"]}
               />
-            </FormGrid>
-          </Card>
-          <Card title={ui.sections.home}>
-            <FormGrid>
-              <Wide>
-                <TextField name="home" label={ui.fields.home} value={values.home} hint={ui.fields.homeHint} error={fieldError["home"]} />
-                <button type="button" data-home-picker hidden class={cx("mt-2 text-sm", textLinkClass)}>
-                  {ui.fields.homeLocate}
-                </button>
-              </Wide>
-              <TextField name="radiusKm" label={ui.fields.radiusKm} value={values.radiusKm} type="number" min={1} max={1000} hint={ui.fields.radiusKmHint} error={fieldError["radiusKm"]} />
-            </FormGrid>
-          </Card>
-          <Card title={ui.sections.cinemas}>
-            <FormGrid>
-              <Wide>
-                <TextField name="t18Hosts" label={ui.fields.t18Hosts} value={values.t18Hosts} hint={ui.fields.t18HostsHint} error={fieldError["t18Hosts"]} />
-              </Wide>
-            </FormGrid>
-          </Card>
-          <Card title={ui.sections.wallet}>
-            <FormGrid>
-              <TextField
-                name="walletIssuerId"
-                label={ui.fields.walletIssuerId}
-                value={values.walletIssuerId}
-                hint={ui.fields.walletIssuerIdHint}
-                error={fieldError["walletIssuerId"]}
-                autocomplete="off"
-              />
-              <Wide>
-                <Field label={ui.fields.walletKey} for="walletKey" hint={ui.fields.walletKeyHint} error={fieldError["walletKey"]}>
-                  <textarea
-                    id="walletKey"
-                    name="walletKey"
-                    rows={4}
-                    autocomplete="off"
-                    spellcheck={false}
-                    placeholder={props.walletEmail === null ? ui.fields.walletUnset : ui.fields.walletSet(props.walletEmail)}
-                    class={textareaClass}
-                  ></textarea>
-                </Field>
-                {props.walletEmail === null ? null : (
-                  <div class="mt-3">
-                    <Button label={ui.fields.walletClear} icon="trash2" variant="danger" formaction="/settings/wallet/delete" confirm={copy.ui.common.actions.confirmDelete} />
+            </Part>
+            <Part title={ui.sections.times}>
+              <FormGrid>
+                <div class="grid min-w-0 grid-cols-2 gap-4">
+                  <TextField name="quietFrom" label={ui.fields.quietFrom} value={values.quietFrom} type="time" error={fieldError["quietFrom"]} />
+                  <TextField name="quietTo" label={ui.fields.quietTo} value={values.quietTo} type="time" hint={ui.fields.quietHint} error={fieldError["quietTo"]} />
+                </div>
+                <div class="grid min-w-0 grid-cols-2 gap-4">
+                  <TextField name="digestTime" label={ui.fields.digestTime} value={values.digestTime} type="time" error={fieldError["digestTime"]} />
+                  <div class="flex h-10 items-center self-start mt-6.5">
+                    <CheckBox name="digestEnabled" value="1" label={ui.fields.digestEnabled} checked={values.digestEnabled} />
                   </div>
-                )}
-              </Wide>
-            </FormGrid>
-          </Card>
-          <Card title={ui.sections.zone}>
-            <ZoneFields
-              prefix="zone"
-              values={values.zone}
-              labels={{ from: ui.fields.zoneFrom, to: ui.fields.zoneTo, center: ui.fields.zoneCenter }}
-              error={fieldError["zone"]}
-              kept={props.zoneKept}
-            />
-          </Card>
-          <div>
+                </div>
+              </FormGrid>
+            </Part>
+            <Part title={ui.sections.messages}>
+              <FormGrid>
+                <Field label={ui.fields.language} for="messageLanguage" hint={ui.fields.languageHint}>
+                  <select id="messageLanguage" name="messageLanguage" class={inputClass}>
+                    {LOCALES.map((locale) => (
+                      <option value={locale} selected={values.language === locale}>
+                        {LOCALE_NAMES[locale]}
+                      </option>
+                    ))}
+                  </select>
+                </Field>
+                <TextField name="albumSize" label={ui.fields.albumSize} value={values.albumSize} type="number" min={1} max={10} error={fieldError["albumSize"]} />
+                <Wide>
+                  <TextField name="publicUrl" label={ui.fields.publicUrl} value={values.publicUrl} type="url" hint={ui.fields.publicUrlHint} error={fieldError["publicUrl"]} />
+                </Wide>
+              </FormGrid>
+            </Part>
+          </Group>
+          <Group id="hunts">
+            <Part title={ui.sections.rounds}>
+              <FormGrid>
+                <TextField name="interval" label={ui.fields.interval} value={values.interval} type="number" min={1} max={1440} error={fieldError["interval"]} />
+                <TextField name="threshold" label={ui.fields.threshold} value={values.threshold} type="number" min={0} error={fieldError["threshold"]} />
+                <Wide>
+                  <TextField name="sellableTypes" label={ui.fields.sellableTypes} value={values.sellableTypes} hint={ui.fields.sellableTypesHint} error={fieldError["sellableTypes"]} />
+                </Wide>
+              </FormGrid>
+            </Part>
+            <Part title={ui.sections.zone}>
+              <ZoneFields
+                prefix="zone"
+                values={values.zone}
+                labels={{ from: ui.fields.zoneFrom, to: ui.fields.zoneTo, center: ui.fields.zoneCenter }}
+                error={fieldError["zone"]}
+                kept={props.zoneKept}
+              />
+            </Part>
+          </Group>
+          <Group id="cinemas">
+            <Part title={ui.sections.home}>
+              <FormGrid>
+                <Wide>
+                  <TextField name="home" label={ui.fields.home} value={values.home} hint={ui.fields.homeHint} error={fieldError["home"]} />
+                  <button type="button" data-home-picker hidden class={cx("mt-2 text-sm", textLinkClass)}>
+                    {ui.fields.homeLocate}
+                  </button>
+                </Wide>
+                <TextField name="radiusKm" label={ui.fields.radiusKm} value={values.radiusKm} type="number" min={1} max={1000} hint={ui.fields.radiusKmHint} error={fieldError["radiusKm"]} />
+              </FormGrid>
+            </Part>
+            <Part title={ui.sections.cinemas}>
+              <TextField name="t18Hosts" label={ui.fields.t18Hosts} value={values.t18Hosts} hint={ui.fields.t18HostsHint} error={fieldError["t18Hosts"]} />
+            </Part>
+          </Group>
+          <Group id="tickets">
+            <Part id="wallet" title={ui.sections.wallet}>
+              <WalletFields issuerId={values.walletIssuerId} email={props.walletEmail} errors={fieldError} />
+            </Part>
+          </Group>
+          <SaveBar>
             <Button label={ui.actions.save} icon="check" variant="primary" />
-          </div>
+          </SaveBar>
         </form>
         <form id="settings-test" method="post" action="/settings/test" />
-        <AppearanceCard languageChoice={props.languageChoice} />
-        <Card title={ui.sections.backup}>
-          <div class="mb-4 flex flex-wrap gap-2">
-            <LinkButton href="/settings/export?credentials=0" label={ui.actions.exportWithout} icon="download" variant="outline" />
-            {props.hasPassword ? <LinkButton href="/settings/export?credentials=1" label={ui.actions.exportWith} icon="download" variant="outline" /> : null}
-          </div>
-          {props.hasPassword ? null : <p class="mb-4 text-xs text-muted">{ui.backup.withoutPassword}</p>}
-          <form method="post" action="/settings/import" enctype="multipart/form-data" class="flex flex-col gap-4">
-            <div class="flex min-w-0 flex-col gap-1.5">
-              <label for="config" class="text-sm font-semibold">
-                {ui.backup.config}
-              </label>
-              <textarea id="config" name="config" rows={6} class={`${inputClass} h-auto py-2 font-mono`}></textarea>
-              <p class="text-xs text-muted">{ui.backup.configHint}</p>
-            </div>
-            <div class="flex min-w-0 flex-col gap-1.5">
-              <label for="file" class="text-sm font-semibold">
-                {ui.backup.file}
-              </label>
-              <FilePicker id="file" name="file" accept="application/json,.json" choose={copy.ui.common.file.choose} none={copy.ui.common.file.none} />
-            </div>
-            <div>
-              <Button label={ui.actions.import} icon="upload" variant="outline" />
-            </div>
-          </form>
-        </Card>
+        <Group id="app">
+          <Part id="appearance" title={ui.sections.appearance}>
+            <AppearanceChoices languageChoice={props.languageChoice} />
+          </Part>
+          <Part title={ui.sections.backup}>
+            <BackupFields hasPassword={props.hasPassword} />
+          </Part>
+        </Group>
       </div>
     </>
   );
@@ -436,18 +498,15 @@ export function registerSettingsRoutes(app: Hono<AppEnv>, deps: AppDeps): void {
   });
 
   app.post("/settings/wallet/delete", async (c) => {
-    const config = watcher.config();
-    await watcher.saveConfig({ ...config, settings: { ...config.settings, wallet: null } });
+    await watcher.saveConfig((config) => ({ ...config, settings: { ...config.settings, wallet: null } }));
     return c.redirect("/settings?wallet=deleted", 303);
   });
 
   app.post("/settings", async (c) => {
-    const config = watcher.config();
     const body = await c.req.parseBody({ all: true });
     const values = valuesOfBody(body);
     const walletChange = { key: bodyText(body, "walletKey") };
-    const settings = settingsOfValues(values, config.settings, walletChange);
-    const result = await watcher.saveConfig({ ...config, settings });
+    const result = await watcher.saveConfig((config) => ({ ...config, settings: settingsOfValues(values, config.settings, walletChange) }));
     if (result.ok) return c.redirect("/settings?saved=1", 303);
     return page(c, { status: 400, values, errors: splitErrors(issueLines(result.issues, copy.validation), "settings.", settingsFieldOf) });
   });

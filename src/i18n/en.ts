@@ -44,6 +44,8 @@ export const en = {
         add: "Add destinations",
         hint: "One per line, for example ntfy://topic",
         remove: (label: string): string => `Delete ${label}`,
+        undo: "Undo",
+        removedOnSave: "Deleted on saving",
         fromEnv: (label: string, variable: string): string => `${label}, from ${variable}`,
       },
       states: {
@@ -399,10 +401,19 @@ export const en = {
     },
     settings: {
       title: "Settings",
-      description: "Destinations, pace of the rounds and default good zone.",
+      index: "Sections of the settings",
+      groups: {
+        alerts: "Alerts",
+        hunts: "Hunts",
+        cinemas: "Cinemas",
+        tickets: "Tickets",
+        app: "App",
+      },
       sections: {
         destinations: "Destinations",
-        rounds: "Rounds and alerts",
+        times: "Times",
+        messages: "Messages",
+        rounds: "Rounds",
         zone: "Default good zone",
         home: "Home and distance",
         cinemas: "18Tickets cinemas",

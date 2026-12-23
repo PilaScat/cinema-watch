@@ -46,6 +46,8 @@ export const it: Copy = {
         add: "Aggiungi destinazioni",
         hint: "Una per riga, ad esempio ntfy://argomento",
         remove: (label: string): string => `Elimina ${label}`,
+        undo: "Annulla",
+        removedOnSave: "Si elimina al salvataggio",
         fromEnv: (label: string, variable: string): string => `${label}, da ${variable}`,
       },
       states: {
@@ -401,10 +403,19 @@ export const it: Copy = {
     },
     settings: {
       title: "Impostazioni",
-      description: "Destinazioni, ritmo dei giri e zona buona predefinita.",
+      index: "Sezioni delle impostazioni",
+      groups: {
+        alerts: "Avvisi",
+        hunts: "Cacce",
+        cinemas: "Cinema",
+        tickets: "Biglietti",
+        app: "App",
+      },
       sections: {
         destinations: "Destinazioni",
-        rounds: "Giri e avvisi",
+        times: "Orari",
+        messages: "Messaggi",
+        rounds: "Giri",
         zone: "Zona buona predefinita",
         home: "Casa e distanza",
         cinemas: "Cinema 18Tickets",

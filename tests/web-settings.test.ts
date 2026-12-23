@@ -69,6 +69,36 @@ describe("settings page", () => {
     expect(html).toMatch(/<textarea[^>]*name="destinations"[^>]*><\/textarea>/);
   });
 
+  it("is in five groups with an index, one form for what is saved and the theme and the backup outside it", async () => {
+    const { instance } = await app();
+
+    const html = await (await instance.request("/settings")).text();
+    const index = /<nav aria-label="Sezioni delle impostazioni"[^>]*>(.*?)<\/nav>/s.exec(html)?.[1] ?? "";
+    const anchors = [...index.matchAll(/href="#(\w+)"/g)].map((match) => match[1] ?? "");
+    const form = /<form method="post" action="\/settings" [^>]*>(.*?)<\/form>/s.exec(html)?.[1] ?? "";
+
+    expect(anchors).toEqual(["alerts", "hunts", "cinemas", "tickets", "app"]);
+    for (const anchor of anchors) expect(html).toContain(`<section id="${anchor}"`);
+    expect(form).toContain('id="wallet"');
+    expect(form.trimEnd()).toMatch(/<span data-label(="[^"]*")?>Salva<\/span><\/button><\/div>$/);
+    expect(form).not.toContain('id="appearance"');
+    expect(html.indexOf('id="appearance"')).toBeLessThan(html.indexOf('action="/settings/import"'));
+  });
+
+  it("shows a destination with its own delete, ticked again after an error", async () => {
+    const { instance } = await app();
+
+    const before = await (await instance.request("/settings")).text();
+    const refused = await (await instance.request("/settings", post(settingsForm({ removeDestination: addressId(PRIMARY), albumSize: "0" })))).text();
+    const box = (html: string) => /<input type="checkbox" name="removeDestination"[^>]*>/.exec(html)?.[0] ?? "";
+
+    expect(before).toMatch(/>Telegram …4242<\/span>/);
+    expect(box(before)).toContain('aria-label="Elimina Telegram …4242"');
+    expect(box(before)).not.toContain("checked");
+    expect(box(refused)).toContain("checked");
+    expect(refused).toContain("Si elimina al salvataggio");
+  });
+
   it("keeps the destinations when the field stays empty and saves the other values", async () => {
     const { instance, watcher } = await app();
 
