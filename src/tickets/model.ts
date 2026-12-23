@@ -1,5 +1,6 @@
 import { z } from "zod";
-import { romeMidnight } from "../dates.js";
+import { romeInstant } from "../dates.js";
+import { showMinutes } from "../show-length.js";
 import type { IsoDay } from "../types.js";
 
 export const TICKETS_SCHEMA_VERSION = 2;
@@ -8,8 +9,6 @@ export const MAX_TICKETS = 200;
 
 const MINUTE_MS = 60_000;
 const DAY_MS = 24 * 60 * MINUTE_MS;
-const ADS_MINUTES = 35;
-const UNKNOWN_LENGTH_MINUTES = 3 * 60;
 const DAY = /^(\d{4})-(\d{2})-(\d{2})$/;
 const TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
 const CODE = /^[\x20-\x7e]{1,200}$/;
@@ -60,8 +59,7 @@ export function parseTicketFile(json: unknown): Ticket[] {
 }
 
 export function showtimeOf(ticket: { day: IsoDay; time: string }): number {
-  const [hours = 0, minutes = 0] = ticket.time.split(":").map(Number);
-  return romeMidnight(ticket.day) + (hours * 60 + minutes) * MINUTE_MS;
+  return romeInstant(ticket.day, ticket.time);
 }
 
 export function expired(ticket: { day: IsoDay; time: string }, now: number): boolean {
@@ -69,6 +67,5 @@ export function expired(ticket: { day: IsoDay; time: string }, now: number): boo
 }
 
 export function finished(ticket: Pick<Ticket, "day" | "time" | "durationMinutes">, now: number): boolean {
-  const minutes = ticket.durationMinutes === null ? UNKNOWN_LENGTH_MINUTES : ticket.durationMinutes + ADS_MINUTES;
-  return now >= showtimeOf(ticket) + minutes * MINUTE_MS;
+  return now >= showtimeOf(ticket) + showMinutes(ticket.durationMinutes) * MINUTE_MS;
 }

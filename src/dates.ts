@@ -71,15 +71,21 @@ export function romeNow(now: Date): { day: IsoDay; time: HhMm; weekday: number }
   return { day, time: `${p["hour"]}:${p["minute"]}`, weekday: weekdayOf(day) };
 }
 
-const HOUR_MS = 60 * 60 * 1000;
+const MINUTE_MS = 60 * 1000;
+const HOUR_MS = 60 * MINUTE_MS;
 
-export function romeMidnight(day: IsoDay): number {
-  const utc = dayToUtcMs(day);
-  for (const hours of [1, 2]) {
-    const at = romeNow(new Date(utc - hours * HOUR_MS));
-    if (at.day === day && at.time === "00:00") return utc - hours * HOUR_MS;
+export function romeInstant(day: IsoDay, time: HhMm): number {
+  const [hours = 0, minutes = 0] = time.split(":").map(Number);
+  const utc = dayToUtcMs(day) + hours * HOUR_MS + minutes * MINUTE_MS;
+  for (const offset of [2, 1]) {
+    const at = romeNow(new Date(utc - offset * HOUR_MS));
+    if (at.day === day && at.time === time) return utc - offset * HOUR_MS;
   }
   return utc - HOUR_MS;
+}
+
+export function romeMidnight(day: IsoDay): number {
+  return romeInstant(day, "00:00");
 }
 
 export function romeMidnightsBetween(fromMs: number, toMs: number): number[] {
