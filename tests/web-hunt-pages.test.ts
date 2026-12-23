@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { Config } from "../src/model.js";
 import { createHarness, type Harness } from "./support/harness.js";
-import { createWebApp, huntForm, post } from "./support/web.js";
+import { createWebApp, huntForm, PERFORMANCE, post } from "./support/web.js";
 
 let harness: Harness;
 
@@ -276,6 +276,29 @@ describe("saving while something else changes", () => {
     expect(response.headers.get("location")).toBe(`/hunts/${huntId}?saved=1`);
     expect(paused).toBe(true);
     expect(watcher.config().hunts[0]?.enabled).toBe(false);
+  });
+
+  it.each([
+    ["saving a zone", (id: string) => [`/hunts/${id}/zone`, { performance: PERFORMANCE, rows: "F", seatFrom: "5", seatTo: "16" }] as const, ["5116-2", "5116-9"]],
+    ["deleting a zone", (id: string) => [`/hunts/${id}/zones/5116-2/delete`, {}] as const, ["5116-9"]],
+  ])("keeps a pause and a zone that arrive while %s", async (_, requestOf, zones) => {
+    const { instance, watcher, huntId } = await createWebApp(harness);
+    const saveConfig = watcher.saveConfig.bind(watcher);
+    watcher.saveConfig = async (next) => {
+      await watcher.pause(huntId);
+      await saveConfig((config) => ({
+        ...config,
+        hunts: config.hunts.map((hunt) => ({ ...hunt, hallZones: { ...hunt.hallZones, "5116-9": { kind: "absolute" as const, rows: ["G"], seatFrom: null, seatTo: null } } })),
+      }));
+      return saveConfig(next);
+    };
+    const [path, form] = requestOf(huntId);
+
+    const response = await instance.request(path, post(form));
+
+    expect(response.status).toBe(303);
+    expect(watcher.config().hunts[0]?.enabled).toBe(false);
+    expect(Object.keys(watcher.config().hunts[0]?.hallZones ?? {}).sort()).toEqual(zones);
   });
 
   it("does not repeat «Caccia salvata.» after another command", async () => {

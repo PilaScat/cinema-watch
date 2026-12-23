@@ -1,7 +1,7 @@
 import type { Hono } from "hono";
 import { issueLines } from "../../config.js";
 import { HALL_KEY, SHOWING_KEY } from "../../keys.js";
-import type { Config, Hunt } from "../../model.js";
+import type { Hunt } from "../../model.js";
 import { pageContext, renderPage, type AppDeps, type AppEnv } from "../app.js";
 import { Button, Card, Notice, PageHeader } from "../components.js";
 import { HallPair } from "../parts/browse.js";
@@ -44,13 +44,15 @@ export function registerHuntZoneRoutes(app: Hono<AppEnv>, deps: AppDeps): void {
     return watcher.huntById(id);
   }
 
+  function saveHallZones(id: string, change: (zones: Hunt["hallZones"]) => Hunt["hallZones"]) {
+    return watcher.saveConfig((config) => ({ ...config, hunts: config.hunts.map((item) => (item.id === id ? { ...item, hallZones: change(item.hallZones) } : item)) }));
+  }
+
   app.post("/hunts/:id/zones/:hallKey/delete", async (c) => {
     const hunt = findHunt(c.req.param("id"));
     const zoneKey = c.req.param("hallKey");
     if (!hunt || !HALL_KEY.test(zoneKey)) return c.notFound();
-    const hallZones = Object.fromEntries(Object.entries(hunt.hallZones).filter(([key]) => key !== zoneKey));
-    const config = watcher.config();
-    await watcher.saveConfig({ ...config, hunts: config.hunts.map((item) => (item.id === hunt.id ? { ...item, hallZones } : item)) });
+    await saveHallZones(hunt.id, (zones) => Object.fromEntries(Object.entries(zones).filter(([key]) => key !== zoneKey)));
     await watcher.confirmHallZone(hunt.id, zoneKey);
     return c.redirect(`/hunts/${hunt.id}`, 303);
   });
@@ -135,18 +137,13 @@ export function registerHuntZoneRoutes(app: Hono<AppEnv>, deps: AppDeps): void {
     } catch {
       return zonePage(c, { hunt, performance, values, errors: noErrors(), status: 500 });
     }
-    const config = watcher.config();
-    const index = config.hunts.findIndex((item) => item.id === hunt.id);
     const zone = { kind: "absolute" as const, rows: splitList(values.rows), seatFrom: nullableNumber(values.seatFrom), seatTo: nullableNumber(values.seatTo) };
-    const next: Config = {
-      ...config,
-      hunts: config.hunts.map((item) => (item.id === hunt.id ? { ...item, hallZones: { ...item.hallZones, [savedHallKey]: zone } } : item)),
-    };
-    const result = await watcher.saveConfig(next);
+    const result = await saveHallZones(hunt.id, (zones) => ({ ...zones, [savedHallKey]: zone }));
     if (result.ok) {
       await watcher.confirmHallZone(hunt.id, savedHallKey);
       return c.redirect(`/hunts/${hunt.id}`, 303);
     }
+    const index = watcher.config().hunts.findIndex((item) => item.id === hunt.id);
     return zonePage(c, { hunt, performance, values, errors: splitErrors(issueLines(result.issues, copy.validation), `hunts[${index}].hallZones.${savedHallKey}`, zoneFieldOf), status: 400 });
   });
 }
