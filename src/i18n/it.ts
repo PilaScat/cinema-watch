@@ -400,6 +400,12 @@ export const it: Copy = {
       afterBought: "Biglietti acquistati? Si aggiungono dal PDF dell'ordine.",
       afterBoughtLink: "Biglietti",
     },
+    calendar: {
+      add: "Aggiungi al calendario",
+      short: "Calendario",
+      google: "Google Calendar",
+      file: "File .ics",
+    },
     settings: {
       title: "Impostazioni",
       index: "Sezioni delle impostazioni",

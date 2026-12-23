@@ -243,8 +243,19 @@ await open("/tickets");
 if (await evaluate("document.querySelector('img[src$=\"card.png\"]') !== null")) {
   const order = await evaluate("document.querySelector('img[src$=\"card.png\"]').compareDocumentPosition(document.querySelector('#pdf')) === Node.DOCUMENT_POSITION_FOLLOWING");
   const inSight = await evaluate("[...document.querySelector('details[data-menu]').parentElement.children].filter((item) => item.checkVisibility()).length");
-  await click("details[data-menu] summary");
+  await evaluate("document.querySelector('details[data-menu]').parentElement.lastElementChild.querySelector('summary').click()");
   check("biglietti prima del caricamento, Elimina nel menu", order && inSight <= 3 && (await evaluate("document.querySelector('details[data-menu] form[action$=\"/delete\"]').checkVisibility()")), String(inSight));
+}
+
+if (huntId) {
+  await open(`/hunts/${huntId}`);
+  const showingHref = await evaluate("document.querySelector('a[href^=\"/showings/\"]')?.getAttribute('href') ?? ''");
+  if (showingHref !== "") {
+    await open(showingHref);
+    await click("details[data-menu] summary");
+    const calendar = await evaluate("(async () => { const google = document.querySelector('a[href^=\"https://calendar.google.com/\"]'); const file = document.querySelector('a[href*=\"/calendar.ics\"]'); const text = await (await fetch(file.href)).text(); return { visible: google.checkVisibility() && file.checkVisibility(), dates: new URL(google.href).searchParams.get('dates'), file: text.startsWith('BEGIN:VCALENDAR') && text.includes('DTEND:') }; })()");
+    check("spettacolo nel calendario: Google Calendar e file .ics", calendar.visible && calendar.file && /^\d{8}T\d{6}\/\d{8}T\d{6}$/.test(calendar.dates), JSON.stringify(calendar));
+  }
 }
 
 await open("/settings");

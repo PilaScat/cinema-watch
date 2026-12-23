@@ -42,7 +42,7 @@ export interface DayProgramme {
   save(): Promise<void>;
 }
 
-export function hasStarted(showing: Showing, at: number): boolean {
+export function hasStarted(showing: Pick<Showing, "startsAt">, at: number): boolean {
   const { day, time } = romeNow(new Date(at));
   return showing.startsAt.slice(0, 16) <= `${day}T${time}`;
 }

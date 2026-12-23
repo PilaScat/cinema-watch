@@ -12,6 +12,7 @@ import { searchMovies } from "../../movie-search.js";
 import { groupCatalog, groupOfSlug, type MovieGroup, type MovieVariant } from "../../movie-groups.js";
 import { pageContext, renderPage, type AppDeps, type AppEnv } from "../app.js";
 import { ActionForm, Badge, Button, Card, Chips, cx, Empty, Field, inputClass, LinkButton, Notice, PageHeader, Rows, SectionTitle, Stat, TextLink, tileClass } from "../components.js";
+import { CalendarMenu, calendarResponse, showingEvent } from "../parts/calendar.js";
 import { DayTabs, FavouriteToggle, HallPair, HallPreview, MovieCard, RegionGroups, ShowingFilters, ShowingRow, StartedShowings, TheatreGroup, TrendSection, type TheatreListing } from "../parts/browse.js";
 import { withDuration } from "../parts/duration.js";
 import { filterChoices, matching } from "../parts/filters.js";
@@ -472,17 +473,52 @@ export function registerBrowseRoutes(app: Hono<AppEnv>, deps: AppDeps): void {
   });
 
   app.get("/showings/:key", (c) => performancePage(c, deps));
+
+  app.get("/showings/:key/calendar.ics", async (c) => {
+    const request = showingRequest(c, deps);
+    if (request === null) return c.notFound();
+    const view = await hallOf(deps, request.key, request.huntId, request.theatre);
+    if (!view) return c.text(copy.ui.performance.hallError, 502);
+    return calendarResponse(c, (await showingDetails(deps, request, view)).event, (deps.now ?? Date.now)());
+  });
+}
+
+interface ShowingRequest {
+  key: string;
+  movie: string | undefined;
+  theatre: string | undefined;
+  huntId: string | undefined;
+}
+
+function showingRequest(c: Context<AppEnv>, deps: AppDeps): ShowingRequest | null {
+  const key = c.req.param("key") ?? "";
+  const { movie, theatre, hunt } = c.req.query();
+  if (!SHOWING_KEY.test(key) || [movie, theatre].some((slug) => slug !== undefined && !SLUG.test(slug))) return null;
+  return { key, movie, theatre, huntId: hunt !== undefined && deps.watcher.huntById(hunt) !== null ? hunt : undefined };
+}
+
+function followedTheatre(deps: AppDeps, key: string): string | undefined {
+  return Object.values(deps.watcher.state().hunts).find((hunt) => hunt.showings[key] !== undefined)?.showings[key]?.theatreSlug;
+}
+
+async function showingDetails(deps: AppDeps, request: ShowingRequest, view: HallView) {
+  const { key, movie, huntId } = request;
+  const { performance } = view;
+  const slug = request.theatre ?? followedTheatre(deps, key);
+  const title = await movieTitleFor(deps, key, performance.title, slug === undefined ? [] : [slug]);
+  const programming = slug === undefined ? null : await loadProgramming(deps, slug);
+  const showing = [...(programming?.values() ?? [])].flat().find((item) => item.key === key);
+  const theatre = (await loadTheatres(deps))?.find((item) => item.slug === slug);
+  const base = deps.watcher.config().settings.publicUrl?.replace(/\/+$/, "") ?? null;
+  const url = base === null ? null : withQuery(`${base}/showings/${key}`, { hunt: huntId, movie, theatre: request.theatre });
+  return { title, showing, event: showingEvent({ title, performance, showing, theatre, url }) };
 }
 
 async function performancePage(c: Context<AppEnv>, deps: AppDeps) {
   const ui = copy.ui.performance;
-  const key = c.req.param("key") ?? "";
-  const movie = c.req.query("movie");
-  const theatre = c.req.query("theatre");
-  if (!SHOWING_KEY.test(key)) return c.notFound();
-  if ((movie !== undefined && !SLUG.test(movie)) || (theatre !== undefined && !SLUG.test(theatre))) return c.notFound();
-  const huntParam = c.req.query("hunt");
-  const huntId = huntParam !== undefined && deps.watcher.huntById(huntParam) !== null ? huntParam : undefined;
+  const request = showingRequest(c, deps);
+  if (request === null) return c.notFound();
+  const { key, movie, theatre, huntId } = request;
   const view = await hallOf(deps, key, huntId, theatre);
   const section = huntId === undefined ? "theatres" : "hunts";
   if (!view) {
@@ -501,12 +537,11 @@ async function performancePage(c: Context<AppEnv>, deps: AppDeps) {
   const day = performance.startTime.slice(0, 10);
   const time = performance.startTime.slice(11, 16);
   const subtitle = ui.subtitle(performance.screenName, formatDay(day), time);
-  const movieTitle = await movieTitleFor(deps, key, performance.title, theatre ? [theatre] : []);
+  const { title: movieTitle, showing, event } = await showingDetails(deps, request, view);
   const prices = fullPrices(view);
   const reductions = reducedPrices(view);
   const history = await loadHistory(deps, key);
-  const programming = theatre ? await loadProgramming(deps, theatre) : null;
-  const showing = [...(programming?.values() ?? [])].flat().find((item) => item.key === key);
+  const started = hasStarted({ startsAt: performance.startTime }, (deps.now ?? Date.now)());
   const buyUrl = view.cartUrl(movie);
   const huntHref = theatre && movie ? withFrom(`/hunts/new?${queryString({ theatre, movie, format: showing?.formatGroup, from: day, to: day })}`, hereOf(c)) : null;
   const back = fromOf(c) ?? (huntId !== undefined ? `/hunts/${huntId}#showings` : theatre && movie ? `/theatres/${theatre}/movies/${movie}?day=${day}` : "/theatres");
@@ -522,6 +557,7 @@ async function performancePage(c: Context<AppEnv>, deps: AppDeps) {
           actions={
             <>
               {huntHref ? <LinkButton href={huntHref} label={ui.addHunt} icon="plus" variant="outline" /> : null}
+              {started ? null : <CalendarMenu event={event} file={withQuery(`/showings/${key}/calendar.ics`, { hunt: huntId, movie, theatre })} />}
               {buyUrl ? <LinkButton href={buyUrl} label={copy.ui.common.actions.buy} icon="externalLink" variant="primary" external /> : null}
             </>
           }

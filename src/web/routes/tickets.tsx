@@ -12,6 +12,7 @@ import { WALLET_HOSTS, WalletError, walletSaveUrl } from "../../tickets/wallet.j
 import { pageContext, renderPage, type AppDeps, type AppEnv } from "../app.js";
 import { ActionForm, Button, buttonClass, Card, cx, displayClass, Empty, FilePicker, Icon, inputClass, MoreMenu, Notice, PageHeader, TextLink, type Tone } from "../components.js";
 import { copy, currentLocale, formatDayOf, localized } from "../i18n.js";
+import { CalendarMenu, calendarResponse, ticketEvent } from "../parts/calendar.js";
 import { bodyValues, FormGrid, type FormBody } from "../parts/forms.js";
 
 const ui = localized((all) => all.ui.tickets);
@@ -100,7 +101,7 @@ function ReviewPage(props: { drafts: DraftValues[]; notice: PageNotice | null })
   );
 }
 
-function TicketActions(props: { ticket: Ticket; walletReady: boolean; services: string; alt: string }) {
+function TicketActions(props: { ticket: Ticket; walletReady: boolean; services: string; alt: string; archived: boolean }) {
   const { ticket, alt } = props;
   const base = `/tickets/${ticket.id}`;
   const image = `${base}/card.png`;
@@ -121,6 +122,7 @@ function TicketActions(props: { ticket: Ticket; walletReady: boolean; services: 
         <Icon name="download" />
         <span>{ui.actions.download}</span>
       </a>
+      {props.archived ? null : <CalendarMenu event={ticketEvent(ticket)} file={`${base}/calendar.ics`} />}
       <MoreMenu label={copy.ui.common.actions.more} align="start">
         <a href={image} download={file} hidden data-with-share class={buttonClass("ghost")}>
           <Icon name="download" />
@@ -151,13 +153,13 @@ function TicketActions(props: { ticket: Ticket; walletReady: boolean; services: 
   );
 }
 
-function TicketCard(props: { ticket: Ticket; walletReady: boolean; services: string }) {
+function TicketCard(props: { ticket: Ticket; walletReady: boolean; services: string; archived?: boolean }) {
   const { ticket } = props;
   const alt = ui.card.alt(ticket.title, ticket.row, ticket.seat);
   return (
     <Card>
       <img src={`/tickets/${ticket.id}/card.png`} alt={alt} width="900" height="440" loading="lazy" class="h-auto w-full max-w-2xl rounded-lg" />
-      <TicketActions ticket={ticket} walletReady={props.walletReady} services={props.services} alt={alt} />
+      <TicketActions ticket={ticket} walletReady={props.walletReady} services={props.services} alt={alt} archived={props.archived ?? false} />
       {props.walletReady ? <input type="text" readonly hidden data-wallet-url aria-label={ui.actions.walletCopy} class={cx(inputClass, "mt-3")} /> : null}
       <p class="mt-3 text-xs text-muted">
         {[ui.keptUntil(formatDayOf(showtimeOf(ticket) + TICKET_KEEP_DAYS * DAY_MS)), props.walletReady ? ui.walletNote : ""].filter((part) => part !== "").join(" · ")}
@@ -251,7 +253,7 @@ export function registerTicketsRoutes(app: Hono<AppEnv>, deps: AppDeps): void {
               <summary class={cx("cursor-pointer text-muted", displayClass)}>{ui.archived(archived.length)}</summary>
               <div class="mt-4 grid gap-4">
                 {archived.map((ticket) => (
-                  <TicketCard ticket={ticket} walletReady={walletReady} services={services} />
+                  <TicketCard ticket={ticket} walletReady={walletReady} services={services} archived />
                 ))}
               </div>
             </details>
@@ -291,6 +293,11 @@ export function registerTicketsRoutes(app: Hono<AppEnv>, deps: AppDeps): void {
     if (ticket === null) return c.notFound();
     const png = ticketCardPng(ticket, copyFor(currentLocale()), formatters(currentLocale()));
     return c.body(new Uint8Array(png), 200, { "content-type": "image/png", "cache-control": "private, no-store" });
+  });
+
+  app.get("/tickets/:id/calendar.ics", async (c) => {
+    const ticket = await ticketOf(c);
+    return ticket === null ? c.notFound() : calendarResponse(c, ticketEvent(ticket), now());
   });
 
   async function walletLink(c: Context<AppEnv>): Promise<{ url: string } | { problem: WalletError["problem"] } | null> {
