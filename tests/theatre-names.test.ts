@@ -18,6 +18,8 @@ describe("readable name of a cinema", () => {
     ["CINELANDIA BORGO S. DALMAZZO", "Cinelandia Borgo S. Dalmazzo"],
     ["CINE4 CITYPLEX ALBA", "Cine4 Cityplex Alba"],
     ["CULT!", "Cult!"],
+    ["CINEMA GIOVANNI XXIII", "Cinema Giovanni XXIII"],
+    ["SALA 3D BARI", "Sala 3D Bari"],
     ["SALA PIÙ", "Sala Più"],
   ])("turns %s into %s", (written, read) => {
     expect(readableName(written)).toBe(read);
