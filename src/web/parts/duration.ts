@@ -1,16 +1,14 @@
+import { publishedMinutes } from "../../show-length.js";
 import type { Showing } from "../../types.js";
 import { copy, formatDuration } from "../i18n.js";
-
-const MINUTE_MS = 60_000;
 
 function filmMinutes(showing: Showing): number[] {
   return showing.durationMinutes !== null && showing.durationMinutes > 0 ? [showing.durationMinutes] : [];
 }
 
 function totalMinutes(showing: Showing): number[] {
-  if (showing.endsAt === undefined) return [];
-  const total = Math.round((Date.parse(`${showing.endsAt}Z`) - Date.parse(`${showing.startsAt}Z`)) / MINUTE_MS);
-  return total > (showing.durationMinutes ?? 0) ? [total] : [];
+  const total = publishedMinutes(showing);
+  return total !== null && total > (showing.durationMinutes ?? 0) ? [total] : [];
 }
 
 function rangeOf(minutes: number[]): string | null {

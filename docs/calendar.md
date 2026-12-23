@@ -17,6 +17,6 @@ The page of a showing not started yet, and every ticket not archived, has Add to
 
 - **The entry code is never in the event**, nor the order number.
 - The times are Rome's whatever the time zone of the phone: the link names `Europe/Rome`, the file is in UTC. `romeInstant` (`src/dates.ts`) turns a day and a time in Rome into an instant, on the days the clocks change too.
-- A showing of The Space that runs across the change of the clocks, one or two nights a year, can end an hour off: its published end is a time on the clock and the length is taken as the difference.
+- On the night the clocks change, a published end can be a time on the new clock or the start plus the length: `publishedMinutes` (`src/show-length.ts`) takes the reading closer to the length of the film plus 35 minutes, which is how The Space makes its end.
 - An event does not follow the showing: if the cinema moves it, the event stays as it was. The alert of the hunt says so.
 - The file is written by hand (`src/calendar.ts`): one event is ten lines of text, with escaping and folding at 75 bytes, and does not need a library.
