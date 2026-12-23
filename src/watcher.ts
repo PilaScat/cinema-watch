@@ -99,6 +99,7 @@ const PROGRAMMING_TTL_MS = 10 * MINUTE;
 const CATALOG_TTL_MS = 60 * MINUTE;
 const DEFAULT_TOGETHER = 2;
 const VENUE_RETRY_MS = 60 * MINUTE;
+const DAY_RETRY_MS = 10 * MINUTE;
 const T18_PAGE_INTERVAL_MS = 10_000;
 const T18_COOLDOWN_MS = MINUTE;
 const T18_THEATERS_TTL_MS = 24 * 60 * MINUTE;
@@ -564,7 +565,7 @@ export async function createWatcher(options: WatcherOptions): Promise<Watcher> {
       try {
         await circuits.forSlug(theatreSlug).programming(theatreSlug, false);
       } catch (error) {
-        dayRetryAt = now() + VENUE_RETRY_MS;
+        dayRetryAt = now() + DAY_RETRY_MS;
         if (!closed) logger.warn("day programme", { theatre: theatreSlug, error: errorText(error) });
       }
     }

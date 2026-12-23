@@ -182,7 +182,7 @@ describe("morning reading", () => {
     expect([first, later, await ticked()]).toEqual([1, 1, 0]);
   });
 
-  it("tries again a cinema that did not answer, an hour later", async () => {
+  it("tries again a cinema that did not answer, ten minutes later", async () => {
     const { instance, watcher } = await createWebApp(harness, { mutate: (config) => (config.hunts = []) });
     await instance.request(`/theatres/${VERONA}`);
     harness.set(Date.parse("2026-12-17T08:30:00+01:00"));
@@ -195,9 +195,9 @@ describe("morning reading", () => {
     harness.world.failHost(UCI_HOST, 500);
     const failed = await read();
     harness.world.restoreHost(UCI_HOST);
-    harness.advance(30 * MINUTE);
+    harness.advance(9 * MINUTE);
     const early = await read();
-    harness.advance(31 * MINUTE);
+    harness.advance(MINUTE);
     await watcher.tick();
 
     expect([failed, early]).toEqual([[], []]);
