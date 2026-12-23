@@ -348,6 +348,7 @@ function SettingsPage(props: {
       <PageHeader title={ui.title} />
       <PageNotices notice={props.notice} errors={props.errors.general} />
       <GroupIndex />
+      <form id="settings-test" method="post" action="/settings/test" />
       <div class="flex flex-col gap-4">
         <form method="post" action="/settings" class="flex flex-col gap-4">
           <Group id="alerts">
@@ -376,16 +377,20 @@ function SettingsPage(props: {
             </Part>
             <Part title={ui.sections.messages}>
               <FormGrid>
-                <Field label={ui.fields.language} for="messageLanguage" hint={ui.fields.languageHint}>
-                  <select id="messageLanguage" name="messageLanguage" class={inputClass}>
-                    {LOCALES.map((locale) => (
-                      <option value={locale} selected={values.language === locale}>
-                        {LOCALE_NAMES[locale]}
-                      </option>
-                    ))}
-                  </select>
-                </Field>
-                <TextField name="albumSize" label={ui.fields.albumSize} value={values.albumSize} type="number" min={1} max={10} error={fieldError["albumSize"]} />
+                <Wide>
+                  <div class="grid min-w-0 grid-cols-2 gap-4">
+                    <Field label={ui.fields.language} for="messageLanguage" hint={ui.fields.languageHint}>
+                      <select id="messageLanguage" name="messageLanguage" class={inputClass}>
+                        {LOCALES.map((locale) => (
+                          <option value={locale} selected={values.language === locale}>
+                            {LOCALE_NAMES[locale]}
+                          </option>
+                        ))}
+                      </select>
+                    </Field>
+                    <TextField name="albumSize" label={ui.fields.albumSize} value={values.albumSize} type="number" min={1} max={10} error={fieldError["albumSize"]} />
+                  </div>
+                </Wide>
                 <Wide>
                   <TextField name="publicUrl" label={ui.fields.publicUrl} value={values.publicUrl} type="url" hint={ui.fields.publicUrlHint} error={fieldError["publicUrl"]} />
                 </Wide>
@@ -437,7 +442,6 @@ function SettingsPage(props: {
             <Button label={ui.actions.save} icon="check" variant="primary" />
           </SaveBar>
         </form>
-        <form id="settings-test" method="post" action="/settings/test" />
         <Group id="app">
           <Part id="appearance" title={ui.sections.appearance}>
             <AppearanceChoices languageChoice={props.languageChoice} />

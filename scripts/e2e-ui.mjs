@@ -232,6 +232,27 @@ await new Promise((resolve) => setTimeout(resolve, 500));
 await open("/theatres");
 check("stella spenta sul posto", (await evaluate("document.querySelector('main h2')?.textContent ?? ''")) !== "Preferiti");
 
+await open("/log");
+const log = await evaluate("(() => { const badges = [...document.querySelectorAll('main li time')].map((time) => time.parentElement.querySelector('span span').textContent); return { events: badges.length, rounds: badges.filter((label) => label === 'Giro').length, days: document.querySelectorAll('main h2').length }; })()");
+check("Registro senza i giri, al massimo 50 righe, divise per giorno", log.rounds === 0 && log.events <= 50 && (log.events === 0 || log.days > 0), JSON.stringify(log));
+await evaluate("(() => { const kind = document.querySelector('select[name=kind]'); kind.value = 'round'; kind.form.requestSubmit(); })()");
+await settle();
+check("giri nel Registro col tipo Giro", (await evaluate("document.querySelectorAll('main li time').length")) > 0);
+
+await open("/tickets");
+if (await evaluate("document.querySelector('img[src$=\"card.png\"]') !== null")) {
+  const order = await evaluate("document.querySelector('img[src$=\"card.png\"]').compareDocumentPosition(document.querySelector('#pdf')) === Node.DOCUMENT_POSITION_FOLLOWING");
+  const inSight = await evaluate("[...document.querySelector('details[data-menu]').parentElement.children].filter((item) => item.checkVisibility()).length");
+  await click("details[data-menu] summary");
+  check("biglietti prima del caricamento, Elimina nel menu", order && inSight <= 3 && (await evaluate("document.querySelector('details[data-menu] form[action$=\"/delete\"]').checkVisibility()")), String(inSight));
+}
+
+await open("/settings");
+await evaluate("document.querySelector('a[href=\"#cinemas\"]').click()");
+await new Promise((resolve) => setTimeout(resolve, 200));
+const jump = await evaluate("(() => { const group = document.querySelector('#cinemas').getBoundingClientRect(); const save = [...document.querySelectorAll('form[action=\"/settings\"] button')].at(-1).getBoundingClientRect(); const nav = document.querySelector('header nav').getBoundingClientRect(); return { top: Math.round(group.top), save: Math.round(save.bottom), nav: Math.round(nav.top) }; })()");
+check("indice delle Impostazioni e Salva sempre in vista", jump.top >= 0 && jump.top < 60 && jump.save <= jump.nav && jump.save > 0, JSON.stringify(jump));
+
 await open("/settings");
 await evaluate("document.querySelector('form[action=\"/settings\"]').requestSubmit()");
 await settle();
