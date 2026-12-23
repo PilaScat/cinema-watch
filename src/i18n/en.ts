@@ -43,7 +43,6 @@ export const en = {
       destinations: {
         add: "Add destinations",
         hint: "One per line, for example ntfy://topic",
-        remove: (label: string): string => `Delete ${label}`,
         undo: "Undo",
         removedOnSave: "Deleted on saving",
         fromEnv: (label: string, variable: string): string => `${label}, from ${variable}`,

@@ -284,11 +284,15 @@ describe("Google Wallet credentials", () => {
     expect(await badKey.text()).toContain("email del service account");
     expect(badIssuer.status).toBe(400);
     expect(await badIssuer.text()).toContain("solo cifre");
-    expect(offered).toContain('formaction="/settings/wallet/delete"');
+    const form = /<form method="post" action="\/settings" [^>]*>(.*?)<\/form>/s.exec(offered)?.[1] ?? "";
+    const submits = [...form.matchAll(/<button type="submit"[^>]*>/g)].map((match) => match[0]);
+    expect(offered).toContain('<form id="wallet-delete" method="post" action="/settings/wallet/delete"');
+    expect(submits.filter((button) => button.includes(' form="wallet-delete"'))).toHaveLength(1);
+    expect(submits.filter((button) => !button.includes(" form="))).toHaveLength(1);
     expect(cleared.headers.get("location")).toBe("/settings?wallet=deleted");
     expect(watcher.config().settings.wallet).toBeNull();
     expect(after).toContain("Credenziali di Google Wallet eliminate.");
-    expect(after).not.toContain('formaction="/settings/wallet/delete"');
+    expect(after).not.toContain(' form="wallet-delete"');
   });
 
   it("stay out of an export without secrets, survive an import that does not carry them and are missing in an old config", async () => {

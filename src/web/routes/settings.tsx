@@ -271,7 +271,7 @@ function WalletFields(props: { issuerId: string; email: string | null; errors: R
         </Field>
         {props.email === null ? null : (
           <div class="mt-3">
-            <Button label={ui.fields.walletClear} icon="trash2" variant="danger" formaction="/settings/wallet/delete" confirm={copy.ui.common.actions.confirmDelete} />
+            <Button label={ui.fields.walletClear} icon="trash2" variant="danger" form="wallet-delete" confirm={copy.ui.common.actions.confirmDelete} />
           </div>
         )}
       </Wide>
@@ -309,7 +309,11 @@ function PageNotices(props: { notice: PageNotice | null; errors: string[] }) {
       {notice ? (
         <Notice tone={notice.tone}>
           {notice.text}
-          {notice.lines ? <Lines items={notice.lines} /> : null}
+          {notice.lines ? (
+            <div class="mt-1">
+              <Lines items={notice.lines} />
+            </div>
+          ) : null}
         </Notice>
       ) : null}
       {errors.length > 0 ? (
@@ -349,6 +353,7 @@ function SettingsPage(props: {
       <PageNotices notice={props.notice} errors={props.errors.general} />
       <GroupIndex />
       <form id="settings-test" method="post" action="/settings/test" />
+      <form id="wallet-delete" method="post" action="/settings/wallet/delete" />
       <div class="flex flex-col gap-4">
         <form method="post" action="/settings" class="flex flex-col gap-4">
           <Group id="alerts">
