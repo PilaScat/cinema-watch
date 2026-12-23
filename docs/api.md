@@ -178,6 +178,10 @@ Protected like the rest of the UI. Every `POST` answers `303`; a hunt that is no
 | `POST /hunts/<id>/mute` | Stops the alerts for 24 hours; the rounds go on |
 | `POST /hunts/<id>/resume` | Ends the pause and the mute. A paused hunt with its fixed dates over goes to `/edit?restore=dates` instead |
 
+### `GET /showings/<key>/calendar.ics`
+
+The showing as a calendar file (`text/calendar`), with the parameters of its page. The identifier is fixed for each showing, so a program that follows it updates the event at a second import. `404` for a malformed address, `502` when the hall cannot be read. How the event is made is in [calendar.md](calendar.md). Protected like the rest of the UI.
+
 ### `GET /log`
 
 The events of the hunts, newest first, 50 per page, split by day. `hunt` keeps one hunt, `kind` one kind of event, `page` is the page. Without `kind` the rounds are left out: `kind=round` shows them. Protected like the rest of the UI.
@@ -207,6 +211,7 @@ Protected like the rest of the UI. How they work is in [tickets.md](tickets.md).
 | `GET /tickets/new` | The same fields, empty |
 | `POST /tickets` | Saves the tickets of the form, up to 20; a ticket with an entry code already saved is skipped |
 | `GET /tickets/<id>/card.png` | The card, in the language of the page, never cached |
+| `GET /tickets/<id>/calendar.ics` | The showing of the ticket as a calendar file, see [calendar.md](calendar.md) |
 | `GET /tickets/<id>/wallet` | Creates the pass at Google and redirects to the save link; `404` without the credentials, back to `/tickets?wallet=<reason>` when Google refuses |
 | `GET /tickets/<id>/wallet/link` | The same link as JSON (`{ "url": … }`), for the copy and share buttons; `502` with `{ "problem": … }` when Google refuses |
 | `POST /tickets/<id>/send` | Sends the card to the main destinations |
