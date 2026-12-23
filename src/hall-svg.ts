@@ -2,6 +2,7 @@ import { isSellable, seatState } from "./seats.js";
 import type {
   Hall,
   HallLabels,
+  HallLegendItem,
   HallRenderOptions,
   PriceTier,
   Occupancy,
@@ -78,13 +79,19 @@ const CELL = 32;
 const GAP = 4;
 const PITCH = CELL + GAP;
 const MARGIN = 24;
+const COMPACT_MARGIN = 8;
 const LETTER_WIDTH = 22;
 const MIN_WIDTH = 560;
 const HEADER_HEIGHT = 84;
 const COMPACT_HEADER_HEIGHT = 16;
 const SCREEN_HEIGHT = 48;
 const LEGEND_ROW_HEIGHT = 28;
-const LEGEND_COLUMNS = 4;
+const LEGEND_MAX_COLUMNS = 4;
+const LEGEND_CHARACTER_WIDTH = 7;
+const LEGEND_GAP = 20;
+const SWATCH = 16;
+const SWATCH_RADIUS = 4;
+const TEXT_OFFSET = SWATCH + 8;
 const LEGEND_STATES = ["free", "sold", "blocked", "reserved", "accessible", "best"] as const;
 const TITLE_FONT = "Bebas Neue, sans-serif";
 const BODY_FONT = "Barlow, sans-serif";
@@ -96,7 +103,7 @@ interface Bounds {
 }
 
 interface LegendEntry {
-  color: string;
+  colors: string[];
   text: string;
   outline: boolean;
 }
@@ -170,15 +177,16 @@ function legendEntries(
   formatTier: (tier: PriceTier) => string,
 ): LegendEntry[] {
   const bestSeats = new Set(analysis.best.flatMap((group) => group.seatIds)).size;
+  const freeColors = paints.length === 0 ? [palette.free] : paints.map((paint) => paint.color);
   const states = LEGEND_STATES.map((state) => ({
-    color: palette[state],
+    colors: state === "free" ? freeColors : [palette[state]],
     text: `${labels[state]} ${state === "best" ? bestSeats : counts[state]}`,
     outline: false,
   }));
   return [
     ...states,
-    { color: palette.zone, text: `${labels.zone} ${analysis.sellableInZone}`, outline: true },
-    ...paints.map((paint) => ({ color: paint.color, text: formatTier(paint.tier), outline: false })),
+    { colors: [palette.zone], text: `${labels.zone} ${analysis.sellableInZone}`, outline: true },
+    ...paints.map((paint) => ({ colors: [paint.color], text: formatTier(paint.tier), outline: false })),
   ];
 }
 
@@ -256,25 +264,44 @@ function renderZoneOutlines(
     .join("");
 }
 
-function renderLegend(
-  entries: LegendEntry[],
-  theme: ThemeName,
-  width: number,
-  top: number,
-): string {
+function renderSwatch(entry: LegendEntry, x: number, y: number): string {
+  const [first = "none"] = entry.colors;
+  const box = { x, y, width: SWATCH, height: SWATCH, rx: SWATCH_RADIUS };
+  if (entry.outline) return `<rect ${attrs({ ...box, fill: "none", stroke: first, "stroke-width": 1.5, "stroke-dasharray": "4 2" })}/>`;
+  const stripe = SWATCH / entry.colors.length;
+  const others = entry.colors.slice(1).map((color, index, list) => {
+    const left = x + stripe * (index + 1);
+    if (index < list.length - 1) return `<rect ${attrs({ x: left, y, width: stripe, height: SWATCH, fill: color })}/>`;
+    const r = SWATCH_RADIUS;
+    return `<path ${attrs({ d: `M ${left} ${y} H ${x + SWATCH - r} a ${r} ${r} 0 0 1 ${r} ${r} V ${y + SWATCH - r} a ${r} ${r} 0 0 1 -${r} ${r} H ${left} Z`, fill: color })}/>`;
+  });
+  return `<rect ${attrs({ ...box, fill: first })}/>${others.join("")}`;
+}
+
+interface LegendGrid {
+  columns: number;
+  columnWidth: number;
+  height: number;
+}
+
+function legendGrid(entries: LegendEntry[], width: number): LegendGrid {
+  const available = width - MARGIN * 2;
+  const longest = Math.max(...entries.map((entry) => entry.text.length));
+  const needed = TEXT_OFFSET + longest * LEGEND_CHARACTER_WIDTH + LEGEND_GAP;
+  const columns = Math.min(LEGEND_MAX_COLUMNS, Math.max(1, Math.floor((available + LEGEND_GAP) / needed)));
+  return { columns, columnWidth: available / columns, height: Math.ceil(entries.length / columns) * LEGEND_ROW_HEIGHT };
+}
+
+function renderLegend(entries: LegendEntry[], theme: ThemeName, grid: LegendGrid, top: number): string {
   const palette = HALL_PALETTE[theme];
-  const columnWidth = (width - MARGIN * 2) / LEGEND_COLUMNS;
   return entries
     .map((entry, index) => {
-      const x = MARGIN + (index % LEGEND_COLUMNS) * columnWidth;
-      const y = top + Math.floor(index / LEGEND_COLUMNS) * LEGEND_ROW_HEIGHT;
-      const swatch: Record<string, string | number> = entry.outline
-        ? { fill: "none", stroke: entry.color, "stroke-width": 1.5, "stroke-dasharray": "4 2" }
-        : { fill: entry.color };
+      const x = MARGIN + (index % grid.columns) * grid.columnWidth;
+      const y = top + Math.floor(index / grid.columns) * LEGEND_ROW_HEIGHT;
       return (
-        `<rect ${attrs({ x, y, width: 16, height: 16, rx: 4, ...swatch })}/>` +
+        renderSwatch(entry, x, y) +
         textElement(entry.text, {
-          x: x + 24,
+          x: x + TEXT_OFFSET,
           y: y + 13,
           "font-family": BODY_FONT,
           "font-size": 14,
@@ -343,6 +370,18 @@ function renderRowLetters(
     .join("");
 }
 
+function legendOf(hall: Hall, occupancy: Occupancy, analysis: SeatAnalysis, rule: SeatRule, options: HallRenderOptions): LegendEntry[] {
+  const paints = tierPaints(hall, rule, options.tiers ?? [], options.theme);
+  return legendEntries(options.labels, countStates(hall, occupancy, rule), analysis, HALL_PALETTE[options.theme], paints, options.formatTier);
+}
+
+export function hallLegend(hall: Hall, occupancy: Occupancy, analysis: SeatAnalysis, rule: SeatRule, options: HallRenderOptions): HallLegendItem[] {
+  return legendOf(hall, occupancy, analysis, rule, options).map((entry) => ({
+    swatch: `<svg ${attrs({ xmlns: "http://www.w3.org/2000/svg", width: SWATCH + 2, height: SWATCH + 2, viewBox: `-1 -1 ${SWATCH + 2} ${SWATCH + 2}`, "aria-hidden": "true" })}>${renderSwatch(entry, 0, 0)}</svg>`,
+    text: entry.text,
+  }));
+}
+
 export function renderHallSvg(
   hall: Hall,
   occupancy: Occupancy,
@@ -357,17 +396,18 @@ export function renderHallSvg(
   const rowCount = Math.max(...hall.seats.map((seat) => seat.row)) - bounds.minRow + 1;
   const gridWidth = columns * PITCH - GAP;
   const gridHeight = rowCount * PITCH - GAP;
-  const width = Math.max(MIN_WIDTH, gridWidth + (MARGIN + LETTER_WIDTH + 8) * 2);
+  const margin = options.compact ? COMPACT_MARGIN : MARGIN;
+  const width = Math.max(options.compact ? 0 : MIN_WIDTH, gridWidth + (margin + LETTER_WIDTH + 8) * 2);
   const originX = (width - gridWidth) / 2;
   const screenTop = options.compact ? COMPACT_HEADER_HEIGHT : HEADER_HEIGHT;
   const paints = tierPaints(hall, rule, options.tiers ?? [], theme);
   const paintOf = new Map(paints.map((paint) => [paint.tier.sector, paint]));
   const originY = screenTop + SCREEN_HEIGHT + 16;
   const legendTop = originY + gridHeight + 28;
-  const legendRows = Math.ceil((LEGEND_STATES.length + 1 + paints.length) / LEGEND_COLUMNS);
-  const height = legendTop + legendRows * LEGEND_ROW_HEIGHT + MARGIN - 8;
+  const legend = options.compact ? [] : legendOf(hall, occupancy, analysis, rule, options);
+  const grid = legendGrid(legend, width);
+  const height = options.compact ? originY + gridHeight + COMPACT_MARGIN : legendTop + grid.height + MARGIN - 8;
   const bestIds = new Set(analysis.best.flatMap((group) => group.seatIds));
-  const counts = countStates(hall, occupancy, rule);
   const seats = hall.seats
     .map((seat) => {
       const base = seatState(seat, occupancy, rule.sellableTypes);
@@ -393,7 +433,7 @@ export function renderHallSvg(
     renderRowLetters(rowLabels(hall), theme, bounds, originX, originX + gridWidth, originY),
     seats,
     renderZoneOutlines(hall, analysis, theme, bounds, originX, originY),
-    renderLegend(legendEntries(labels, counts, analysis, palette, paints, options.formatTier), theme, width, legendTop),
+    renderLegend(legend, theme, grid, legendTop),
     "</svg>",
   ];
   return parts.join("");

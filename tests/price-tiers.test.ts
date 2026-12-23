@@ -3,7 +3,7 @@ import { copy } from "../src/copy.js";
 import { parseSeats } from "../src/circuits/the-space.js";
 import { romeMidnight, romeMidnightsBetween } from "../src/dates.js";
 import { formatDayTime, formatTier } from "../src/format.js";
-import { HALL_PALETTE, TIER_PALETTE, renderHallSvg } from "../src/hall-svg.js";
+import { HALL_PALETTE, TIER_PALETTE, hallLegend, renderHallSvg } from "../src/hall-svg.js";
 import { renderTrendSvg } from "../src/chart-svg.js";
 import { analyzeSeats, DEFAULT_SELLABLE_TYPES } from "../src/seats.js";
 import type { SeatRule } from "../src/types.js";
@@ -137,12 +137,33 @@ describe("hall with more than one price", () => {
     expect(filled(without, HALL_PALETTE.dark.free)).toBeGreaterThan(0);
   });
 
+  it("gives the free seats of the legend every colour they have on the map, not that of one price", () => {
+    const [free] = hallLegend(hall, occupancy, analyzeSeats(hall, occupancy, rule), rule, { title: "", subtitle: "", labels: copy.hall.labels, formatTier, theme: "dark", tiers });
+
+    expect(free?.text).toMatch(/^Liberi \d+$/);
+    expect(free?.swatch).toContain(`fill="${HALL_PALETTE.dark.free}"`);
+    expect(free?.swatch).toContain(`fill="${TIER_PALETTE.dark[0]}"`);
+  });
+
+  it("leaves every text of the legend the room it takes", () => {
+    const long = tiers.map((tier) => ({ ...tier, name: "Classic premium" }));
+    const svg = draw("dark", long);
+    const texts = [...svg.matchAll(/<text x="([\d.]+)" y="([\d.]+)"[^>]*font-size="14"[^>]*>([^<]*)</g)].map(([, x, y, text = ""]) => ({ x: Number(x), y: Number(y), end: Number(x) + text.length * 6.7 }));
+    const width = Number(/width="(\d+)"/.exec(svg)?.[1]);
+
+    expect(texts.length).toBe(7 + tiers.length);
+    for (const one of texts) {
+      const next = texts.find((other) => other.y === one.y && other.x > one.x);
+      expect(one.end).toBeLessThan(next?.x ?? width);
+    }
+  });
+
   it("drops title and subtitle in the compact version", () => {
     const compact = draw("dark", tiers, true);
 
     expect(compact).not.toContain(">Avengers</text>");
     expect(compact).not.toContain("SALA 07 XL");
-    expect(compact).toContain("Vip");
+    expect(compact).not.toContain("Vip");
   });
 });
 
