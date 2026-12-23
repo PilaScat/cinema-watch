@@ -4,9 +4,9 @@ How the Tickets page works, what it keeps, and how to set up Google Wallet.
 
 ## What it does
 
-1. On the Tickets page, upload the PDF of the order (up to 10 MB). The app reads it and shows the fields of each ticket: film, day, time, cinema, hall, row, seat, ticket, price, order and entry code.
+1. On the Tickets page, under the saved tickets, upload the PDF of the order (up to 10 MB). The app reads it and shows the fields of each ticket: film, day, time, cinema, hall, row, seat, ticket, price, order and entry code.
 2. Correct what is wrong and save. Add by hand opens the same fields empty, for a ticket whose PDF the app does not read.
-3. Each saved ticket has a card with the entry code as a QR code, and these buttons: Add to Google Wallet, Download image, Share, Send, Delete.
+3. Each saved ticket has a card with the entry code as a QR code, with Add to Google Wallet and Share in sight. More holds the rest: Download image, Copy and Share the Wallet link, Send, Delete. Where the browser cannot share files, Download image takes the place of Share.
 
 The PDF is read and not kept. The app reads the ticket@home PDF of UCI; the PDFs of the other circuits can be added when there is an example, and until then their tickets are typed by hand.
 
@@ -29,7 +29,7 @@ In a UCI order each page is a ticket. The entry code is the `Sigillo Fiscale`: t
 ## Sharing a card
 
 - **Download image**: a PNG of 900 by 440 pixels.
-- **Share**: the share sheet of the phone, where the browser supports sharing files; the button stays hidden elsewhere.
+- **Share**: the share sheet of the phone, where the browser supports sharing files; elsewhere Download image is in its place.
 - **Send**: the card goes to every main destination, after a confirmation that names the services, because the card carries the entry code. The text that comes before it is in the language of the messages. The button is there only with a destination.
 
 There is no public link to a card.

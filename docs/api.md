@@ -178,6 +178,10 @@ Protected like the rest of the UI. Every `POST` answers `303`; a hunt that is no
 | `POST /hunts/<id>/mute` | Stops the alerts for 24 hours; the rounds go on |
 | `POST /hunts/<id>/resume` | Ends the pause and the mute. A paused hunt with its fixed dates over goes to `/edit?restore=dates` instead |
 
+### `GET /log`
+
+The events of the hunts, newest first, 50 per page, split by day. `hunt` keeps one hunt, `kind` one kind of event, `page` is the page. Without `kind` the rounds are left out: `kind=round` shows them. Protected like the rest of the UI.
+
 ### Cinemas and films
 
 Protected like the rest of the UI.
@@ -198,7 +202,7 @@ Protected like the rest of the UI. How they work is in [tickets.md](tickets.md).
 
 | Route | What it does |
 |---|---|
-| `GET /tickets` | The saved tickets with their cards, and the upload form |
+| `GET /tickets` | The saved tickets with their cards, then the upload form; the form comes first when there are no tickets |
 | `POST /tickets/read` | Reads the PDF in the `pdf` field (multipart, up to 10 MB: it is the only route with this limit, the others stop at 1 MiB) and answers with the fields to check; nothing is saved |
 | `GET /tickets/new` | The same fields, empty |
 | `POST /tickets` | Saves the tickets of the form, up to 20; a ticket with an entry code already saved is skipped |
