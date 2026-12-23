@@ -30,6 +30,7 @@
 }
 
 :root {
+  --nav-height: calc(4rem + env(safe-area-inset-bottom));
   --background: #faf7f2;
   --surface: #ffffff;
   --surface-2: #f2ede5;
@@ -39,13 +40,13 @@
   --primary: #b91c1c;
   --primary-hover: #991b1b;
   --primary-foreground: #fff7ed;
-  --gold: #a77c08;
+  --gold: #805d00;
   --gold-soft: #fbefc7;
   --success: #1f7a45;
   --success-soft: #dcf3e5;
   --danger: #b91c1c;
   --danger-soft: #fde4e1;
-  --ring: #d4a017;
+  --ring: #1c1917;
   --chart-1: #2563eb;
   --chart-2: #a77c08;
   --chart-grid: #e3dcd2;
@@ -67,7 +68,7 @@
   --success-soft: #16301f;
   --danger: #ef6b5b;
   --danger-soft: #3a1a17;
-  --ring: #f5c518;
+  --ring: #f4efe6;
   --chart-1: #5b8def;
   --chart-2: #b38a0a;
   --chart-grid: #34303a;
@@ -112,6 +113,8 @@ body {
   background: var(--background);
   color: var(--foreground);
   font-family: var(--font-sans);
+  padding-right: env(safe-area-inset-right);
+  padding-left: env(safe-area-inset-left);
 }
 
 .chart-line-1 {
@@ -154,6 +157,10 @@ body {
   display: block;
 }
 
+html:not(.js) [data-needs-js] {
+  display: none;
+}
+
 [data-armed="true"] {
   background: var(--danger);
   color: var(--primary-foreground);
@@ -161,6 +168,12 @@ body {
 
 [data-busy="true"] .busy-icon {
   animation: spin 1s linear infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition-duration: 0s;
+  }
 }
 
 @keyframes spin {

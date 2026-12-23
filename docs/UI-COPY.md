@@ -8,7 +8,7 @@ for the web UI, the `messages` section for the messages. The guards are `tests/c
 ## Languages
 
 - The web UI follows the browser language (`Accept-Language`): Italian if it asks for it, English
-  otherwise. The selector in the footer (Automatic, English, Italiano) fixes it in a cookie.
+  otherwise. The Language choice in Settings, Appearance (Automatic, English, Italiano) fixes it in a cookie.
 - The pages take texts and formats from `src/web/i18n.ts` (`copy`, `localized`, `formatDay`…), which
   chooses them for the current request. Outside a function a page prepares them with
   `localized((all) => all.ui.…)`, it does not read them.

@@ -12,7 +12,7 @@ const EVENTS_SHOWN = 500;
 const KIND_TONES: Record<string, Tone> = {
   newShowing: "success",
   seatsFreed: "gold",
-  lastSeats: "gold",
+  lastSeats: "neutral",
   cancelled: "danger",
   moved: "neutral",
   error: "danger",
@@ -65,10 +65,10 @@ export function registerLogRoutes(app: Hono<AppEnv>, deps: AppDeps): void {
     const kinds = [...new Set([...Object.keys(ui.kinds), ...all.map((entry) => entry.kind)])];
     return renderPage(c, deps, {
       title: ui.title,
-      section: "log",
+      section: "hunts",
       body: (
         <>
-          <PageHeader title={ui.title} description={ui.description} />
+          <PageHeader title={ui.title} description={ui.description} back={{ href: names.has(huntFilter) ? `/hunts/${huntFilter}` : "/", label: copy.ui.common.actions.back }} />
           <Card class="mb-4">
             <form method="get" action="/log" class="grid min-w-0 items-end gap-3 sm:grid-cols-3">
               <Select name="hunt" label={ui.filters.hunt} value={huntFilter} options={[["", ui.filters.all], ...hunts.map((hunt): [string, string] => [hunt.id, hunt.name])]} />

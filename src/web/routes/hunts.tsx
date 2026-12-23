@@ -9,7 +9,7 @@ import { absoluteSummary, bodyText, noErrors, splitErrors, type FieldErrors } fr
 import { ErrorList, HuntFormBody, huntFieldOf, huntOfValues, preferListed, valuesOfBody, valuesOfHunt, valuesOfQuery, type HuntValues } from "../parts/hunt-form.js";
 import { StatusCards } from "../parts/hunt-status.js";
 import { listedMovies, MAX_MOVIE_THEATRES } from "../parts/movies.js";
-import { backHref, fromOf, withFrom } from "../parts/navigation.js";
+import { backHref, fromOf, withFrom, withQuery } from "../parts/navigation.js";
 import { copy, localized } from "../i18n.js";
 
 type PageContext = Parameters<typeof renderPage>[0];
@@ -55,12 +55,13 @@ export function registerHuntsRoutes(app: Hono<AppEnv>, deps: AppDeps): void {
           <PageHeader
             title={title}
             description={hunt ? ui.descriptionEdit : ui.descriptionNew}
-            actions={<LinkButton href={backHref(c, "/")} label={common.actions.back} icon="arrowLeft" variant="outline" />}
+            back={{ href: backHref(c, "/"), label: common.actions.back }}
+            actions={hunt ? <LinkButton href={withQuery("/log", { hunt: hunt.id })} label={copy.ui.log.title} icon="scrollText" variant="outline" /> : null}
           />
           <ErrorList errors={page.errors.general} />
           {hunt && c.req.query("sent") === "ok" ? <Notice tone="success">{ui.sent.ok}</Notice> : null}
           {hunt && c.req.query("sent") === "fail" ? <Notice tone="danger">{ui.sent.fail}</Notice> : null}
-          {restore ? <Notice tone="gold">{ui.restoreDates}</Notice> : null}
+          {restore ? <Notice>{ui.restoreDates}</Notice> : null}
           {hunt !== null && hunt.archivedAt !== null && !restore ? (
             <Notice tone="muted">
               {tickets.afterBought} <TextLink href="/tickets">{tickets.afterBoughtLink}</TextLink>

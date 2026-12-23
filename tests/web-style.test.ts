@@ -11,9 +11,9 @@ const pages = ["", "parts", "routes"].flatMap((folder) =>
 );
 
 const SHARED_STYLES: Array<[string, RegExp]> = [
-  ["text link", /text-primary hover:underline/],
+  ["text link", /decoration-muted/],
   ["rows of a list", /divide-y/],
-  ["tile that is a link", /hover:border-primary/],
+  ["tile that is a link", /hover:border-muted/],
   ["title in the display font", /font-display/],
   ["filter form", /mb-6 flex flex-wrap items-end/],
   ["bordered tile", /rounded-xl border border-border bg-surface/],

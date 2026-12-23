@@ -215,7 +215,7 @@ describe("back links", () => {
     expect(backOf(await page(instance, `${showing}?hunt=${hunt}`))).toBe(`/hunts/${hunt}#showings`);
     expect(backOf(await page(instance, `${showing}?hunt=${hunt}&from=${encodeURIComponent("/log?kind=newShowing&hunt=x")}`))).toBe("/log?kind=newShowing&amp;hunt=x");
     expect(backOf(await page(instance, `${showing}?movie=dune-parte-tre&theatre=uci-cinemas-verona`))).toBe("/theatres/uci-cinemas-verona/movies/dune-parte-tre?day=2026-12-15");
-    expect(backOf(await page(instance, `${showing}?hunt=nothere1`))).toBeUndefined();
+    expect(backOf(await page(instance, `${showing}?hunt=nothere1`))).toBe("/theatres");
   });
 
   it("ignores an origin outside the app", async () => {

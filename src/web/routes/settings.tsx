@@ -1,9 +1,10 @@
 import type { Hono } from "hono";
 import { issueLines, type Destinations } from "../../config.js";
-import { isLocale, LOCALE_NAMES, LOCALES } from "../../i18n/index.js";
+import { isLocale, LOCALE_NAMES, LOCALES, type Locale } from "../../i18n/index.js";
 import type { Config, Settings } from "../../model.js";
 import { pageContext, renderPage, type AppDeps, type AppEnv } from "../app.js";
-import { Button, Card, cx, Field, FilePicker, inputClass, LinkButton, Notice, PageHeader, textareaClass, textLinkClass, type Tone } from "../components.js";
+import { Button, Card, cx, Field, FilePicker, Icon, inputClass, LinkButton, Notice, PageHeader, segmentClass, Segments, textareaClass, textLinkClass, type Tone } from "../components.js";
+import type { IconName } from "../icon-set.js";
 import { copy, localized } from "../i18n.js";
 import { changedDestinations, destinationChangeOf, DestinationFields, NO_CHANGE, type DestinationChange } from "../parts/destinations.js";
 import {
@@ -177,6 +178,41 @@ function settingsFieldOf(rest: string): string | null {
   return SETTINGS_FIELDS[head] ?? null;
 }
 
+const THEMES: Array<{ choice: "light" | "dark" | "system"; icon: IconName }> = [
+  { choice: "light", icon: "sun" },
+  { choice: "dark", icon: "moon" },
+  { choice: "system", icon: "monitor" },
+];
+
+function AppearanceCard(props: { languageChoice: Locale | "auto" }) {
+  const common = copy.ui.common;
+  return (
+    <Card id="appearance" title={ui.sections.appearance}>
+      <div class="flex flex-wrap gap-x-10 gap-y-4">
+        <div data-needs-js>
+          <Segments label={common.theme.label}>
+            {THEMES.map((theme) => (
+              <button type="button" data-theme-choice={theme.choice} class={segmentClass}>
+                <Icon name={theme.icon} />
+                {common.theme[theme.choice]}
+              </button>
+            ))}
+          </Segments>
+        </div>
+        <form method="post" action="/language">
+          <Segments label={common.language.label}>
+            {(["auto", ...LOCALES] as const).map((choice) => (
+              <button name="language" value={choice} aria-pressed={choice === props.languageChoice ? "true" : "false"} class={segmentClass}>
+                {choice === "auto" ? common.language.auto : LOCALE_NAMES[choice]}
+              </button>
+            ))}
+          </Segments>
+        </form>
+      </div>
+    </Card>
+  );
+}
+
 function SettingsPage(props: {
   values: SettingsValues;
   errors: FieldErrors;
@@ -184,6 +220,7 @@ function SettingsPage(props: {
   hasPassword: boolean;
   walletEmail: string | null;
   zoneKept: string | undefined;
+  languageChoice: Locale | "auto";
   notice: PageNotice | null;
 }) {
   const { values } = props;
@@ -321,6 +358,7 @@ function SettingsPage(props: {
           </div>
         </form>
         <form id="settings-test" method="post" action="/settings/test" />
+        <AppearanceCard languageChoice={props.languageChoice} />
         <Card title={ui.sections.backup}>
           <div class="mb-4 flex flex-wrap gap-2">
             <LinkButton href="/settings/export?credentials=0" label={ui.actions.exportWithout} icon="download" variant="outline" />
@@ -375,6 +413,7 @@ export function registerSettingsRoutes(app: Hono<AppEnv>, deps: AppDeps): void {
           hasPassword={hasPassword}
           walletEmail={config.settings.wallet?.clientEmail ?? null}
           zoneKept={zone ? ui.fields.zoneKept(zone.rows, zone.seats) : undefined}
+          languageChoice={pageContext(c, deps).languageChoice}
           notice={options.notice ?? null}
         />
         <script src="/assets/home-picker.js" defer nonce={pageContext(c, deps).nonce}></script>

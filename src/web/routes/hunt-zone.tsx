@@ -5,7 +5,7 @@ import { renderHallSvg } from "../../hall-svg.js";
 import { HALL_KEY, SHOWING_KEY } from "../../keys.js";
 import type { Config, Hunt } from "../../model.js";
 import { pageContext, renderPage, type AppDeps, type AppEnv } from "../app.js";
-import { Button, Card, LinkButton, Notice, PageHeader } from "../components.js";
+import { Button, Card, Notice, PageHeader } from "../components.js";
 import { bodyText, FormGrid, noErrors, nullableNumber, splitErrors, splitList, TextField, Wide, type FieldErrors } from "../parts/forms.js";
 import { ErrorList } from "../parts/hunt-form.js";
 import { movieTitleFor } from "../parts/titles.js";
@@ -67,7 +67,7 @@ export function registerHuntZoneRoutes(app: Hono<AppEnv>, deps: AppDeps): void {
       <PageHeader
         title={ui.titleZone}
         description={ui.descriptionZone}
-        actions={<LinkButton href={`/hunts/${hunt.id}`} label={common.actions.back} icon="arrowLeft" variant="outline" />}
+        back={{ href: `/hunts/${hunt.id}`, label: common.actions.back }}
       />
     );
     let view;

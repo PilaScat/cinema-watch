@@ -6,7 +6,6 @@ import { RoundActions } from "./hunt-actions.js";
 const ui = localized((all) => all.ui.hunts);
 const common = localized((all) => all.ui.common);
 
-
 export function StatusCards(props: { hunt: Hunt; state: HuntState | undefined; theatreNames: Record<string, string>; now: number }) {
   const { hunt } = props;
   const showings = Object.values(props.state?.showings ?? {}).sort((a, b) => a.startsAt.localeCompare(b.startsAt));

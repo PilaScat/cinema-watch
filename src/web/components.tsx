@@ -26,8 +26,11 @@ export function Icon(props: { name: IconName; class?: string }) {
 
 export const displayClass = "font-display text-2xl tracking-wide";
 export const tileClass = "rounded-xl border border-border bg-surface";
-export const linkTileClass = `${tileClass} hover:border-primary`;
-export const textLinkClass = "font-semibold text-primary hover:underline";
+export const linkTileClass = `${tileClass} hover:border-muted`;
+export const textLinkClass = "font-semibold underline decoration-muted underline-offset-4 hover:decoration-foreground";
+export const selectedClass = "border-foreground bg-foreground text-background";
+const plainSummaryClass = "list-none [&::-webkit-details-marker]:hidden";
+const focusClass = "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring";
 
 export function SectionTitle(props: { children: Child }) {
   return <h2 class={cx("mb-3 text-muted", displayClass)}>{props.children}</h2>;
@@ -53,14 +56,22 @@ export function FilterForm(props: { action: string; children: Child }) {
   );
 }
 
-export function PageHeader(props: { title: string; description?: string; actions?: Child }) {
+export function PageHeader(props: { title: string; description?: string; actions?: Child; back?: { href: string; label: string } }) {
   return (
-    <div class="mb-6 flex flex-wrap items-end justify-between gap-3">
-      <div class="min-w-0">
-        <h1 class="font-display text-4xl tracking-wide sm:text-5xl">{props.title}</h1>
-        {props.description ? <p class="mt-1 text-muted">{props.description}</p> : null}
+    <div class="mb-6">
+      {props.back ? (
+        <a href={props.back.href} class={cx("mb-2 -ml-1 inline-flex items-center gap-1.5 rounded-md px-1 py-1 text-sm font-semibold text-muted hover:text-foreground", focusClass)}>
+          <Icon name="arrowLeft" />
+          {props.back.label}
+        </a>
+      ) : null}
+      <div class="flex flex-wrap items-end justify-between gap-3">
+        <div class="min-w-0">
+          <h1 class="font-display text-4xl tracking-wide sm:text-5xl">{props.title}</h1>
+          {props.description ? <p class="mt-1 text-muted">{props.description}</p> : null}
+        </div>
+        {props.actions ? <div class="relative flex flex-wrap items-center gap-2">{props.actions}</div> : null}
       </div>
-      {props.actions ? <div class="flex flex-wrap items-center gap-2">{props.actions}</div> : null}
     </div>
   );
 }
@@ -71,7 +82,7 @@ export function Card(props: { title?: string; actions?: Child; children?: Child;
       {props.title || props.actions ? (
         <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
           {props.title ? <h2 class={displayClass}>{props.title}</h2> : <span />}
-          {props.actions ? <div class="flex flex-wrap items-center gap-2">{props.actions}</div> : null}
+          {props.actions ? <div class="relative flex flex-wrap items-center gap-2">{props.actions}</div> : null}
         </div>
       ) : null}
       {props.children}
@@ -98,8 +109,8 @@ const sizes: Record<Size, string> = {
 
 export function buttonClass(variant: Variant = "secondary", size: Size = "md"): string {
   return cx(
-    "inline-flex items-center justify-center gap-2 rounded-lg font-semibold transition-colors",
-    "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring disabled:opacity-60",
+    "inline-flex items-center justify-center gap-2 rounded-lg font-semibold transition-colors disabled:opacity-60",
+    focusClass,
     variants[variant],
     sizes[size],
   );
@@ -164,8 +175,8 @@ export function PreviewButton(props: { url: string; label: string; title: string
       aria-expanded="false"
       title={props.title}
       class={cx(
-        "inline-flex items-center gap-1 rounded-md underline decoration-dotted underline-offset-4 hover:text-primary",
-        "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring",
+        "inline-flex items-center gap-1 rounded-md underline decoration-dotted underline-offset-4 hover:decoration-solid",
+        focusClass,
         props.class,
       )}
     >
@@ -209,7 +220,6 @@ const controlClass = "w-full rounded-lg border border-border bg-background px-3 
 
 export const inputClass = `h-10 ${controlClass}`;
 export const textareaClass = `py-2 ${controlClass}`;
-export const smallSelectClass = "h-8 rounded-lg border border-border bg-background px-2 text-foreground focus-visible:outline-2 focus-visible:outline-ring";
 
 export function FilePicker(props: { id: string; name: string; accept: string; choose: string; none: string; required?: boolean }) {
   return (
@@ -245,7 +255,7 @@ export function Field(props: { label: string; for: string; hint?: string; error?
 export function Stat(props: { label: string; value?: string | number; tone?: "gold"; class?: string; children?: Child }) {
   return (
     <div class={cx(tileClass, "px-4 py-3", props.class)}>
-      <dt class="text-xs font-semibold uppercase tracking-wide text-muted">{props.label}</dt>
+      <dt class="text-sm font-semibold text-muted">{props.label}</dt>
       {props.value === undefined ? null : <dd class={cx("font-display text-4xl leading-tight tracking-wide", props.tone === "gold" && "text-gold")}>{props.value}</dd>}
       {props.children ? <dd class="mt-1.5 flex flex-wrap gap-1.5">{props.children}</dd> : null}
     </div>
@@ -275,9 +285,73 @@ export function Empty(props: { text: string; hint?: Child }) {
 
 export function Notice(props: { tone?: Tone; children: Child }) {
   return (
-    <div class={cx("mb-4 flex items-center gap-2 rounded-lg px-3 py-2 text-sm", tones[props.tone ?? "gold"])}>
+    <div class={cx("mb-4 flex items-center gap-2 rounded-lg px-3 py-2 text-sm", tones[props.tone ?? "neutral"])}>
       <Icon name="circleAlert" />
       <div>{props.children}</div>
+    </div>
+  );
+}
+
+export function MoreMenu(props: { label: string; icon?: IconName; size?: Size; children: Child }) {
+  return (
+    <details data-menu class="sm:relative">
+      <summary class={cx(buttonClass("outline", props.size), "cursor-pointer", plainSummaryClass)}>
+        <Icon name={props.icon ?? "ellipsis"} />
+        <span>{props.label}</span>
+      </summary>
+      <div class="absolute top-full left-0 z-20 mt-1 flex min-w-60 flex-col rounded-xl border border-border bg-surface p-1 shadow-lg sm:right-0 sm:left-auto [&_a]:w-full [&_a]:justify-start [&_button]:w-full [&_button]:justify-start [&_form]:w-full">
+        {props.children}
+      </div>
+    </details>
+  );
+}
+
+export function SaveBar(props: { children: Child }) {
+  return (
+    <div class="sticky bottom-(--nav-height) z-10 -mx-4 flex flex-wrap items-center gap-3 border-t border-border bg-background px-4 py-3 sm:bottom-0 sm:mx-0 sm:px-0">
+      {props.children}
+    </div>
+  );
+}
+
+export function Pill(props: { type: "checkbox" | "radio"; name: string; value: string; label: string; checked: boolean }) {
+  return (
+    <label class="inline-flex h-9 cursor-pointer items-center rounded-full border border-border bg-background px-4 text-sm font-semibold text-muted transition-colors hover:text-foreground has-checked:border-foreground has-checked:bg-foreground has-checked:text-background has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ring">
+      <input type={props.type} name={props.name} value={props.value} checked={props.checked} class="sr-only" />
+      {props.label}
+    </label>
+  );
+}
+
+export function Pills(props: { children: Child }) {
+  return <div class="flex flex-wrap gap-2">{props.children}</div>;
+}
+
+export function Disclosure(props: { title: string; value?: string | undefined; open?: boolean; children: Child }) {
+  return (
+    <details open={props.open} class="group border-t border-border">
+      <summary class={cx("flex min-h-12 cursor-pointer items-center gap-3 rounded-md py-2 text-sm", plainSummaryClass, focusClass)}>
+        <span class="font-semibold">{props.title}</span>
+        <span class="ml-auto min-w-0 truncate text-muted">{props.value}</span>
+        <Icon name="chevronDown" class="text-muted transition-transform group-open:rotate-180" />
+      </summary>
+      <div class="pt-1 pb-5">{props.children}</div>
+    </details>
+  );
+}
+
+export const segmentClass = cx(
+  "inline-flex items-center gap-2 rounded px-3 text-sm font-semibold text-muted transition-colors hover:text-foreground aria-pressed:bg-surface-2 aria-pressed:text-foreground",
+  focusClass,
+);
+
+export function Segments(props: { label: string; children: Child }) {
+  return (
+    <div class="flex flex-col gap-1.5">
+      <span class="text-sm font-semibold">{props.label}</span>
+      <div class="flex h-10 w-fit rounded-lg border border-border p-1" role="group" aria-label={props.label}>
+        {props.children}
+      </div>
     </div>
   );
 }

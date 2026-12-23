@@ -1,17 +1,18 @@
 import type { Child } from "hono/jsx";
 import { raw } from "hono/html";
-import { Badge, cx, displayClass, Icon, smallSelectClass } from "./components.js";
+import { Badge, cx, displayClass, Icon } from "./components.js";
 import type { IconName } from "./icon-set.js";
 import { isNewerVersion } from "./version.js";
-import { LOCALE_NAMES, LOCALES, type Locale } from "../i18n/index.js";
+import type { Locale } from "../i18n/index.js";
 import { copy, currentLocale } from "./i18n.js";
 
-export type Section = "hunts" | "theatres" | "search" | "tickets" | "log" | "settings" | "none";
+export type Section = "hunts" | "theatres" | "tickets" | "settings" | "none";
 
 export interface PageContext {
   nonce: string;
   version: string;
   latestVersion: string | null;
+  signedOut: boolean;
   canLogout?: boolean;
   languageChoice: Locale | "auto";
 }
@@ -19,30 +20,23 @@ export interface PageContext {
 const THEME_BOOT =
   "(function(){var t='system';try{t=localStorage.getItem('cinema-watch-theme')||'system'}catch(e){}" +
   "var d=t==='dark'||(t==='system'&&matchMedia('(prefers-color-scheme: dark)').matches);" +
-  "document.documentElement.classList.toggle('dark',d)})();";
+  "var c=document.documentElement.classList;c.add('js');c.toggle('dark',d)})();";
 
 const nav: Array<{ section: Exclude<Section, "none">; href: string; icon: IconName }> = [
   { section: "hunts", href: "/", icon: "ticket" },
   { section: "theatres", href: "/theatres", icon: "film" },
-  { section: "search", href: "/search", icon: "search" },
   { section: "tickets", href: "/tickets", icon: "qrCode" },
-  { section: "log", href: "/log", icon: "scrollText" },
   { section: "settings", href: "/settings", icon: "settings" },
-];
-
-const themes: Array<{ choice: "light" | "dark" | "system"; icon: IconName }> = [
-  { choice: "light", icon: "sun" },
-  { choice: "dark", icon: "moon" },
-  { choice: "system", icon: "monitor" },
 ];
 
 export function Layout(props: { title: string; section: Section; context: PageContext; children: Child }) {
   const ui = copy.ui.common;
+  const menu = !props.context.signedOut;
   return (
     <html lang={currentLocale()}>
       <head>
         <meta charset="utf-8" />
-        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
         <meta name="color-scheme" content="light dark" />
         <title>{`${props.title} · ${ui.appName}`}</title>
         <script nonce={props.context.nonce}>{raw(THEME_BOOT)}</script>
@@ -54,41 +48,33 @@ export function Layout(props: { title: string; section: Section; context: PageCo
         <meta name="theme-color" content="#121014" />
         <script src="/assets/app.js" defer nonce={props.context.nonce}></script>
       </head>
-      <body class="min-h-screen antialiased">
+      <body class={cx("min-h-screen antialiased", menu && "pb-(--nav-height) sm:pb-0")}>
         <header class="border-b border-border bg-surface">
-          <div class="mx-auto flex max-w-6xl flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
+          <div class="mx-auto flex max-w-6xl items-center gap-4 px-4 py-3">
             <a href="/" class="flex items-center gap-2">
               <img src="/assets/logo.svg" alt="" width="32" height="32" class="size-8" />
               <span class={displayClass}>{ui.appName}</span>
             </a>
-            <nav aria-label={ui.nav.label} class="order-3 -mx-1 flex w-full gap-1 overflow-x-auto [scrollbar-width:none] sm:order-none sm:w-auto sm:flex-1">
-              {nav.map((item) => (
-                <a
-                  href={item.href}
-                  aria-current={props.section === item.section ? "page" : undefined}
-                  class={cx(
-                    "flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-sm font-semibold",
-                    props.section === item.section ? "bg-surface-2 text-foreground" : "text-muted hover:text-foreground",
-                  )}
-                >
-                  <Icon name={item.icon} />
-                  {ui.nav[item.section]}
-                </a>
-              ))}
-            </nav>
-            <div class="ml-auto flex rounded-lg border border-border p-0.5" role="group" aria-label={ui.theme.label}>
-              {themes.map((theme) => (
-                <button
-                  type="button"
-                  data-theme-choice={theme.choice}
-                  title={ui.theme[theme.choice]}
-                  aria-label={ui.theme[theme.choice]}
-                  class="rounded-md p-1.5 text-muted hover:text-foreground aria-pressed:bg-primary aria-pressed:text-primary-foreground"
-                >
-                  <Icon name={theme.icon} />
-                </button>
-              ))}
-            </div>
+            {menu ? (
+              <nav
+                aria-label={ui.nav.label}
+                class="fixed inset-x-0 bottom-0 z-30 grid h-(--nav-height) grid-cols-4 border-t border-border bg-surface px-1 pt-1 pb-[calc(0.25rem+env(safe-area-inset-bottom))] sm:static sm:flex sm:h-auto sm:gap-1 sm:border-0 sm:p-0"
+              >
+                {nav.map((item) => (
+                  <a
+                    href={item.href}
+                    aria-current={props.section === item.section ? "page" : undefined}
+                    class={cx(
+                      "flex min-w-0 flex-col items-center justify-center gap-1 rounded-lg text-xs font-semibold focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring sm:flex-row sm:gap-2 sm:px-3 sm:py-2 sm:text-sm",
+                      props.section === item.section ? "bg-surface-2 text-foreground" : "text-muted hover:text-foreground",
+                    )}
+                  >
+                    <Icon name={item.icon} class="max-sm:size-5" />
+                    {ui.nav[item.section]}
+                  </a>
+                ))}
+              </nav>
+            ) : null}
           </div>
         </header>
         <main class="mx-auto max-w-6xl px-4 py-6 sm:py-8">{props.children}</main>
@@ -97,27 +83,11 @@ export function Layout(props: { title: string; section: Section; context: PageCo
             <span>{ui.version.current(props.context.version)}</span>
             {isNewerVersion(props.context.latestVersion, props.context.version) && props.context.latestVersion ? (
               <a href="https://github.com/PilaScat/cinema-watch/releases" target="_blank" rel="noopener noreferrer">
-                <Badge tone="gold">{ui.version.update(props.context.latestVersion)}</Badge>
+                <Badge>{ui.version.update(props.context.latestVersion)}</Badge>
               </a>
             ) : null}
-            <form method="post" action="/language" class="ml-auto flex items-center gap-2">
-              <label for="language">{ui.language.label}</label>
-              <select id="language" name="language" class={smallSelectClass}>
-                <option value="auto" selected={props.context.languageChoice === "auto"}>
-                  {ui.language.auto}
-                </option>
-                {LOCALES.map((locale) => (
-                  <option value={locale} selected={props.context.languageChoice === locale}>
-                    {LOCALE_NAMES[locale]}
-                  </option>
-                ))}
-              </select>
-              <button type="submit" class="font-semibold hover:text-foreground">
-                {ui.language.apply}
-              </button>
-            </form>
             {props.context.canLogout ? (
-              <form method="post" action="/logout">
+              <form method="post" action="/logout" class="ml-auto">
                 <button type="submit" class="font-semibold hover:text-foreground">
                   {ui.login.logout}
                 </button>

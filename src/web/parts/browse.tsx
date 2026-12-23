@@ -3,7 +3,7 @@ import { romeMidnightsBetween } from "../../dates.js";
 import type { HistoryPoint } from "../../history.js";
 import { renderTrendSvg } from "../../chart-svg.js";
 import type { SeatAnalysis, Showing, Theatre } from "../../types.js";
-import { ActionForm, Badge, Button, Card, cx, displayClass, Icon, linkTileClass, PreviewButton, PreviewPanel, SectionTitle, tileClass } from "../components.js";
+import { ActionForm, Badge, Button, Card, cx, displayClass, Icon, linkTileClass, PreviewButton, PreviewPanel, SectionTitle, selectedClass, tileClass } from "../components.js";
 import type { FilterChoices } from "./filters.js";
 import { queryString, withQuery, type PageQuery } from "./navigation.js";
 import { copy, formatDayOf, formatDayTime, formatKm } from "../i18n.js";
@@ -20,7 +20,7 @@ function FavouriteToggle(props: { slug: string; favourite: boolean; keep: PageQu
   const { slug, favourite, keep } = props;
   return (
     <ActionForm action={withQuery(`/theatres/${slug}/${favourite ? "unfavourite" : "favourite"}`, keep)} class="shrink-0 pt-3 pr-3">
-      <Button label={favourite ? ui.removeFavourite : ui.addFavourite} icon="star" size="icon" variant="ghost" iconClass={favourite ? "fill-current text-gold" : "text-muted"} />
+      <Button label={favourite ? ui.removeFavourite : ui.addFavourite} icon="star" size="icon" variant="ghost" iconClass={favourite ? "fill-current text-foreground" : "text-muted"} />
     </ActionForm>
   );
 }
@@ -42,7 +42,7 @@ export function TheatreGroup(props: TheatreListing & { region: string; theatres:
               <div class="flex items-start justify-between gap-2">
                 <span class="font-semibold">{theatre.name}</span>
                 <span class="flex shrink-0 gap-1.5">
-                  {theatre.isLuxe ? <Badge tone="gold">{ui.luxe}</Badge> : null}
+                  {theatre.isLuxe ? <Badge>{ui.luxe}</Badge> : null}
                   <Badge tone="muted">{ui.chains[theatre.chain]}</Badge>
                 </span>
               </div>
@@ -96,7 +96,7 @@ export function DayTabs(props: { days: Array<{ day: string; label: string }>; se
           aria-current={item.day === props.selected ? "page" : undefined}
           class={cx(
             "rounded-lg border px-3 py-2 text-sm font-semibold",
-            item.day === props.selected ? "border-primary bg-primary text-primary-foreground" : "border-border bg-surface hover:bg-surface-2",
+            item.day === props.selected ? selectedClass : "border-border bg-surface hover:bg-surface-2",
           )}
         >
           {item.label}
@@ -116,7 +116,7 @@ function FilterLinks(props: { label: string; all: string; options: string[]; sel
           aria-current={option === props.selected ? "true" : undefined}
           class={cx(
             "rounded-full border px-3 py-1 text-xs font-semibold",
-            option === props.selected ? "border-primary bg-primary text-primary-foreground" : "border-border bg-surface text-muted hover:bg-surface-2",
+            option === props.selected ? selectedClass : "border-border bg-surface text-muted hover:bg-surface-2",
           )}
         >
           {option ?? props.all}

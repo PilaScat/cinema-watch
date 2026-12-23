@@ -10,7 +10,7 @@ import { parseUciTickets } from "../../tickets/uci.js";
 import { normalizeTitle } from "../../uci.js";
 import { WALLET_HOSTS, WalletError, walletSaveUrl } from "../../tickets/wallet.js";
 import { pageContext, renderPage, type AppDeps, type AppEnv } from "../app.js";
-import { ActionForm, Button, buttonClass, Card, cx, displayClass, Empty, FilePicker, Icon, inputClass, LinkButton, Notice, PageHeader, TextLink, type Tone } from "../components.js";
+import { ActionForm, Button, buttonClass, Card, cx, displayClass, Empty, FilePicker, Icon, inputClass, Notice, PageHeader, TextLink, type Tone } from "../components.js";
 import { copy, currentLocale, formatDayOf, localized } from "../i18n.js";
 import { bodyValues, FormGrid, type FormBody } from "../parts/forms.js";
 
@@ -86,7 +86,7 @@ function DraftFields(props: { values: DraftValues; index: number }) {
 function ReviewPage(props: { drafts: DraftValues[]; notice: PageNotice | null }) {
   return (
     <>
-      <PageHeader title={ui.review.title} description={ui.review.description} actions={<LinkButton href="/tickets" label={ui.review.cancel} icon="arrowLeft" variant="outline" />} />
+      <PageHeader title={ui.review.title} description={ui.review.description} back={{ href: "/tickets", label: copy.ui.common.actions.back }} />
       {props.notice ? <Notice tone={props.notice.tone}>{props.notice.text}</Notice> : null}
       <form method="post" action="/tickets" class="flex flex-col gap-4">
         {props.drafts.map((values, index) => (
@@ -245,7 +245,7 @@ export function registerTicketsRoutes(app: Hono<AppEnv>, deps: AppDeps): void {
     if (!(file instanceof File)) return review(c, [EMPTY_DRAFT], { tone: "danger", text: ui.notices.notPdf }, 400);
     try {
       const drafts = parseUciTickets(pdfTextStreams(new Uint8Array(await file.arrayBuffer()))).slice(0, MAX_DRAFTS);
-      if (drafts.length === 0) return review(c, [EMPTY_DRAFT], { tone: "gold", text: ui.notices.nothingRead });
+      if (drafts.length === 0) return review(c, [EMPTY_DRAFT], { tone: "neutral", text: ui.notices.nothingRead });
       return review(c, drafts.map(valuesOf), null);
     } catch (error) {
       if (!(error instanceof PdfError)) throw error;

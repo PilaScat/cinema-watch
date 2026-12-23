@@ -1,7 +1,7 @@
 import type { Hono } from "hono";
 import type { Hunt, HuntState } from "../../model.js";
 import { backTo, renderPage, type AppDeps, type AppEnv } from "../app.js";
-import { ActionForm, Badge, Button, Card, cx, displayClass, Empty, LinkButton, Notice, PageHeader, type Tone } from "../components.js";
+import { ActionForm, Badge, Button, Card, cx, displayClass, Empty, LinkButton, Notice, PageHeader, TextLink, type Tone } from "../components.js";
 import { RoundActions } from "../parts/hunt-actions.js";
 import { windowEnded } from "../../watcher-rules.js";
 import { copy, formatDay, formatTime } from "../i18n.js";
@@ -17,7 +17,7 @@ function stateBadge(hunt: Hunt, state: HuntState | undefined, now: number): { to
   const ui = copy.ui.common.states;
   if (hunt.archivedAt !== null) return { tone: "muted", text: ui.archived };
   if (!hunt.enabled) return { tone: "muted", text: ui.paused };
-  if (state?.mutedUntil && state.mutedUntil > now) return { tone: "gold", text: ui.muted(formatTime(state.mutedUntil)) };
+  if (state?.mutedUntil && state.mutedUntil > now) return { tone: "neutral", text: ui.muted(formatTime(state.mutedUntil)) };
   if (state?.lastRun && !state.lastRun.ok) return { tone: "danger", text: ui.failed };
   return { tone: "success", text: ui.active };
 }
@@ -36,7 +36,7 @@ function HuntCard(props: { hunt: Hunt; state: HuntState | undefined; theatres: R
       <div class="flex flex-wrap items-start justify-between gap-3">
         <div class="min-w-0">
           <div class="flex flex-wrap items-center gap-2">
-            <a href={`/hunts/${hunt.id}`} class={cx(displayClass, "hover:text-primary")}>
+            <a href={`/hunts/${hunt.id}`} class={cx(displayClass, "hover:underline")}>
               {hunt.name}
             </a>
             <Badge tone={badge.tone}>{badge.text}</Badge>
@@ -65,7 +65,7 @@ function HuntCard(props: { hunt: Hunt; state: HuntState | undefined; theatres: R
       </div>
       {pending > 0 ? (
         <a href={`/hunts/${hunt.id}`} class="mt-3 inline-block">
-          <Badge tone="gold">{ui.pendingMovies(pending)}</Badge>
+          <Badge>{ui.pendingMovies(pending)}</Badge>
         </a>
       ) : null}
     </Card>
@@ -98,6 +98,7 @@ export function registerHomeRoutes(app: Hono<AppEnv>, deps: AppDeps): void {
             description={ui.description}
             actions={
               <>
+                <LinkButton href="/log" label={copy.ui.log.title} icon="scrollText" variant="outline" />
                 {current.length > 0 ? (
                   <ActionForm action="/hunts/refresh">
                     <Button label={ui.refreshAll} icon="refreshCw" />
@@ -110,9 +111,7 @@ export function registerHomeRoutes(app: Hono<AppEnv>, deps: AppDeps): void {
           {hasDestination ? null : (
             <Notice>
               {ui.noDestination}{" "}
-              <a href="/settings" class="font-semibold underline">
-                {ui.noDestinationLink}
-              </a>
+              <TextLink href="/settings">{ui.noDestinationLink}</TextLink>
             </Notice>
           )}
           {current.length === 0 ? (

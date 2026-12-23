@@ -19,6 +19,8 @@ afterEach(async () => {
 
 const plain = (text: string): string => text.replaceAll(" ", " ").replaceAll("&nbsp;", " ");
 
+const chosenIn = (html: string): string[] => [...html.matchAll(/<button name="language" value="(\w+)" aria-pressed="true"/g)].map((match) => match[1] ?? "");
+
 async function pageIn(headers: Record<string, string>, path = "/"): Promise<string> {
   const { instance } = await createWebApp(harness, { language: null });
   return (await instance.request(path, { headers })).text();
@@ -39,18 +41,18 @@ describe("language of the page", () => {
   });
 
   it("prefers the chosen language to the one of the browser", async () => {
-    const html = await pageIn({ "accept-language": "it", cookie: "language=en" });
+    const html = await pageIn({ "accept-language": "it", cookie: "language=en" }, "/settings");
 
     expect(html).toContain('<html lang="en">');
-    expect(html).toContain('<option value="en" selected="">English</option>');
+    expect(chosenIn(html)).toEqual(["en"]);
   });
 
   it("ignores a language it does not have, in the cookie or in the address", async () => {
-    const cookie = await pageIn({ "accept-language": "it", cookie: "language=fr" });
+    const cookie = await pageIn({ "accept-language": "it", cookie: "language=fr" }, "/settings");
     const query = await pageIn({ "accept-language": "it" }, "/?lng=en");
 
     expect(cookie).toContain('<html lang="it">');
-    expect(cookie).toContain('<option value="auto" selected="">Automatica</option>');
+    expect(chosenIn(cookie)).toEqual(["auto"]);
     expect(query).toContain('<html lang="it">');
   });
 
@@ -89,14 +91,14 @@ describe("language of the page", () => {
 });
 
 describe("choice of the language", () => {
-  it("remembers the chosen language in a cookie that plain http keeps, and goes back to the page", async () => {
+  it("remembers the chosen language in a cookie that plain http keeps, and goes back to the settings", async () => {
     const { instance } = await createWebApp(harness, { language: null });
 
-    const response = await instance.request("/language", post({ language: "it" }, { origin: ORIGIN, referer: `${ORIGIN}/theatres?q=verona` }));
+    const response = await instance.request("/language", post({ language: "it" }, { origin: ORIGIN, referer: `${ORIGIN}/settings/import` }));
     const cookie = response.headers.get("set-cookie") ?? "";
 
     expect(response.status).toBe(303);
-    expect(response.headers.get("location")).toBe("/theatres?q=verona");
+    expect(response.headers.get("location")).toBe("/settings#appearance");
     expect(cookie).toMatch(/^language=it; Max-Age=31536000; Path=\/; HttpOnly; SameSite=Strict$/);
   });
 
@@ -117,16 +119,21 @@ describe("choice of the language", () => {
     }
   });
 
-  it("offers Automatic, English and Italiano on every page, also before signing in", async () => {
+  it("offers Automatic, English and Italiano in the settings, and only to who is signed in", async () => {
     const { instance } = await createWebApp(harness, { language: null, env: { UI_PASSWORD: "segreta-lunga" } });
+    const signedIn = await instance.request("/login", post({ password: "segreta-lunga" }));
+    const cookie = (signedIn.headers.get("set-cookie") ?? "").split(";")[0] ?? "";
 
+    const settings = await (await instance.request("/settings", { headers: { "accept-language": "en", cookie } })).text();
     const login = await (await instance.request("/login", { headers: { "accept-language": "en" } })).text();
-    const changed = await instance.request("/language", post({ language: "it" }));
+    const refused = await instance.request("/language", post({ language: "it" }));
 
-    expect(login).toContain('<form method="post" action="/language"');
-    expect([...login.matchAll(/<option value="(auto|en|it)"/g)].map((match) => match[1])).toEqual(["auto", "en", "it"]);
-    expect(login).toContain('<option value="auto" selected="">Automatic</option>');
-    expect(changed.headers.get("set-cookie")).toContain("language=it");
+    expect(settings).toContain('<form method="post" action="/language"');
+    expect([...settings.matchAll(/<button name="language" value="(\w+)"/g)].map((match) => match[1])).toEqual(["auto", "en", "it"]);
+    expect(chosenIn(settings)).toEqual(["auto"]);
+    expect(login).toContain("Sign in");
+    expect(login).not.toContain('action="/language"');
+    expect(refused.headers.get("location")).toBe("/login");
   });
 
   it("refuses a change of language asked by another site", async () => {

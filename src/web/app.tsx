@@ -53,7 +53,7 @@ const LANGUAGE_COOKIE = "language";
 const LANGUAGE_DAYS = 365;
 const DAY_MS = 24 * 60 * 60_000;
 const ANY_HOST_PATHS = [/^\/health$/];
-const OPEN_PATHS = [/^\/health$/, /^\/api\/status$/, /^\/assets\//, /^\/manifest\.webmanifest$/, /^\/login$/, /^\/language$/];
+const OPEN_PATHS = [/^\/health$/, /^\/api\/status$/, /^\/assets\//, /^\/manifest\.webmanifest$/, /^\/login$/];
 const ASSET_NAME = /^[A-Za-z0-9-]+\.(png|svg|ttf|css|js)$/;
 const CONTENT_TYPES: Record<string, string> = {
   png: "image/png",
@@ -71,6 +71,7 @@ export function pageContext(c: Context<AppEnv>, deps: AppDeps): PageContext {
     nonce: c.get("secureHeadersNonce") ?? "",
     version: deps.version,
     latestVersion: deps.watcher.state().latestVersion,
+    signedOut: (deps.env.UI_PASSWORD?.trim() ?? "") !== "" && c.get("signedIn") !== true,
     canLogout: c.get("signedIn") === true,
     languageChoice: chosenLanguage(c),
   };
@@ -265,7 +266,7 @@ export async function createApp(deps: AppDeps): Promise<Hono<AppEnv>> {
     } else {
       deleteCookie(c, LANGUAGE_COOKIE, { path: "/" });
     }
-    return backTo(c);
+    return c.redirect("/settings#appearance", 303);
   });
   app.post("/logout", (c) => {
     deleteCookie(c, SESSION_COOKIE, { path: "/" });
