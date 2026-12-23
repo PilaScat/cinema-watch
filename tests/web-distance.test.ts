@@ -69,13 +69,13 @@ describe("theatres by distance", () => {
 
 describe("search by distance", () => {
   it("lists the theatres of the chosen film from the nearest, hiding the far ones", async () => {
-    const near = await page("/search?q=dune&movie=dune-parte-tre", home(60));
-    const all = await page("/search?q=dune&movie=dune-parte-tre&all=1", home(60));
+    const near = await page("/theatres?q=dune&movie=dune-parte-tre", home(60));
+    const all = await page("/theatres?q=dune&movie=dune-parte-tre&all=1", home(60));
 
     expect(near).toContain('href="/theatres/uci-cinemas-verona/movies/dune-parte-tre?from=');
     expect(near).toContain("5 km");
     expect(near).not.toContain('href="/theatres/uci-cinemas-arezzo/movies/dune-parte-tre"');
-    expect(near).toMatch(/href="\/search\?q=dune&amp;movie=dune-parte-tre&amp;all=1"/);
+    expect(near).toMatch(/href="\/theatres\?q=dune&amp;movie=dune-parte-tre&amp;all=1"/);
     expect(position(all, "uci-cinemas-verona/movies")).toBeLessThan(position(all, "uci-cinemas-arezzo/movies"));
   });
 });

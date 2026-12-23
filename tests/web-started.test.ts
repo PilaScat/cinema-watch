@@ -34,33 +34,53 @@ function circuitDrops(dropped: (time: string) => boolean): void {
   harness.world.setProgramming(VERONA, DAY, withoutDropped(fixture(`uci/programming-${VERONA}-${DAY}.json`)));
 }
 
-function rows(html: string): Array<{ time: string; started: boolean; link: boolean; map: boolean }> {
+interface Row {
+  time: string;
+  link: boolean;
+  map: boolean;
+}
+
+function rowsOf(html: string): Row[] {
   return html
-    .split("<div data-preview-row")
+    .split(/<li(?=[ >])/)
     .slice(1)
-    .map((row) => ({
-      time: />(\d\d:\d\d)</.exec(row)?.[1] ?? "",
-      started: row.includes(">Iniziato<"),
-      link: row.includes('href="/showings/'),
-      map: row.includes("/preview?"),
-    }));
+    .flatMap((row): Row[] => {
+      const time = /class="font-display[^>]*>(\d\d:\d\d)</.exec(row)?.[1];
+      return time === undefined ? [] : [{ time, link: row.includes('href="/showings/'), map: row.includes("/preview?") }];
+    });
+}
+
+function listed(html: string): { next: Row[]; started: Row[]; label: string; open: boolean } {
+  const [, tag = "", label = "", group = ""] = /<details([^>]*)><summary[^>]*>(Già iniziati \(\d+\))<\/summary>([\s\S]*?)<\/details>/.exec(html) ?? [];
+  return { next: rowsOf(html.replace(group, "")), started: rowsOf(group), label, open: tag.includes("open") };
 }
 
 describe("showings of today already started", () => {
-  it("stay on the page of the film, marked, in the order of the day, after the circuit takes them away", async () => {
+  it("stay on the page of the film, in a closed group after the next ones, once the circuit takes them away", async () => {
     const { instance } = await createWebApp(harness);
     await instance.request(`/theatres/${VERONA}`);
     clockTo("19:30");
     circuitDrops((time) => time < "19:20");
 
-    const list = rows(await (await instance.request(FILM)).text());
+    const { next, started, label, open } = listed(await (await instance.request(FILM)).text());
 
-    expect(list).toHaveLength(18);
-    expect(list.map((row) => row.time)).toEqual(list.map((row) => row.time).sort());
-    expect(list.filter((row) => row.started).map((row) => row.time)).toEqual(["09:40", "10:40", "11:40", "12:20", "13:30", "14:30", "15:30", "16:10", "17:20", "18:20", "19:20"]);
-    expect(list.filter((row) => row.started && !row.link && !row.map)).toHaveLength(10);
-    expect(list.find((row) => row.time === "19:20")).toEqual({ time: "19:20", started: true, link: true, map: true });
-    expect(list.filter((row) => !row.started).every((row) => row.link)).toBe(true);
+    expect(started.map((row) => row.time)).toEqual(["09:40", "10:40", "11:40", "12:20", "13:30", "14:30", "15:30", "16:10", "17:20", "18:20", "19:20"]);
+    expect([label, open]).toEqual(["Già iniziati (11)", false]);
+    expect(started.filter((row) => !row.link && !row.map)).toHaveLength(10);
+    expect(started.at(-1)).toEqual({ time: "19:20", link: true, map: true });
+    expect(next.map((row) => row.time)).toEqual(next.map((row) => row.time).sort());
+    expect(next).toHaveLength(7);
+    expect(next.every((row) => row.link)).toBe(true);
+  });
+
+  it("open on their own when no other showing is left that day", async () => {
+    const { instance } = await createWebApp(harness);
+    await instance.request(`/theatres/${VERONA}`);
+    clockTo("23:55");
+
+    const { next, started, open } = listed(await (await instance.request(`${FILM}?day=${DAY}`)).text());
+
+    expect([next.length, started.length, open]).toEqual([0, 18, true]);
   });
 
   it("do not take the place of the next ones among the 12 with the seats", async () => {
@@ -72,10 +92,10 @@ describe("showings of today already started", () => {
     const some = await (await instance.request(FILM)).text();
     const all = await (await instance.request(`${FILM}?all=1`)).text();
 
-    expect(rows(some).filter((row) => row.started)).toHaveLength(4);
-    expect(rows(some).filter((row) => !row.started)).toHaveLength(12);
-    expect(some).toContain("Mostra tutti (18)");
-    expect(rows(all)).toHaveLength(18);
+    expect(listed(some).started).toHaveLength(4);
+    expect(listed(some).next).toHaveLength(12);
+    expect(some).toContain("Mostra tutti (14)");
+    expect(listed(all).next).toHaveLength(14);
   });
 
   it("do not include one cancelled before its start", async () => {
@@ -87,7 +107,8 @@ describe("showings of today already started", () => {
     clockTo("19:30");
     circuitDrops((time) => time < "19:30");
 
-    const times = rows(await (await instance.request(FILM)).text()).map((row) => row.time);
+    const { next, started } = listed(await (await instance.request(FILM)).text());
+    const times = [...next, ...started].map((row) => row.time);
 
     expect(times).toHaveLength(17);
     expect(times).not.toContain("14:30");

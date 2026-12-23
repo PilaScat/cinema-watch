@@ -60,7 +60,7 @@ describe("theatres", () => {
     expect(all).toContain('href="/theatres/uci-cinemas-verona"');
     expect(filtered).toContain("UCI Cinemas Verona");
     expect(filtered).not.toContain("Arezzo");
-    expect(none).toContain("Nessun cinema.");
+    expect(none).toContain("Nessun cinema o film trovato.");
   });
 
   it("lists the movies of a theatre and rejects bad or unknown slugs", async () => {
@@ -120,7 +120,7 @@ describe("performance", () => {
 
     const html = await page(instance, path);
 
-    expect([...html.matchAll(/<svg xmlns="http:\/\/www.w3.org\/2000\/svg" width=/g)]).toHaveLength(2);
+    expect([...html.matchAll(/class="hall-drawing hall-scroll"/g)]).toHaveLength(2);
     expect(html).toContain('class="hall-svg dark:hidden"');
     expect(html).toContain('class="hall-svg hidden dark:block"');
     expect(html).toContain("https://ucicinemas.it/movies/dune-parte-tre/acquista/5116/");
@@ -228,11 +228,11 @@ describe("back links", () => {
 
   it("goes back from a film in a cinema to the search it was opened from, keeping it across days and showings", async () => {
     const { instance } = await app();
-    const search = "/search?movie=avengers-doomsday";
+    const search = "/theatres?movie=avengers-doomsday";
 
     const html = await page(instance, `/theatres/uci-cinemas-verona/movies/avengers-doomsday?from=${encodeURIComponent(search)}`);
 
-    expect(backOf(html)).toBe("/search?movie=avengers-doomsday");
+    expect(backOf(html)).toBe("/theatres?movie=avengers-doomsday");
     expect(html).toContain(`href="?day=2026-12-16&amp;from=${encodeURIComponent(search)}"`);
     expect(html).toContain(`from=${encodeURIComponent(`/theatres/uci-cinemas-verona/movies/avengers-doomsday?from=${encodeURIComponent(search)}`)}`);
     expect(backOf(await page(instance, "/theatres/uci-cinemas-verona/movies/avengers-doomsday"))).toBe("/theatres/uci-cinemas-verona");
@@ -268,29 +268,29 @@ describe("search", () => {
   it("finds a film from part of its title and opens the only match on its theatres", async () => {
     const { instance } = await app();
 
-    const html = await page(instance, "/search?q=dune");
+    const html = await page(instance, "/theatres?q=dune");
 
     expect(html).toContain("Dune: Parte Tre");
-    expect(html).toContain("Cinema con Dune: Parte Tre");
+    expect(html).toMatch(/<h1[^>]*>Dune: Parte Tre<\/h1>/);
     expect(html).toContain('href="/theatres/uci-cinemas-verona/movies/dune-parte-tre?from=');
   });
 
   it("lists every film that matches, each leading to its theatres", async () => {
     const { instance } = await app();
 
-    const html = await page(instance, "/search?q=avenger");
+    const html = await page(instance, "/theatres?q=avenger");
 
     expect(html).toContain("Avengers: Doomsday");
     expect(html).toContain("Avengers: Endgame Extra");
-    expect(html).toContain('href="/search?q=avenger&amp;movie=avengers-doomsday"');
+    expect(html).toContain('href="/theatres?q=avenger&amp;movie=avengers-doomsday"');
     expect(html).toContain("INFINITY VISION");
-    expect(html).not.toContain("Cinema con");
+    expect(html).toMatch(/<h1[^>]*>Cinema<\/h1>/);
   });
 
   it("forgives a typo", async () => {
     const { instance } = await app();
 
-    const html = await page(instance, "/search?q=avangers%20doomday");
+    const html = await page(instance, "/theatres?q=avangers%20doomday");
 
     expect(html).toContain("Avengers: Doomsday");
     expect(html).not.toContain("Avengers: Endgame Extra");
@@ -299,27 +299,27 @@ describe("search", () => {
   it("shows the theatres of the film chosen from the list", async () => {
     const { instance } = await app();
 
-    const html = await page(instance, "/search?q=d&movie=dune-parte-tre");
+    const html = await page(instance, "/theatres?q=d&movie=dune-parte-tre");
 
-    expect(html).toContain("Cinema con Dune: Parte Tre");
+    expect(html).toMatch(/<h1[^>]*>Dune: Parte Tre<\/h1>/);
     expect(html).toContain('href="/theatres/uci-cinemas-verona/movies/dune-parte-tre?from=');
   });
 
   it("refuses a film that is not a slug", async () => {
     const { instance } = await app();
 
-    expect((await instance.request("/search?movie=Bad%21")).status).toBe(404);
+    expect((await instance.request("/theatres?movie=Bad%21")).status).toBe(404);
   });
 
   it("shows only the form without a query and an empty state without results", async () => {
     const { instance } = await app();
 
-    const blank = await page(instance, "/search");
-    const none = await page(instance, "/search?q=zzzz");
+    const blank = await page(instance, "/theatres");
+    const none = await page(instance, "/theatres?q=zzzz");
 
     expect(blank).toContain('name="q"');
-    expect(blank).not.toContain("Nessun film trovato.");
-    expect(none).toContain("Nessun film trovato.");
+    expect(blank).not.toContain("Nessun cinema o film trovato.");
+    expect(none).toContain("Nessun cinema o film trovato.");
   });
 });
 

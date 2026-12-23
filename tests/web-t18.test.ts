@@ -29,8 +29,8 @@ describe("18Tickets cinemas in the web UI", () => {
 
     expect(html).toContain('href="/theatres/t18-roma-andromeda"');
     expect(html).toContain("Andromeda Roma");
-    expect(html).toContain(">18Tickets</span>");
-    expect(html.indexOf(">Lazio</h2>")).toBeLessThan(html.indexOf("Andromeda Roma"));
+    expect(html).toContain(" · 18Tickets</span>");
+    expect(html.indexOf(">Lazio (")).toBeLessThan(html.indexOf("Andromeda Roma"));
   });
 
   it("shows the programming of an 18Tickets cinema and the projections of a film", async () => {
@@ -68,6 +68,6 @@ describe("18Tickets cinemas in the web UI", () => {
   });
 
   it("finds the 18Tickets cinemas of a film", async () => {
-    expect(await page("/search?movie=l-estranea")).toContain('href="/theatres/t18-roma-andromeda/movies/l-estranea?from=');
+    expect(await page("/theatres?movie=l-estranea")).toContain('href="/theatres/t18-roma-andromeda/movies/l-estranea?from=');
   });
 });

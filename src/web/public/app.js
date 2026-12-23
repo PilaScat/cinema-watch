@@ -70,9 +70,39 @@ function bindConfirm() {
   });
 }
 
+function showFavourite(form, favourite) {
+  const button = form.querySelector("button");
+  const label = favourite ? form.dataset.remove : form.dataset.add;
+  form.dataset.favourite = String(favourite);
+  form.action = form.action.replace(/\/(un)?favourite(?=\?|$)/, favourite ? "/unfavourite" : "/favourite");
+  button.title = label;
+  button.setAttribute("aria-label", label);
+  button.querySelector("svg").classList.toggle("fill-current", favourite);
+}
+
+function bindFavourites() {
+  document.querySelectorAll("form[data-favourite]").forEach((form) => {
+    let saving = false;
+    form.addEventListener("submit", async (event) => {
+      event.preventDefault();
+      if (saving) return;
+      saving = true;
+      try {
+        const response = await fetch(form.action, { method: "POST", headers: { accept: "application/json" }, redirect: "error" });
+        if (!response.ok) throw new Error(String(response.status));
+        showFavourite(form, form.dataset.favourite !== "true");
+        saving = false;
+      } catch {
+        form.submit();
+      }
+    });
+  });
+}
+
 function bindBusy() {
   document.querySelectorAll("form").forEach((form) => {
     form.addEventListener("submit", (event) => {
+      if (event.defaultPrevented) return;
       const submitter = event.submitter;
       if (!submitter || submitter.dataset.armed === "false") return;
       submitter.dataset.busy = "true";
@@ -104,6 +134,25 @@ function bindPreview() {
       }
     });
   });
+}
+
+function showSelectedDay() {
+  document.querySelectorAll("[data-scroll-row]").forEach((row) => {
+    const selected = row.querySelector("[aria-current]");
+    if (selected) row.scrollLeft = selected.offsetLeft - (row.clientWidth - selected.clientWidth) / 2;
+  });
+}
+
+function centerHalls() {
+  const centred = new WeakSet();
+  const observer = new ResizeObserver((entries) => {
+    entries.forEach(({ target }) => {
+      if (target.clientWidth === 0 || centred.has(target)) return;
+      centred.add(target);
+      target.scrollLeft = (target.scrollWidth - target.clientWidth) / 2;
+    });
+  });
+  document.querySelectorAll(".hall-scroll").forEach((hall) => observer.observe(hall));
 }
 
 function bindMenus() {
@@ -143,7 +192,10 @@ window.addEventListener("pageshow", (event) => {
 bindTheme();
 bindFilePickers();
 bindConfirm();
+bindFavourites();
 bindBusy();
 bindPreview();
 bindMenus();
+showSelectedDay();
+centerHalls();
 revealInvalid();

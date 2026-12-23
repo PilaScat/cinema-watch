@@ -1,27 +1,25 @@
 import type { Context, Hono } from "hono";
 import { formatGroup } from "../../format.js";
-import { renderHallSvg } from "../../hall-svg.js";
 import type { HistoryPoint } from "../../history.js";
-import type { HallView, VenueStatus } from "../../watcher.js";
+import type { HallView } from "../../watcher.js";
 import type { CatalogMovie, IsoDay, Showing, Theatre } from "../../types.js";
 import type { Settings } from "../../model.js";
 import { chainOfSlug } from "../../circuits/index.js";
 import { hasStarted } from "../../day-programme.js";
 import { byDistance } from "../../distance.js";
-import { localIdOfSlug } from "../../webtic-direct.js";
 import { normalizeTitle } from "../../uci.js";
 import { searchMovies } from "../../movie-search.js";
 import { groupCatalog, groupOfSlug, type MovieGroup, type MovieVariant } from "../../movie-groups.js";
 import { pageContext, renderPage, type AppDeps, type AppEnv } from "../app.js";
-import { ActionForm, Badge, Button, buttonClass, Card, Chips, Empty, Field, FilterForm, inputClass, LinkButton, Notice, PageHeader, Stat, TextLink } from "../components.js";
-import { DayTabs, HallPair, HallPreview, MovieCard, ShowingFilters, ShowingRow, TheatreGroup, TrendSection, type TheatreListing } from "../parts/browse.js";
+import { ActionForm, Badge, Button, Card, Chips, cx, Empty, Field, inputClass, LinkButton, Notice, PageHeader, Rows, SectionTitle, Stat, TextLink, tileClass } from "../components.js";
+import { DayTabs, FavouriteToggle, HallPair, HallPreview, MovieCard, RegionGroups, ShowingFilters, ShowingRow, StartedShowings, TheatreGroup, TrendSection, type TheatreListing } from "../parts/browse.js";
 import { withDuration } from "../parts/duration.js";
 import { filterChoices, matching } from "../parts/filters.js";
-import { backHref, fromOf, hereOf, queryString, withFrom, withQuery, type PageQuery } from "../parts/navigation.js";
+import { backHref, fromOf, hereOf, queryString, withFrom, withQuery } from "../parts/navigation.js";
 import { fullPrices, lowestPrice, reducedPrices } from "../parts/prices.js";
 import { movieTitleFor } from "../parts/titles.js";
 import { ISO_DAY, SHOWING_KEY, SLUG } from "../../keys.js";
-import { copy, formatDay, formatKm, formatTier, formatTime, localized } from "../i18n.js";
+import { copy, formatDay, formatTime, localized } from "../i18n.js";
 
 const NUMERIC = /^\d+$/;
 const MAX_SHOWINGS = 12;
@@ -105,71 +103,39 @@ function movieShowings(programming: Map<IsoDay, Showing[]>, movies: Set<string>)
     .sort(([a], [b]) => a.localeCompare(b));
 }
 
-function theatresQuery(query: string, showAll: boolean): PageQuery {
-  return { q: query === "" ? undefined : query, all: showAll ? "1" : undefined };
+function matchesWords(theatre: Theatre, query: string): boolean {
+  const names = normalizeTitle(`${theatre.name} ${theatre.city}`).split(" ");
+  return normalizeTitle(query)
+    .split(" ")
+    .every((word) => names.some((name) => name.startsWith(word)));
 }
 
-function TheatreList(props: { theatres: Theatre[]; settings: Settings; showAll: boolean; query: string }) {
+function TheatreList(props: { theatres: Theatre[]; settings: Settings; from: string; hrefOf: TheatreListing["hrefOf"]; showFarHref: string | null; openRegions: boolean }) {
   const ui = copy.ui.theatres;
   const { home, radiusKm, favouriteTheatres } = props.settings;
-  const listing: TheatreListing = { keep: theatresQuery(props.query, props.showAll) };
-  const favourites = props.theatres.filter((theatre) => favouriteTheatres.includes(theatre.slug));
-  const others = props.theatres.filter((theatre) => !favouriteTheatres.includes(theatre.slug));
+  const listing: TheatreListing = { from: props.from, hrefOf: props.hrefOf, favourites: new Set(favouriteTheatres) };
+  const favourites = props.theatres.filter((theatre) => listing.favourites.has(theatre.slug));
+  const others = props.theatres.filter((theatre) => !listing.favourites.has(theatre.slug));
   if (home === null) {
     return (
       <>
-        {favourites.length > 0 ? <TheatreGroup {...listing} region={ui.favouritesTitle} theatres={byName(favourites)} favourite /> : null}
-        {groupByRegion(others).map(([region, items]) => (
-          <TheatreGroup {...listing} region={region} theatres={items} />
-        ))}
+        {favourites.length > 0 ? <TheatreGroup title={ui.favouritesTitle} listing={listing} theatres={byName(favourites)} /> : null}
+        {others.length > 0 ? <RegionGroups regions={groupByRegion(others)} listing={listing} open={props.openRegions} /> : null}
       </>
     );
   }
   const starred = byDistance(favourites, home, null).near;
   const { near, far } = byDistance(others, home, radiusKm);
   const measured: TheatreListing = { ...listing, distances: new Map([...starred, ...near, ...far].map((item) => [item.theatre.slug, item.km])) };
+  const groups = [
+    { title: ui.favouritesTitle, items: starred },
+    { title: ui.nearTitle(radiusKm), items: near },
+    { title: ui.farTitle, items: props.showFarHref === null ? far : [] },
+  ];
   return (
     <>
-      {starred.length > 0 ? <TheatreGroup {...measured} region={ui.favouritesTitle} theatres={starred.map((item) => item.theatre)} favourite /> : null}
-      {near.length > 0 ? <TheatreGroup {...measured} region={ui.nearTitle(radiusKm)} theatres={near.map((item) => item.theatre)} /> : null}
-      {far.length > 0 && props.showAll ? <TheatreGroup {...measured} region={ui.farTitle} theatres={far.map((item) => item.theatre)} /> : null}
-      {far.length > 0 && !props.showAll ? (
-        <TextLink href={withQuery("/theatres", theatresQuery(props.query, true))}>
-          {ui.showFar(far.length)}
-        </TextLink>
-      ) : null}
-    </>
-  );
-}
-
-function TheatresPage(props: { theatres: Theatre[] | null; query: string; settings: Settings; showAll: boolean; venues: VenueStatus }) {
-  const ui = copy.ui.theatres;
-  const needle = normalizeTitle(props.query);
-  const shown = (props.theatres ?? []).filter((theatre) => needle === "" || normalizeTitle(`${theatre.name} ${theatre.city}`).includes(needle));
-  return (
-    <>
-      <PageHeader
-        title={ui.title}
-        description={props.settings.home === null ? ui.description : ui.descriptionNear}
-        actions={<LinkButton href="/search" label={copy.ui.search.title} icon="search" variant="outline" />}
-      />
-      <FilterForm action="/theatres">
-        <div class="w-full max-w-sm">
-          <Field label={ui.filterLabel} for="q">
-            <input id="q" name="q" type="search" value={props.query} placeholder={ui.filterPlaceholder} maxlength={MAX_QUERY} class={inputClass} />
-          </Field>
-        </div>
-        <button type="submit" class={buttonClass("secondary")}>
-          {ui.filterButton}
-        </button>
-      </FilterForm>
-      {props.theatres === null ? <Notice tone="danger">{ui.loadError}</Notice> : null}
-      {props.venues.checkedAt === null && props.venues.probing ? <Notice>{ui.venuesLoading(props.venues.venues)}</Notice> : null}
-      {shown.length === 0 ? (
-        <Empty text={ui.empty} />
-      ) : (
-        <TheatreList theatres={shown} settings={props.settings} showAll={props.showAll} query={props.query} />
-      )}
+      {groups.map(({ title, items }) => (items.length === 0 ? null : <TheatreGroup title={title} listing={measured} theatres={items.map((item) => item.theatre)} />))}
+      {far.length > 0 && props.showFarHref !== null ? <TextLink href={props.showFarHref}>{ui.showFar(far.length)}</TextLink> : null}
     </>
   );
 }
@@ -182,15 +148,9 @@ async function loadCatalog(deps: AppDeps): Promise<CatalogMovie[] | null> {
   }
 }
 
-async function nearestFirst(deps: AppDeps, items: Array<{ slug: string; name: string }>): Promise<Array<{ slug: string; name: string; km: number | null; far: boolean }>> {
-  const settings = deps.watcher.config().settings;
-  if (settings.home === null) return items.map((item) => ({ ...item, km: null, far: false }));
-  const known = new Map((await loadTheatres(deps) ?? []).map((theatre) => [theatre.slug, theatre]));
-  const theatres = items.map((item): Theatre => known.get(item.slug) ?? { slug: item.slug, name: item.name, city: "", province: null, region: null, isLuxe: false, screens: [], lat: null, lon: null, chain: localIdOfSlug(item.slug) === null ? "uci" : "webtic" });
-  const { near, far } = byDistance(theatres, settings.home, settings.radiusKm);
-  const names = new Map(items.map((item) => [item.slug, item.name]));
-  const shape = (isFar: boolean) => (entry: { theatre: Theatre; km: number | null }) => ({ slug: entry.theatre.slug, name: names.get(entry.theatre.slug) ?? entry.theatre.name, km: entry.km, far: isFar });
-  return [...near.map(shape(false)), ...far.map(shape(true))];
+function withDetails(items: Array<{ slug: string; name: string }>, theatres: Theatre[]): Theatre[] {
+  const known = new Map(theatres.map((theatre) => [theatre.slug, theatre]));
+  return items.map((item) => known.get(item.slug) ?? { slug: item.slug, name: item.name, city: "", province: null, region: null, isLuxe: false, screens: [], lat: null, lon: null, chain: chainOfSlug(item.slug) });
 }
 
 async function loadMovieTheatres(deps: AppDeps, movie: string): Promise<Array<{ slug: string; name: string }>> {
@@ -227,17 +187,110 @@ function groupsOfResults(groups: MovieGroup[], results: CatalogMovie[]): MovieGr
   return [...new Set(results.flatMap((movie) => bySlug.get(movie.slug) ?? []))];
 }
 
+function favouriteSaved(c: Context<AppEnv>): Response {
+  return c.req.header("accept") === "application/json" ? c.body(null, 204) : c.redirect(backHref(c, "/theatres"), 303);
+}
+
 export function registerBrowseRoutes(app: Hono<AppEnv>, deps: AppDeps): void {
   const theatresUi = localized((all) => all.ui.theatres);
   const searchUi = localized((all) => all.ui.search);
 
-  const listQuery = (c: Context<AppEnv>): string => (c.req.query("q") ?? "").trim().slice(0, MAX_QUERY);
-  const showsAll = (c: Context<AppEnv>): boolean => c.req.query("all") === "1";
+  app.get("/search", (c) => c.redirect(`/theatres${new URL(c.req.url).search}`, 301));
 
   app.get("/theatres", async (c) => {
-    const theatres = await loadTheatres(deps);
+    const query = (c.req.query("q") ?? "").trim().slice(0, MAX_QUERY);
+    const chosen = c.req.query("movie");
+    if (chosen !== undefined && !SLUG.test(chosen)) return c.notFound();
     const settings = deps.watcher.config().settings;
-    return renderPage(c, deps, { title: theatresUi.title, section: "theatres", body: <TheatresPage theatres={theatres} query={listQuery(c)} settings={settings} showAll={showsAll(c)} venues={deps.watcher.services.venueStatus()} /> });
+    const theatres = await loadTheatres(deps);
+    const venues = deps.watcher.services.venueStatus();
+    const catalog = query === "" && chosen === undefined ? [] : await loadCatalog(deps);
+    const groups = groupCatalog(catalog ?? []);
+    const films = catalog === null || query === "" ? [] : groupsOfResults(groups, searchMovies(catalog, query));
+    const cinemas = (theatres ?? []).filter((theatre) => query === "" || matchesWords(theatre, query));
+    const [onlyFilm] = films;
+    const exactSlug = normalizeTitle(query).replaceAll(" ", "-");
+    const guess = catalog === null ? exactSlug : films.length === 1 ? (onlyFilm?.slug ?? "") : "";
+    const wanted = chosen ?? (cinemas.length === 0 && guess !== "" ? guess : undefined);
+    const group = wanted === undefined ? null : groupOfSlug(groups, wanted);
+    const film = group?.slug ?? wanted;
+    const found = film === undefined ? null : await loadGroupTheatres(deps, group?.variants ?? [{ slug: film, title: film }]);
+    const isFilm = found !== null && (chosen !== undefined || catalog !== null || found.theatres.length > 0);
+    const everyDistance = c.req.query("all") === "1";
+    const listed = { settings, from: hereOf(c) };
+    const header = isFilm
+      ? { title: group?.title ?? film ?? "", ...(found.theatres.length === 0 ? {} : { description: searchUi.cinemaCount(found.theatres.length) }), back: { href: backHref(c, withQuery("/theatres", { q: films.length > 1 || cinemas.length > 0 ? query || undefined : undefined })), label: copy.ui.common.actions.back } }
+      : { title: theatresUi.title, description: settings.home === null ? theatresUi.description : theatresUi.descriptionNear };
+    return renderPage(c, deps, {
+      title: header.title,
+      section: "theatres",
+      body: (
+        <>
+          <PageHeader {...header} />
+          <form method="get" action="/theatres" class="mb-6 flex max-w-xl items-end gap-2">
+            <div class="min-w-0 flex-1">
+              <Field label={searchUi.label} for="q">
+                <input id="q" name="q" type="search" value={query} placeholder={searchUi.placeholder} maxlength={MAX_QUERY} class={inputClass} />
+              </Field>
+            </div>
+            <Button label={searchUi.button} icon="search" />
+          </form>
+          {theatres === null ? <Notice tone="danger">{theatresUi.loadError}</Notice> : null}
+          {catalog === null ? <Notice tone="danger">{searchUi.catalogUnavailable}</Notice> : null}
+          {venues.checkedAt === null && venues.probing ? <Notice>{theatresUi.venuesLoading(venues.venues)}</Notice> : null}
+          {isFilm ? (
+            found.theatres.length === 0 ? (
+              <Empty text={searchUi.noTheatres} />
+            ) : (
+              <TheatreList
+                {...listed}
+                theatres={withDetails(found.theatres, theatres ?? [])}
+                hrefOf={(theatre) => withFrom(`/theatres/${theatre.slug}/movies/${found.versions.get(theatre.slug)?.[0]?.slug ?? film}`, hereOf(c))}
+                showFarHref={everyDistance ? null : withQuery("/theatres", { q: query || undefined, movie: film, all: "1" })}
+                openRegions
+              />
+            )
+          ) : (
+            <>
+              {cinemas.length > 0 && films.length > 0 ? (
+                <p class="mb-4 flex flex-wrap gap-x-4 text-sm">
+                  <TextLink href="#cinemas">{searchUi.cinemaCount(cinemas.length)}</TextLink>
+                  <TextLink href="#films">{searchUi.filmCount(films.length)}</TextLink>
+                </p>
+              ) : null}
+              {cinemas.length > 0 ? (
+                <div id="cinemas">
+                  <TheatreList
+                    {...listed}
+                    theatres={cinemas}
+                    hrefOf={(theatre) => withFrom(`/theatres/${theatre.slug}`, query === "" && !everyDistance ? null : hereOf(c))}
+                    showFarHref={everyDistance || query !== "" ? null : withQuery("/theatres", { all: "1" })}
+                    openRegions={query !== ""}
+                  />
+                </div>
+              ) : null}
+              {films.length > 0 ? (
+                <section id="films">
+                  <SectionTitle>{searchUi.resultsTitle}</SectionTitle>
+                  <div class="grid gap-3 md:grid-cols-2">
+                    {films.map((movie) => (
+                      <MovieCard
+                        href={withQuery("/theatres", { q: query, movie: movie.slug })}
+                        title={movie.title}
+                        poster={movie.poster}
+                        formats={movie.formats}
+                        detail={searchUi.dates(movie.firstDay === null ? null : formatDay(movie.firstDay), movie.lastDay === null ? null : formatDay(movie.lastDay))}
+                      />
+                    ))}
+                  </div>
+                </section>
+              ) : null}
+              {cinemas.length === 0 && films.length === 0 ? <Empty text={query === "" ? theatresUi.empty : searchUi.empty} hint={query === "" ? undefined : searchUi.emptyHint} /> : null}
+            </>
+          )}
+        </>
+      ),
+    });
   });
 
   app.get("/theatres/:slug", async (c) => {
@@ -263,23 +316,26 @@ export function registerBrowseRoutes(app: Hono<AppEnv>, deps: AppDeps): void {
           <PageHeader
             title={name}
             description={read === null || read.failed ? theatresUi.programmingDescription : `${theatresUi.programmingDescription} ${theatresUi.refreshedAt(formatTime(read.readAt))}`}
-            back={{ href: "/theatres", label: copy.ui.common.actions.back }}
+            back={{ href: backHref(c, "/theatres"), label: copy.ui.common.actions.back }}
             actions={
-              <ActionForm action={withQuery(`/theatres/${slug}/refresh`, choices.selected)}>
-                <Button label={copy.ui.common.actions.refresh} icon="refreshCw" variant="outline" />
-              </ActionForm>
+              <>
+                <ActionForm action={withQuery(`/theatres/${slug}/refresh`, { ...choices.selected, from: fromOf(c) ?? undefined })}>
+                  <Button label={copy.ui.common.actions.refresh} icon="refreshCw" variant="outline" />
+                </ActionForm>
+                <FavouriteToggle slug={slug} favourite={deps.watcher.config().settings.favouriteTheatres.includes(slug)} from={hereOf(c)} variant="outline" />
+              </>
             }
           />
           {programming === null ? <Notice tone="danger">{theatresUi.programmingError}</Notice> : null}
           {read?.failed ? <Notice>{theatresUi.refreshFailed(formatTime(read.readAt))}</Notice> : null}
-          <ShowingFilters choices={choices} keep={{}} />
+          <ShowingFilters choices={choices} keep={{ from: fromOf(c) ?? undefined }} />
           {movies.length === 0 ? (
             <Empty text={theatresUi.emptyMovies} />
           ) : (
             <div class="grid gap-3 md:grid-cols-2">
               {movies.map(({ group, days }) => (
                 <MovieCard
-                  href={withQuery(`/theatres/${slug}/movies/${group.slug}`, choices.selected)}
+                  href={withFrom(withQuery(`/theatres/${slug}/movies/${group.slug}`, choices.selected), fromOf(c) === null ? null : hereOf(c))}
                   title={group.title}
                   poster={group.poster}
                   formats={group.formats}
@@ -297,19 +353,20 @@ export function registerBrowseRoutes(app: Hono<AppEnv>, deps: AppDeps): void {
     const slug = c.req.param("slug");
     if (!(await loadTheatres(deps))?.some((theatre) => theatre.slug === slug)) return c.notFound();
     await deps.watcher.setFavourite(slug, true);
-    return c.redirect(withQuery("/theatres", theatresQuery(listQuery(c), showsAll(c))), 303);
+    return favouriteSaved(c);
   });
 
   app.post("/theatres/:slug/unfavourite", async (c) => {
     await deps.watcher.setFavourite(c.req.param("slug"), false);
-    return c.redirect(withQuery("/theatres", theatresQuery(listQuery(c), showsAll(c))), 303);
+    return favouriteSaved(c);
   });
 
   app.post("/theatres/:slug/refresh", async (c) => {
     const slug = c.req.param("slug");
     if (!SLUG.test(slug)) return c.notFound();
     const programming = await loadProgramming(deps, slug, true);
-    return c.redirect(withQuery(`/theatres/${slug}`, filterChoices(c, [...(programming?.values() ?? [])].flat()).selected), 303);
+    const { selected } = filterChoices(c, [...(programming?.values() ?? [])].flat());
+    return c.redirect(withQuery(`/theatres/${slug}`, { ...selected, from: fromOf(c) ?? undefined }), 303);
   });
 
   app.get("/theatres/:slug/movies/:movie", async (c) => {
@@ -359,110 +416,33 @@ export function registerBrowseRoutes(app: Hono<AppEnv>, deps: AppDeps): void {
           {selected ? (
             <>
               <DayTabs days={days.map(([day]) => ({ day, label: formatDay(day) }))} selected={selected[0]} keep={{ ...choices.selected, from: fromOf(c) ?? undefined }} />
-              <div class="grid gap-3">
-                {started.map((showing) => (
-                  <ShowingRow {...linksOf(showing)} started />
-                ))}
-                {shown.map((showing, index) => (
-                  <ShowingRow
-                    {...linksOf(showing)}
-                    analysis={index < readable ? (views[index]?.analysis ?? null) : undefined}
-                    price={views[index] ? lowestPrice(views[index]) : null}
-                  />
-                ))}
-              </div>
+              {shown.length > 0 ? (
+                <Rows class={cx("px-4", tileClass)}>
+                  {shown.map((showing, index) => (
+                    <ShowingRow
+                      {...linksOf(showing)}
+                      analysis={index < readable ? (views[index]?.analysis ?? null) : undefined}
+                      price={views[index] ? lowestPrice(views[index]) : null}
+                    />
+                  ))}
+                </Rows>
+              ) : null}
               {upcoming.length > shown.length ? (
                 <TextLink href={`?${queryString({ day: selected[0], ...choices.selected, from: fromOf(c) ?? undefined, all: "1" })}`} class="mt-3 inline-block">
-                  {theatresUi.showAll(ordered.length)}
+                  {theatresUi.showAll(upcoming.length)}
                 </TextLink>
+              ) : null}
+              {started.length > 0 ? (
+                <StartedShowings count={started.length} open={upcoming.length === 0}>
+                  {started.map((showing) => (
+                    <ShowingRow {...linksOf(showing)} started />
+                  ))}
+                </StartedShowings>
               ) : null}
             </>
           ) : (
             <Empty text={theatresUi.emptyShowings} />
           )}
-        </>
-      ),
-    });
-  });
-
-  app.get("/search", async (c) => {
-    const query = (c.req.query("q") ?? "").trim().slice(0, MAX_QUERY);
-    const chosen = c.req.query("movie");
-    if (chosen !== undefined && !SLUG.test(chosen)) return c.notFound();
-    const catalog = query === "" && chosen === undefined ? [] : await loadCatalog(deps);
-    const groups = groupCatalog(catalog ?? []);
-    const results = catalog === null || query === "" ? [] : groupsOfResults(groups, searchMovies(catalog, query));
-    const [only] = results;
-    const exactSlug = normalizeTitle(query).replaceAll(" ", "-");
-    const wanted = chosen ?? (catalog === null && exactSlug !== "" ? exactSlug : results.length === 1 && only ? only.slug : undefined);
-    const group = wanted === undefined ? null : groupOfSlug(groups, wanted);
-    const selected = group?.slug ?? wanted;
-    const selectedTitle = group?.title ?? selected ?? "";
-    const found = selected === undefined ? null : await loadGroupTheatres(deps, group?.variants ?? [{ slug: selected, title: selected }]);
-    const theatres = found === null ? [] : await nearestFirst(deps, found.theatres);
-    const showAll = c.req.query("all") === "1";
-    const visible = showAll ? theatres : theatres.filter((item) => !item.far);
-    const hidden = theatres.length - visible.length;
-    const guessed = catalog === null && chosen === undefined;
-    const showTheatres = selected !== undefined && !(guessed && theatres.length === 0);
-    return renderPage(c, deps, {
-      title: searchUi.title,
-      section: "theatres",
-      body: (
-        <>
-          <PageHeader title={searchUi.title} description={searchUi.description} back={{ href: "/theatres", label: copy.ui.common.actions.back }} />
-          <FilterForm action="/search">
-            <div class="w-full max-w-sm">
-              <Field label={searchUi.label} for="q">
-                <input id="q" name="q" type="search" value={query} placeholder={searchUi.placeholder} maxlength={MAX_QUERY} class={inputClass} />
-              </Field>
-            </div>
-            <button type="submit" class={buttonClass("primary")}>
-              {searchUi.button}
-            </button>
-          </FilterForm>
-          {catalog === null ? <Notice tone="danger">{searchUi.catalogUnavailable}</Notice> : null}
-          <div class="grid gap-6">
-            {showTheatres ? (
-              <Card title={searchUi.theatresTitle(selectedTitle)}>
-                {theatres.length === 0 ? (
-                  <p class="text-sm text-muted">{searchUi.noTheatres}</p>
-                ) : (
-                  <ul class="grid gap-2 sm:grid-cols-2">
-                    {visible.map((item) => (
-                      <li>
-                        <a href={withFrom(`/theatres/${item.slug}/movies/${found?.versions.get(item.slug)?.[0]?.slug ?? selected}`, hereOf(c))} class="font-semibold hover:underline">
-                          {item.name}
-                        </a>
-                        {item.km === null ? null : <span class="text-sm text-muted">{` · ${formatKm(item.km)}`}</span>}
-                      </li>
-                    ))}
-                  </ul>
-                )}
-                {hidden > 0 ? (
-                  <TextLink href={`/search?${queryString({ q: query, movie: selected, all: "1" })}`} class="mt-3 inline-block">
-                    {theatresUi.showFar(hidden)}
-                  </TextLink>
-                ) : null}
-              </Card>
-            ) : null}
-            {results.length > 0 ? (
-              <Card title={searchUi.resultsTitle}>
-                <div class="grid gap-3 md:grid-cols-2">
-                  {results.map((movie) => (
-                    <MovieCard
-                      href={`/search?${queryString({ q: query, movie: movie.slug })}`}
-                      title={movie.title}
-                      poster={movie.poster}
-                      formats={movie.formats}
-                      detail={searchUi.dates(movie.firstDay === null ? null : formatDay(movie.firstDay), movie.lastDay === null ? null : formatDay(movie.lastDay))}
-                    />
-                  ))}
-                </div>
-              </Card>
-            ) : null}
-            {query !== "" && results.length === 0 && !showTheatres ? <Empty text={searchUi.empty} hint={searchUi.emptyHint} /> : null}
-          </div>
         </>
       ),
     });
@@ -483,16 +463,7 @@ export function registerBrowseRoutes(app: Hono<AppEnv>, deps: AppDeps): void {
     const huntId = huntParam !== undefined && deps.watcher.huntById(huntParam) !== null ? huntParam : undefined;
     const view = await hallOf(deps, key, huntId, theatre);
     if (!view) return c.html(<p class="mt-3 text-sm text-muted">{copy.ui.performance.hallError}</p>, 502);
-    const options = { title: "", subtitle: "", labels: copy.hall.labels, formatTier, tiers: view.tiers, compact: true };
-    return c.html(
-      <HallPreview
-        light={renderHallSvg(view.hall, view.occupancy, view.analysis, view.rule, { ...options, theme: "light" })}
-        dark={renderHallSvg(view.hall, view.occupancy, view.analysis, view.rule, { ...options, theme: "dark" })}
-        analysis={view.analysis}
-        best={view.analysis.best.map(formatGroup)}
-        prices={fullPrices(view)}
-      />,
-    );
+    return c.html(<HallPreview view={view} prices={fullPrices(view)} />);
   });
 
   app.get("/showings/:key", (c) => performancePage(c, deps));
@@ -508,10 +479,11 @@ async function performancePage(c: Context<AppEnv>, deps: AppDeps) {
   const huntParam = c.req.query("hunt");
   const huntId = huntParam !== undefined && deps.watcher.huntById(huntParam) !== null ? huntParam : undefined;
   const view = await hallOf(deps, key, huntId, theatre);
+  const section = huntId === undefined ? "theatres" : "hunts";
   if (!view) {
     return renderPage(c, deps, {
       title: ui.hallTitle,
-      section: "theatres",
+      section,
       body: (
         <>
           <PageHeader title={ui.hallTitle} back={{ href: backHref(c, "/theatres"), label: copy.ui.common.actions.back }} />
@@ -520,16 +492,13 @@ async function performancePage(c: Context<AppEnv>, deps: AppDeps) {
       ),
     });
   }
-  const { performance, hall, occupancy, analysis, rule } = view;
+  const { performance, analysis } = view;
   const day = performance.startTime.slice(0, 10);
   const time = performance.startTime.slice(11, 16);
   const subtitle = ui.subtitle(performance.screenName, formatDay(day), time);
   const movieTitle = await movieTitleFor(deps, key, performance.title, theatre ? [theatre] : []);
-  const svgOptions = { title: "", subtitle: "", labels: copy.hall.labels, formatTier, tiers: view.tiers, compact: true };
   const prices = fullPrices(view);
   const reductions = reducedPrices(view);
-  const light = renderHallSvg(hall, occupancy, analysis, rule, { ...svgOptions, theme: "light" });
-  const dark = renderHallSvg(hall, occupancy, analysis, rule, { ...svgOptions, theme: "dark" });
   const history = await loadHistory(deps, key);
   const programming = theatre ? await loadProgramming(deps, theatre) : null;
   const showing = [...(programming?.values() ?? [])].flat().find((item) => item.key === key);
@@ -538,7 +507,7 @@ async function performancePage(c: Context<AppEnv>, deps: AppDeps) {
   const back = fromOf(c) ?? (huntId !== undefined ? `/hunts/${huntId}#showings` : theatre && movie ? `/theatres/${theatre}/movies/${movie}?day=${day}` : "/theatres");
   return renderPage(c, deps, {
     title: movieTitle,
-    section: "theatres",
+    section,
     body: (
       <>
         <PageHeader
@@ -553,12 +522,11 @@ async function performancePage(c: Context<AppEnv>, deps: AppDeps) {
           }
         />
         {prices.length > 0 ? (
-          <div class="-mt-3 mb-6 grid gap-1.5">
+          <div class="-mt-3 mb-6">
             <Chips items={prices} />
-            {reductions.length > 0 ? <Chips items={reductions} tone="muted" /> : null}
           </div>
         ) : null}
-        <div class="grid gap-6">
+        <div class="grid grid-cols-1 gap-6">
           <dl class="grid grid-cols-2 gap-3 sm:grid-cols-3">
             <Stat label={ui.free} value={analysis.free} />
             <Stat label={ui.freeGood} value={analysis.freeInZone} tone={analysis.freeInZone > 0 ? "gold" : undefined} />
@@ -567,8 +535,9 @@ async function performancePage(c: Context<AppEnv>, deps: AppDeps) {
             </Stat>
           </dl>
           <Card title={ui.hallTitle}>
-            <HallPair dark={dark} light={light} />
+            <HallPair view={view} />
           </Card>
+          {reductions.length > 0 ? <Chips items={reductions} tone="muted" /> : null}
           <TrendSection points={history} />
         </div>
         {history.length >= 2 ? <script src="/assets/chart.js" defer nonce={pageContext(c, deps).nonce}></script> : null}

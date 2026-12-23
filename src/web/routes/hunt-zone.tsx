@@ -1,15 +1,13 @@
 import type { Hono } from "hono";
-import { raw } from "hono/html";
 import { issueLines } from "../../config.js";
-import { renderHallSvg } from "../../hall-svg.js";
 import { HALL_KEY, SHOWING_KEY } from "../../keys.js";
 import type { Config, Hunt } from "../../model.js";
 import { pageContext, renderPage, type AppDeps, type AppEnv } from "../app.js";
 import { Button, Card, Notice, PageHeader } from "../components.js";
+import { HallPair } from "../parts/browse.js";
 import { bodyText, FormGrid, noErrors, nullableNumber, splitErrors, splitList, TextField, Wide, type FieldErrors } from "../parts/forms.js";
 import { ErrorList } from "../parts/hunt-form.js";
-import { movieTitleFor } from "../parts/titles.js";
-import { copy, formatTier, localized } from "../i18n.js";
+import { copy, localized } from "../i18n.js";
 
 type PageContext = Parameters<typeof renderPage>[0];
 
@@ -63,13 +61,7 @@ export function registerHuntZoneRoutes(app: Hono<AppEnv>, deps: AppDeps): void {
   ) {
     if (!SHOWING_KEY.test(page.performance)) return c.notFound();
     const { hunt } = page;
-    const header = (
-      <PageHeader
-        title={ui.titleZone}
-        description={ui.descriptionZone}
-        back={{ href: `/hunts/${hunt.id}`, label: common.actions.back }}
-      />
-    );
+    const header = (description: string) => <PageHeader title={ui.titleZone} description={description} back={{ href: `/hunts/${hunt.id}`, label: common.actions.back }} />;
     let view;
     try {
       view = await watcher.services.hall(page.performance, hunt.id);
@@ -80,19 +72,13 @@ export function registerHuntZoneRoutes(app: Hono<AppEnv>, deps: AppDeps): void {
         status: 500,
         body: (
           <>
-            {header}
+            {header(hunt.name)}
             <Notice tone="danger">{ui.zonePage.unavailable}</Notice>
           </>
         ),
       });
     }
     const viewHallKey = view.performance.hallKey;
-    const options = {
-      title: await movieTitleFor(deps, view.performance.key, view.performance.title, hunt.theatres),
-      subtitle: ui.zonePage.hallSubtitle(hunt.name, view.performance.screenName),
-      labels: copy.hall.labels,
-      formatTier,
-    };
     const values = page.values ?? zoneFormValuesOf(hunt, viewHallKey);
     const nonce = pageContext(c, deps).nonce;
     return renderPage(c, deps, {
@@ -101,17 +87,16 @@ export function registerHuntZoneRoutes(app: Hono<AppEnv>, deps: AppDeps): void {
       status: page.status,
       body: (
         <>
-          {header}
+          {header(ui.zonePage.hallSubtitle(hunt.name, view.performance.screenName))}
           <ErrorList errors={page.errors.general} />
           <div class="flex flex-col gap-4">
             <Card>
-              <div class="hall-svg dark:hidden">{raw(renderHallSvg(view.hall, view.occupancy, view.analysis, view.rule, { ...options, theme: "light" }))}</div>
-              <div class="hall-svg hidden dark:block">{raw(renderHallSvg(view.hall, view.occupancy, view.analysis, view.rule, { ...options, theme: "dark" }))}</div>
+              <p class="mb-3 text-sm text-muted">{ui.zonePage.pick}</p>
+              <HallPair view={{ ...view, tiers: [] }} />
             </Card>
-            <Card title={ui.titleZone}>
+            <Card>
               <form method="post" action={`/hunts/${hunt.id}/zone`} class="flex flex-col gap-4" data-hall-picker>
                 <input type="hidden" name="performance" value={page.performance} />
-                <p class="text-sm text-muted">{ui.zonePage.pick}</p>
                 <FormGrid>
                   <Wide>
                     <TextField name="rows" label={ui.zonePage.rows} value={values.rows} hint={ui.zonePage.rowsHint} error={page.errors.fields["rows"]} />

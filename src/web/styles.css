@@ -151,10 +151,22 @@ body {
   fill: var(--muted);
 }
 
-.hall-svg svg {
-  width: 100%;
-  height: auto;
+.hall-drawing svg {
   display: block;
+  max-width: 100%;
+  height: auto;
+  margin-inline: auto;
+}
+
+@media (width < 40rem) {
+  .hall-scroll {
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+  }
+
+  .hall-scroll svg {
+    max-width: none;
+  }
 }
 
 html:not(.js) [data-needs-js] {

@@ -26,8 +26,8 @@ describe("The Space cinemas in the web UI", () => {
 
     expect(html).toContain('href="/theatres/space-1028"');
     expect(html).toContain("The Space Beinasco");
-    expect(html).toContain(">The Space</span>");
-    expect(html.indexOf(">Piemonte</h2>")).toBeLessThan(html.indexOf("The Space Beinasco"));
+    expect(html).toContain(" · The Space</span>");
+    expect(html.indexOf(">Piemonte (")).toBeLessThan(html.indexOf("The Space Beinasco"));
   });
 
   it("shows the programming of a The Space cinema and the showings of a film", async () => {
@@ -56,6 +56,6 @@ describe("The Space cinemas in the web UI", () => {
   });
 
   it("finds the The Space cinemas of a film", async () => {
-    expect(await page("/search?movie=avengers-doomsday")).toContain('href="/theatres/space-1028/movies/avengers-doomsday?from=');
+    expect(await page("/theatres?movie=avengers-doomsday")).toContain('href="/theatres/space-1028/movies/avengers-doomsday?from=');
   });
 });

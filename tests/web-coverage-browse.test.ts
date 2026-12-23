@@ -232,17 +232,17 @@ describe("search", () => {
     const { instance } = await createWebApp(harness);
     harness.world.failHost(UCI_HOST, 500);
 
-    const html = await (await instance.request("/search?q=zzzz")).text();
+    const html = await (await instance.request("/theatres?q=zzzz")).text();
 
     expect(html).toContain("Catalogo dei film non disponibile");
-    expect(html).toContain("Nessun film trovato.");
+    expect(html).toContain("Nessun cinema o film trovato.");
   });
 
   it("falls back to the exact title when only the catalog is down", async () => {
     failPath(harness, (url) => url.pathname === "/api/movies");
     const { instance } = await createWebApp(harness);
 
-    const html = await (await instance.request("/search?q=Dune%3A%20Parte%20Tre")).text();
+    const html = await (await instance.request("/theatres?q=Dune%3A%20Parte%20Tre")).text();
 
     expect(html).toContain("Catalogo dei film non disponibile");
     expect(html).toContain('href="/theatres/uci-cinemas-verona/movies/dune-parte-tre?from=');
@@ -251,7 +251,7 @@ describe("search", () => {
   it("says no theatre shows the chosen film when UCI lists none", async () => {
     const { instance } = await createWebApp(harness);
 
-    const html = await (await instance.request("/search?q=isola&movie=lisola-dei-ricordi")).text();
+    const html = await (await instance.request("/theatres?q=isola&movie=lisola-dei-ricordi")).text();
 
     expect(html).toContain("Nessun cinema lo proietta per ora.");
   });
@@ -259,7 +259,7 @@ describe("search", () => {
   it("limits the query to one hundred characters", async () => {
     const { instance } = await createWebApp(harness);
 
-    const html = await (await instance.request(`/search?q=${"a".repeat(150)}`)).text();
+    const html = await (await instance.request(`/theatres?q=${"a".repeat(150)}`)).text();
 
     expect(html).toContain(`value="${"a".repeat(100)}"`);
     expect(html).not.toContain("a".repeat(101));
