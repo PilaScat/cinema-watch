@@ -107,6 +107,18 @@ async function addAndDeleteHunt(label, theatre) {
   const offered = await call((value) => [...document.querySelectorAll("input[name=theatre]")].some((box) => box.value === value), theatre);
   check(`${label}: cinema nel form`, offered, offered ? "" : "elenco dei cinema non pronto");
   if (!offered) return;
+  const filtered = await call((value) => {
+    const filter = document.querySelector("[data-theatre-filter]");
+    const box = [...document.querySelectorAll("input[name=theatre]")].find((input) => input.value === value);
+    filter.value = box.closest("[data-theatre-row]").dataset.search;
+    filter.dispatchEvent(new Event("input", { bubbles: true }));
+    const shown = [...document.querySelectorAll("[data-theatre-row]")].filter((row) => row.checkVisibility()).length;
+    const visible = box.checkVisibility();
+    filter.value = "";
+    filter.dispatchEvent(new Event("input", { bubbles: true }));
+    return { shown, visible };
+  }, theatre);
+  check(`${label}: elenco dei cinema filtrato`, filtered.visible && filtered.shown < 10, JSON.stringify(filtered));
   await call(
     (name, value) => {
       document.querySelector("input[name=name]").value = name;
@@ -126,6 +138,8 @@ async function addAndDeleteHunt(label, theatre) {
   for (let attempt = 0; attempt < 40 && !(await movieListed()); attempt += 1) {
     await new Promise((resolve) => setTimeout(resolve, 150));
   }
+  const chosen = await evaluate("document.querySelector('[data-chosen-theatres]').innerText.trim()");
+  check(`${label}: cinema scelto in alto`, chosen !== "", chosen);
   const listed = await evaluate("[...document.querySelectorAll('select[name=movieListed] option')].map((o) => o.value).filter(Boolean)");
   check(`${label}: menu dei film ricaricato dal cinema scelto`, listed.includes(movie), listed.join(", "));
   await call(
@@ -140,11 +154,14 @@ async function addAndDeleteHunt(label, theatre) {
   );
   await evaluate("document.querySelector('form[action=\"/hunts\"]').requestSubmit()");
   await settle();
-  const href = await call((name) => [...document.querySelectorAll("a")].find((link) => link.textContent.trim() === name)?.getAttribute("href") ?? "", label);
-  const added = (await evaluate("location.pathname")) === "/" && href !== "";
+  const added = (await evaluate("location.search")) === "?saved=1" && (await evaluate("document.querySelector('h1').textContent")) === label && (await evaluate("document.body.innerText")).includes("Caccia salvata.");
   check(`${label}: caccia aggiunta dal form`, added, added ? "" : await evaluate("location.pathname + ' ' + document.body.innerText.slice(0, 120)"));
   if (!added) return;
-  await open(href);
+  await click("form[action$='/pause'] button");
+  check(`${label}: Metti in pausa`, (await evaluate("document.body.innerText")).includes("In pausa"));
+  await click("form[action$='/resume'] button");
+  check(`${label}: Riattiva dalla pausa`, !(await evaluate("document.body.innerText")).includes("In pausa"));
+  await call(() => document.querySelector("form[action$='/delete']").closest("details").setAttribute("open", ""));
   await click("form[action$='/delete'] button[data-confirm]");
   const armed = await evaluate("document.querySelector(\"form[action$='/delete'] button\").dataset.armed");
   await click("form[action$='/delete'] button[data-confirm]");
