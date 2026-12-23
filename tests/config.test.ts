@@ -59,6 +59,7 @@ describe("defaults", () => {
       home: null,
       radiusKm: null,
       t18Hosts: [],
+      favouriteTheatres: [],
       language: "en",
       wallet: null,
     });
@@ -200,6 +201,7 @@ function fullConfig(): Config {
     home: { lat: 45.4384, lon: 10.9916 },
     radiusKm: 80,
     t18Hosts: ["splendorbari.18tickets.it"],
+    favouriteTheatres: ["uci-cinemas-verona", "webtic-5779"],
     language: "it",
     wallet: null,
   };
@@ -419,6 +421,16 @@ describe("migration and versions", () => {
     expect(language).toBe("en");
     expect(migrated.ok ? migrated.config : null).toEqual({ schemaVersion: 6, settings: { ...settings, language: "it" }, hunts: [] });
     expect(inItalian(unknown)).toEqual({ ok: false, errors: ["settings.language: valore non ammesso"] });
+  });
+
+  it("starts a version 5 config with no favourite cinemas, and refuses one that is not a cinema", () => {
+    const { favouriteTheatres, ...settings } = DEFAULT_SETTINGS;
+    const migrated = parseConfig({ schemaVersion: 5, settings, hunts: [] });
+    const wrong = parseConfig({ ...defaultConfig(), settings: { ...DEFAULT_SETTINGS, favouriteTheatres: ["../etc"] } });
+
+    expect(favouriteTheatres).toEqual([]);
+    expect(migrated.ok ? migrated.config.settings.favouriteTheatres : null).toEqual([]);
+    expect(wrong.ok ? [] : wrong.issues.map((issue) => issue.path)).toEqual(["settings.favouriteTheatres[0]"]);
   });
 
   it("turns the token and the chats of a version 5 config into addresses", () => {

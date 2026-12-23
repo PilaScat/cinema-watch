@@ -170,6 +170,18 @@ describe("morning reading", () => {
     expect(await ticked()).toBe(1);
   });
 
+  it("reads a favourite cinema every morning, long after it was last opened", async () => {
+    const { watcher } = await createWebApp(harness, { mutate: (config) => (config.hunts = []) });
+    await watcher.setFavourite(VERONA, true);
+    const first = await ticked();
+    harness.set(Date.parse("2027-02-17T08:30:00+01:00"));
+    const later = await ticked();
+    await watcher.setFavourite(VERONA, false);
+    harness.set(Date.parse("2027-02-18T08:30:00+01:00"));
+
+    expect([first, later, await ticked()]).toEqual([1, 1, 0]);
+  });
+
   it("tries again a cinema that did not answer, an hour later", async () => {
     const { instance, watcher } = await createWebApp(harness, { mutate: (config) => (config.hunts = []) });
     await instance.request(`/theatres/${VERONA}`);

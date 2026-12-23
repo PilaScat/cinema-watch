@@ -38,7 +38,7 @@ export interface DayProgramme {
   record(theatreSlug: string, showings: Showing[]): void;
   withStarted(theatreSlug: string, programming: Map<IsoDay, Showing[]>): Map<IsoDay, Showing[]>;
   markOpened(theatreSlug: string): void;
-  unread(huntedTheatres: string[]): string[];
+  unread(wantedTheatres: string[]): string[];
   save(): Promise<void>;
 }
 
@@ -85,9 +85,9 @@ export async function createDayProgramme(store: Store, now: () => number): Promi
     markOpened(theatreSlug) {
       current().opened[theatreSlug] = today();
     },
-    unread(huntedTheatres) {
+    unread(wantedTheatres) {
       const { theatres, opened } = current();
-      return [...new Set([...huntedTheatres, ...Object.keys(opened)])].filter((theatreSlug) => theatres[theatreSlug] === undefined);
+      return [...new Set([...wantedTheatres, ...Object.keys(opened)])].filter((theatreSlug) => theatres[theatreSlug] === undefined);
     },
     async save() {
       const next = JSON.stringify(current());

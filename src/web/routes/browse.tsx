@@ -14,10 +14,10 @@ import { searchMovies } from "../../movie-search.js";
 import { groupCatalog, groupOfSlug, type MovieGroup, type MovieVariant } from "../../movie-groups.js";
 import { pageContext, renderPage, type AppDeps, type AppEnv } from "../app.js";
 import { ActionForm, Badge, Button, buttonClass, Card, Chips, Empty, Field, FilterForm, inputClass, LinkButton, Notice, PageHeader, Stat, TextLink } from "../components.js";
-import { DayTabs, HallPair, HallPreview, MovieCard, ShowingFilters, ShowingRow, TheatreGroup, TrendSection } from "../parts/browse.js";
+import { DayTabs, HallPair, HallPreview, MovieCard, ShowingFilters, ShowingRow, TheatreGroup, TrendSection, type TheatreListing } from "../parts/browse.js";
 import { withDuration } from "../parts/duration.js";
 import { filterChoices, matching } from "../parts/filters.js";
-import { backHref, fromOf, hereOf, queryString, withFrom, withQuery } from "../parts/navigation.js";
+import { backHref, fromOf, hereOf, queryString, withFrom, withQuery, type PageQuery } from "../parts/navigation.js";
 import { fullPrices, lowestPrice, reducedPrices } from "../parts/prices.js";
 import { movieTitleFor } from "../parts/titles.js";
 import { ISO_DAY, SHOWING_KEY, SLUG } from "../../keys.js";
@@ -67,6 +67,10 @@ async function loadHistory(deps: AppDeps, key: string): Promise<HistoryPoint[]> 
   }
 }
 
+function byName(theatres: Theatre[]): Theatre[] {
+  return [...theatres].sort((a, b) => a.name.localeCompare(b.name, "it"));
+}
+
 function groupByRegion(theatres: Theatre[]): Array<[string, Theatre[]]> {
   const groups = new Map<string, Theatre[]>();
   for (const theatre of theatres) {
@@ -75,7 +79,7 @@ function groupByRegion(theatres: Theatre[]): Array<[string, Theatre[]]> {
   }
   return [...groups.entries()]
     .sort(([a], [b]) => a.localeCompare(b, "it"))
-    .map(([region, items]) => [region, items.sort((a, b) => a.name.localeCompare(b.name, "it"))]);
+    .map(([region, items]) => [region, byName(items)]);
 }
 
 function programmeGroups(programming: Map<IsoDay, Showing[]>): MovieGroup[] {
@@ -101,18 +105,36 @@ function movieShowings(programming: Map<IsoDay, Showing[]>, movies: Set<string>)
     .sort(([a], [b]) => a.localeCompare(b));
 }
 
-function TheatreList(props: { theatres: Theatre[]; settings: Settings; showAll: boolean; farHref: string }) {
+function theatresQuery(query: string, showAll: boolean): PageQuery {
+  return { q: query === "" ? undefined : query, all: showAll ? "1" : undefined };
+}
+
+function TheatreList(props: { theatres: Theatre[]; settings: Settings; showAll: boolean; query: string }) {
   const ui = copy.ui.theatres;
-  const home = props.settings.home;
-  if (home === null) return <>{groupByRegion(props.theatres).map(([region, items]) => <TheatreGroup region={region} theatres={items} />)}</>;
-  const { near, far } = byDistance(props.theatres, home, props.settings.radiusKm);
-  const distances = new Map([...near, ...far].map((item) => [item.theatre.slug, item.km]));
+  const { home, radiusKm, favouriteTheatres } = props.settings;
+  const listing: TheatreListing = { keep: theatresQuery(props.query, props.showAll) };
+  const favourites = props.theatres.filter((theatre) => favouriteTheatres.includes(theatre.slug));
+  const others = props.theatres.filter((theatre) => !favouriteTheatres.includes(theatre.slug));
+  if (home === null) {
+    return (
+      <>
+        {favourites.length > 0 ? <TheatreGroup {...listing} region={ui.favouritesTitle} theatres={byName(favourites)} favourite /> : null}
+        {groupByRegion(others).map(([region, items]) => (
+          <TheatreGroup {...listing} region={region} theatres={items} />
+        ))}
+      </>
+    );
+  }
+  const starred = byDistance(favourites, home, null).near;
+  const { near, far } = byDistance(others, home, radiusKm);
+  const measured: TheatreListing = { ...listing, distances: new Map([...starred, ...near, ...far].map((item) => [item.theatre.slug, item.km])) };
   return (
     <>
-      {near.length > 0 ? <TheatreGroup region={ui.nearTitle(props.settings.radiusKm)} theatres={near.map((item) => item.theatre)} distances={distances} /> : null}
-      {far.length > 0 && props.showAll ? <TheatreGroup region={ui.farTitle} theatres={far.map((item) => item.theatre)} distances={distances} /> : null}
+      {starred.length > 0 ? <TheatreGroup {...measured} region={ui.favouritesTitle} theatres={starred.map((item) => item.theatre)} favourite /> : null}
+      {near.length > 0 ? <TheatreGroup {...measured} region={ui.nearTitle(radiusKm)} theatres={near.map((item) => item.theatre)} /> : null}
+      {far.length > 0 && props.showAll ? <TheatreGroup {...measured} region={ui.farTitle} theatres={far.map((item) => item.theatre)} /> : null}
       {far.length > 0 && !props.showAll ? (
-        <TextLink href={props.farHref}>
+        <TextLink href={withQuery("/theatres", theatresQuery(props.query, true))}>
           {ui.showFar(far.length)}
         </TextLink>
       ) : null}
@@ -142,7 +164,7 @@ function TheatresPage(props: { theatres: Theatre[] | null; query: string; settin
       {shown.length === 0 ? (
         <Empty text={ui.empty} />
       ) : (
-        <TheatreList theatres={shown} settings={props.settings} showAll={props.showAll} farHref={`/theatres?${queryString({ q: props.query === "" ? undefined : props.query, all: "1" })}`} />
+        <TheatreList theatres={shown} settings={props.settings} showAll={props.showAll} query={props.query} />
       )}
     </>
   );
@@ -205,12 +227,13 @@ export function registerBrowseRoutes(app: Hono<AppEnv>, deps: AppDeps): void {
   const theatresUi = localized((all) => all.ui.theatres);
   const searchUi = localized((all) => all.ui.search);
 
+  const listQuery = (c: Context<AppEnv>): string => (c.req.query("q") ?? "").trim().slice(0, MAX_QUERY);
+  const showsAll = (c: Context<AppEnv>): boolean => c.req.query("all") === "1";
+
   app.get("/theatres", async (c) => {
-    const query = (c.req.query("q") ?? "").trim().slice(0, MAX_QUERY);
     const theatres = await loadTheatres(deps);
     const settings = deps.watcher.config().settings;
-    const showAll = c.req.query("all") === "1";
-    return renderPage(c, deps, { title: theatresUi.title, section: "theatres", body: <TheatresPage theatres={theatres} query={query} settings={settings} showAll={showAll} venues={deps.watcher.services.venueStatus()} /> });
+    return renderPage(c, deps, { title: theatresUi.title, section: "theatres", body: <TheatresPage theatres={theatres} query={listQuery(c)} settings={settings} showAll={showsAll(c)} venues={deps.watcher.services.venueStatus()} /> });
   });
 
   app.get("/theatres/:slug", async (c) => {
@@ -266,6 +289,18 @@ export function registerBrowseRoutes(app: Hono<AppEnv>, deps: AppDeps): void {
         </>
       ),
     });
+  });
+
+  app.post("/theatres/:slug/favourite", async (c) => {
+    const slug = c.req.param("slug");
+    if (!(await loadTheatres(deps))?.some((theatre) => theatre.slug === slug)) return c.notFound();
+    await deps.watcher.setFavourite(slug, true);
+    return c.redirect(withQuery("/theatres", theatresQuery(listQuery(c), showsAll(c))), 303);
+  });
+
+  app.post("/theatres/:slug/unfavourite", async (c) => {
+    await deps.watcher.setFavourite(c.req.param("slug"), false);
+    return c.redirect(withQuery("/theatres", theatresQuery(listQuery(c), showsAll(c))), 303);
   });
 
   app.post("/theatres/:slug/refresh", async (c) => {

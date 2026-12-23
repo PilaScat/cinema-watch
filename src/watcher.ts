@@ -174,6 +174,7 @@ export interface Watcher {
   resume(huntId: string): Promise<void>;
   markBought(huntId: string): Promise<void>;
   restore(huntId: string): Promise<void>;
+  setFavourite(theatreSlug: string, favourite: boolean): Promise<void>;
   confirmMovie(huntId: string, slug: string): Promise<void>;
   confirmHallZone(huntId: string, hallKey: string): Promise<void>;
   close(): Promise<void>;
@@ -572,7 +573,7 @@ export async function createWatcher(options: WatcherOptions): Promise<Watcher> {
 
   function startDayRead(): void {
     if (closed || dayReading || dryRun || now() < dayRetryAt) return;
-    const unread = dayProgramme.unread(config.hunts.filter(isActive).flatMap((hunt) => hunt.theatres));
+    const unread = dayProgramme.unread([...config.settings.favouriteTheatres, ...config.hunts.filter(isActive).flatMap((hunt) => hunt.theatres)]);
     if (unread.length === 0) return;
     dayReading = true;
     dayRun = readDay(unread).finally(() => {
@@ -935,6 +936,11 @@ export async function createWatcher(options: WatcherOptions): Promise<Watcher> {
     await writeConfig({ ...config, hunts: config.hunts.map((hunt) => (hunt.id === huntId ? { ...hunt, archivedAt: null } : hunt)) });
   }
 
+  async function setFavouriteLocked(theatreSlug: string, favourite: boolean): Promise<void> {
+    const others = config.settings.favouriteTheatres.filter((slug) => slug !== theatreSlug);
+    await writeConfig({ ...config, settings: { ...config.settings, favouriteTheatres: favourite ? [...others, theatreSlug] : others } });
+  }
+
   async function setMute(huntId: string, mutedUntil: number | null): Promise<void> {
     setHuntState(huntId, { ...huntStateOf(state, huntId), mutedUntil });
     await persistState();
@@ -964,6 +970,7 @@ export async function createWatcher(options: WatcherOptions): Promise<Watcher> {
     resume: (huntId: string) => exclusive(() => setMute(huntId, null)),
     markBought: (huntId: string) => exclusive(() => archive([huntId])),
     restore: (huntId: string) => exclusive(() => restoreLocked(huntId)),
+    setFavourite: (theatreSlug: string, favourite: boolean) => exclusive(() => setFavouriteLocked(theatreSlug, favourite)),
     confirmMovie: (huntId: string, slug: string) => exclusive(() => confirmMovieLocked(huntId, slug)),
     confirmHallZone: (huntId: string, hallKey: string) => exclusive(() => confirmHallZoneLocked(huntId, hallKey)),
     close,
