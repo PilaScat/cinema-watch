@@ -192,3 +192,8 @@ export interface HallRenderOptions {
   tiers?: PriceTier[];
   compact?: boolean;
 }
+
+export interface HallLegendItem {
+  swatch: string;
+  text: string;
+}
