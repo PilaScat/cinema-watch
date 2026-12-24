@@ -373,11 +373,16 @@ function bindReload() {
   const { reloadAfter, reloadPath } = document.body.dataset;
   if (reloadAfter === undefined) return;
   let due = Date.now() + Number(reloadAfter);
+  let leavingUntil = 0;
+  const isInUse = () => document.hidden || Date.now() < leavingUntil || document.querySelector(IN_USE) !== null;
+  document.addEventListener("click", (event) => {
+    if (event.target.closest("a[href]")) leavingUntil = Date.now() + RELOAD_RETRY_MS;
+  });
   const reload = async () => {
-    if (Date.now() < due || document.hidden || document.querySelector(IN_USE)) return;
+    if (Date.now() < due || isInUse()) return;
     due = Date.now() + RELOAD_RETRY_MS;
     const isUp = await fetch("/health").then(({ ok }) => ok, () => false);
-    if (!isUp || document.querySelector(IN_USE)) return;
+    if (!isUp || isInUse()) return;
     history.replaceState(null, "", reloadPath + window.location.hash);
     window.location.reload();
   };

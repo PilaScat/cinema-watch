@@ -182,6 +182,21 @@ describe("nextRoundAt", () => {
     expect(roundOf({}, beforeWinterTime, quietFrom("00:00", "08:00"), beforeWinterTime)).toBe(Date.parse("2026-10-25T07:01:00Z"));
     expect(roundOf({}, at + MINUTE, quietFrom("23:00", "07:59"))).toBe(at + MINUTE);
   });
+
+  it("knows that the hour repeated in October is quiet twice", () => {
+    const firstTime = Date.parse("2026-10-25T00:15:00Z");
+    const secondTime = Date.parse("2026-10-25T01:15:00Z");
+    const night = quietFrom("23:00", "02:30");
+
+    expect(roundOf({}, firstTime, night, firstTime)).toBe(Date.parse("2026-10-25T00:31:00Z"));
+    expect(roundOf({}, secondTime, night, secondTime)).toBe(Date.parse("2026-10-25T01:31:00Z"));
+  });
+
+  it("does not take the hour after the end for free when the quiet hours last almost all day", () => {
+    const morning = Date.parse("2026-12-01T08:10:00Z");
+
+    expect(roundOf({}, morning, quietFrom("09:00", "08:30"), morning)).toBe(Date.parse("2026-12-02T07:31:00Z"));
+  });
 });
 
 describe("isDue", () => {

@@ -8,6 +8,7 @@ import { huntStateOf } from "./state.js";
 import type { IsoDay } from "./types.js";
 
 const MINUTE = 60_000;
+const HOUR = 60 * MINUTE;
 const JITTER = 0.1;
 export const MANUAL_REFRESH_MS = 30_000;
 export const ERROR_WARNING_AFTER_MS = 30 * MINUTE;
@@ -60,7 +61,8 @@ function quietEnd(settings: Config["settings"], at: number): number {
   if (hours === null || !isQuiet(settings, at)) return at;
   const endOn = (day: IsoDay): number => romeInstant(day, hours.to) + MINUTE;
   const today = romeToday(new Date(at));
-  return endOn(today) > at ? endOn(today) : endOn(addDays(today, 1));
+  const inRepeatedHour = endOn(today) + HOUR;
+  return [endOn(today), inRepeatedHour].find((end) => end > at && !isQuiet(settings, end)) ?? endOn(addDays(today, 1));
 }
 
 export function nextRoundAt(hunts: Hunt[], settings: Config["settings"], state: State, at: number): number | null {
