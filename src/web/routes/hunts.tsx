@@ -10,7 +10,7 @@ import { absoluteSummary, bodyText, noErrors, splitErrors, type FieldErrors } fr
 import { ErrorList, HuntFormBody, huntFieldOf, huntOfValues, preferListed, valuesOfBody, valuesOfHunt, valuesOfQuery, type HuntValues } from "../parts/hunt-form.js";
 import { huntSummary, isActive, MoreActions, RoundActions, RoundTimes, StateBadge } from "../parts/hunt-actions.js";
 import { automaticName } from "../parts/hunt-name.js";
-import { destinationErrors, DestinationTestForm, namingOf, NotReceivingNotice } from "../parts/destinations.js";
+import { destinationErrors, DestinationTestForm, editsOf, NotReceivingNotice } from "../parts/destinations.js";
 import { HallZonesCard, PendingCard, ShowingsCard } from "../parts/hunt-status.js";
 import { listedMovies, MAX_MOVIE_THEATRES } from "../parts/movies.js";
 import { backHref, fromOf, withFrom } from "../parts/navigation.js";
@@ -148,7 +148,7 @@ export function registerHuntsRoutes(app: Hono<AppEnv>, deps: AppDeps): void {
         ...config,
         hunts: hunt ? config.hunts.map((item) => (item.id === hunt.id ? built(item) : item)) : [...config.hunts, built(base)],
       }),
-      namingOf(values.destinations),
+      editsOf(values.destinations),
     );
     if (result.ok) return c.redirect(`/hunts/${base.id}?saved=1`, 303);
     const { hunts } = watcher.config();

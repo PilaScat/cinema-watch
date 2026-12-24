@@ -24,6 +24,7 @@ import { RESET_COMMAND } from "./parts/access.js";
 import { hereOf, withFrom } from "./parts/navigation.js";
 import { registerAccessRoutes } from "./routes/access.js";
 import { registerBrowseRoutes } from "./routes/browse.js";
+import { registerDeviceRoutes } from "./routes/devices.js";
 import { registerHomeRoutes } from "./routes/home.js";
 import { registerHuntZoneRoutes } from "./routes/hunt-zone.js";
 import { registerHuntsRoutes } from "./routes/hunts.js";
@@ -60,7 +61,7 @@ const PDF_BODY_LIMIT = MAX_PDF_BYTES + 64 * 1024;
 const PDF_UPLOAD_PATH = "/tickets/read";
 const LANGUAGE_COOKIE = "language";
 const LANGUAGE_DAYS = 365;
-const PUBLIC_PATHS = [/^\/health$/, /^\/assets\//, /^\/manifest\.webmanifest$/];
+const PUBLIC_PATHS = [/^\/health$/, /^\/sw\.js$/, /^\/assets\//, /^\/manifest\.webmanifest$/];
 const SIGN_IN_PATHS = [/^\/api\/status$/, /^\/login$/, /^\/login\/passkey$/, /^\/login\/passkey\/options$/, /^\/setup$/];
 const ASSET_NAME = /^[A-Za-z0-9-]+\.(png|svg|ttf|css|js)$/;
 const CONTENT_TYPES: Record<string, string> = {
@@ -241,6 +242,7 @@ export async function createApp(deps: AppDeps): Promise<Hono<AppEnv>> {
   );
 
   app.use("/assets/*", etag());
+  app.get("/sw.js", (c) => serveFile(c, assets, publicDir, "sw.js"));
   app.get("/assets/:folder{(fonts|icons)}/:name", (c) => serveFile(c, assets, join(assetsDir, c.req.param("folder")), c.req.param("name")));
   app.get("/assets/:name", (c) => {
     const name = c.req.param("name");
@@ -265,6 +267,7 @@ export async function createApp(deps: AppDeps): Promise<Hono<AppEnv>> {
   });
 
   registerHomeRoutes(app, deps);
+  registerDeviceRoutes(app, deps);
   registerHuntsRoutes(app, deps);
   registerHuntZoneRoutes(app, deps);
   registerBrowseRoutes(app, deps);

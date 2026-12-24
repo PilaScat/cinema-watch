@@ -1,10 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { addressId } from "../src/apprise-address.js";
 import { createHunt, defaultConfig } from "../src/config.js";
 import type { Config, Hunt, HuntEvent, HuntState, ShowingSnapshot, State } from "../src/model.js";
 import { emptyHuntState } from "../src/round.js";
 import type { HuntObservation } from "../src/runner.js";
-import type { AppriseResult } from "../src/apprise.js";
 import { emptyState } from "../src/state.js";
 import {
   deliveryOf,
@@ -24,6 +22,7 @@ import {
   nextRunAt,
   notReceivingAfter,
   refreshedRecently,
+  type Outcome,
 } from "../src/watcher-rules.js";
 
 const MINUTE = 60_000;
@@ -194,46 +193,53 @@ describe("hallsToReconfirm", () => {
 });
 
 describe("deliveryOf", () => {
-  const sent = (address: string): AppriseResult => ({ address, error: null, pictureError: null });
-  const main = ["tgram://token/1", "ntfy://home"];
-  const names = new Map([[main[0], "Family"], [main[1], "Home"]]);
-  const nameOf = (address: string): string => names.get(address) ?? "Friends";
+  const sent = (id: string): Outcome => ({ id, error: null, pictureError: null, isLost: false });
+  const main = ["family", "home"] as const;
+  const names = new Map<string, string>([[main[0], "Family"], [main[1], "Home"]]);
+  const nameOf = (id: string): string => names.get(id) ?? "Friends";
 
   it("is delivered when one of the main destinations took the text, and names who failed", () => {
-    expect(deliveryOf([{ ...sent("tgram://token/1"), error: "chat not found" }, sent("ntfy://home")], main, nameOf)).toEqual({ delivered: true, errors: ["Family: chat not found"], pictureErrors: [] });
+    expect(deliveryOf([{ ...sent("family"), error: "chat not found" }, sent("home")], [...main], nameOf)).toEqual({ delivered: true, errors: ["Family: chat not found"], pictureErrors: [] });
   });
 
   it("is not delivered when only an extra destination took it", () => {
-    const results = [...main.map((address) => ({ ...sent(address), error: "refused" })), sent("ntfy://friends")];
+    const results = [...main.map((id) => ({ ...sent(id), error: "refused" })), sent("friends")];
 
-    expect(deliveryOf(results, main, nameOf)).toEqual({ delivered: false, errors: ["Family: refused", "Home: refused"], pictureErrors: [] });
+    expect(deliveryOf(results, [...main], nameOf)).toEqual({ delivered: false, errors: ["Family: refused", "Home: refused"], pictureErrors: [] });
   });
 
   it("is delivered when only the seat maps failed, and says it apart", () => {
-    expect(deliveryOf([{ ...sent("ntfy://home"), pictureError: "attachment too big" }], main, nameOf)).toEqual({ delivered: true, errors: [], pictureErrors: ["Home: attachment too big"] });
+    expect(deliveryOf([{ ...sent("home"), pictureError: "attachment too big" }], [...main], nameOf)).toEqual({ delivered: true, errors: [], pictureErrors: ["Home: attachment too big"] });
   });
 
   it("is not delivered without destinations", () => {
-    expect(deliveryOf([], main, nameOf)).toEqual({ delivered: false, errors: [], pictureErrors: [] });
+    expect(deliveryOf([], [...main], nameOf)).toEqual({ delivered: false, errors: [], pictureErrors: [] });
   });
 });
 
 describe("notReceivingAfter", () => {
-  const [family, home] = ["tgram://token/1", "ntfy://home"] as const;
-  const result = (address: string, error: string | null, pictureError: string | null = null): AppriseResult => ({ address, error, pictureError });
+  const [family, home] = ["family", "home"] as const;
+  const result = (id: string, error: string | null, pictureError: string | null = null): Outcome => ({ id, error, pictureError, isLost: false });
 
   it("remembers since when a destination fails, with the last reason", () => {
     const first = notReceivingAfter({}, [result(family, "refused"), result(home, null)], 1000);
     const second = notReceivingAfter(first, [result(family, "chat not found")], 2000);
 
-    expect(first).toEqual({ [addressId(family)]: { since: 1000, reason: "refused" } });
-    expect(second).toEqual({ [addressId(family)]: { since: 1000, reason: "chat not found" } });
+    expect(first).toEqual({ [family]: { since: 1000, reason: "refused", isLost: false } });
+    expect(second).toEqual({ [family]: { since: 1000, reason: "chat not found", isLost: false } });
   });
 
   it("forgets it at the first text that arrives, and leaves the others alone", () => {
     const failing = notReceivingAfter({}, [result(family, "refused"), result(home, "refused")], 1000);
 
-    expect(notReceivingAfter(failing, [result(family, null)], 2000)).toEqual({ [addressId(home)]: { since: 1000, reason: "refused" } });
+    expect(notReceivingAfter(failing, [result(family, null)], 2000)).toEqual({ [home]: { since: 1000, reason: "refused", isLost: false } });
+  });
+
+  it("knows when a device is lost, and forgets it with the next reason", () => {
+    const lost = notReceivingAfter({}, [{ ...result(home, "over"), isLost: true }], 1000);
+
+    expect(lost).toEqual({ [home]: { since: 1000, reason: "over", isLost: true } });
+    expect(notReceivingAfter(lost, [result(home, "refused")], 2000)).toEqual({ [home]: { since: 1000, reason: "refused", isLost: false } });
   });
 
   it("does not count refused seat maps", () => {

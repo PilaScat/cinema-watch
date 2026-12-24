@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { addressId, telegramAddress } from "../src/apprise-address.js";
 import { createHunt, defaultConfig, saveConfig } from "../src/config.js";
+import { NO_EDITS } from "../src/destinations.js";
 import type { Config, Hunt } from "../src/model.js";
 import { createStore } from "../src/store.js";
 import { saveT18Venues } from "../src/circuits/t18.js";
@@ -772,7 +773,7 @@ describe("watcher", () => {
     world.accept();
     await second.sendTest(addressId(PRIMARY));
 
-    expect(failing?.problem).toEqual({ since, reason: "Failed to send to ***: refused" });
+    expect(failing?.problem).toEqual({ since, reason: "Failed to send to ***: refused", isLost: false });
     expect(home?.problem).toBeNull();
     expect(second.destinationViews([PRIMARY])[0]?.problem).toBeNull();
   });
@@ -800,7 +801,7 @@ describe("watcher", () => {
       draft.settings.notifications = [PRIMARY, "ntfy://home"];
     });
     const subject = await watcher();
-    await subject.saveConfig(config, { chosen: { [addressId(PRIMARY)]: "Family" }, added: { name: "", addresses: [] } });
+    await subject.saveConfig(config, { ...NO_EDITS, names: { [addressId(PRIMARY)]: "Family" } });
     world.refuse(PRIMARY);
     await subject.tick();
     const errors = (await subject.events(20)).filter((entry) => entry.kind === "telegramError").map((entry) => entry.detail);

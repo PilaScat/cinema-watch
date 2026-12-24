@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { addressId } from "../src/apprise-address.js";
 import { createHunt, issueLines } from "../src/config.js";
 import { copy } from "../src/copy.js";
+import { NO_EDITS } from "../src/destinations.js";
 import { createHarness, PRIMARY, type Harness } from "./support/harness.js";
 
 let harness: Harness;
@@ -112,9 +113,9 @@ describe("watcher services for the web UI", () => {
     const watcher = await harness.watcher({ env: { APPRISE_URLS: "ntfy://my-topic" } });
     const nameOf = () => watcher.destinationViews(["ntfy://my-topic", friends]).map((view) => view.name);
 
-    await watcher.saveConfig(config, { chosen: { [addressId(friends)]: "ntfy 2" }, added: { name: "", addresses: [] } });
+    await watcher.saveConfig(config, { ...NO_EDITS, names: { [addressId(friends)]: "ntfy 2" } });
     const unchanged = existsSync(join(harness.dataDir, "destinations.json"));
-    await watcher.saveConfig(config, { chosen: { [addressId(friends)]: "ntfy" }, added: { name: "", addresses: [] } });
+    await watcher.saveConfig(config, { ...NO_EDITS, names: { [addressId(friends)]: "ntfy" } });
 
     expect(unchanged).toBe(false);
     expect(nameOf()).toEqual(["ntfy", "ntfy 2"]);

@@ -69,6 +69,10 @@ export function formatGroup(group: SeatGroup): string {
   return first === last ? `${group.rowLabel} ${first}` : `${group.rowLabel} ${first}-${last}`;
 }
 
+export function plainText(html: string): string {
+  return html.replace(/<\/?b>/g, "").replaceAll("&quot;", '"').replaceAll("&gt;", ">").replaceAll("&lt;", "<").replaceAll("&amp;", "&");
+}
+
 export function escapeHtml(text: string): string {
   return text
     .replaceAll("&", "&amp;")

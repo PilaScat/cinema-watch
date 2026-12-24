@@ -14,12 +14,14 @@ import { MAX_PASSWORD, MIN_PASSWORD } from "../../access/passwords.js";
 import { AccessFields, passwordIn, type PasswordErrors } from "../parts/access.js";
 import type { AccessServices } from "../session.js";
 import {
+  AddDevice,
   changedDestinations,
   destinationChangeOf,
   destinationErrors,
   DestinationFields,
   DestinationTestForm,
-  namingOf,
+  DeviceForm,
+  editsOf,
   NO_CHANGE,
   type DestinationChange,
 } from "../parts/destinations.js";
@@ -353,7 +355,7 @@ function Lines(props: { items: string[] }) {
 function SettingsPage(props: {
   values: SettingsValues;
   errors: FieldErrors;
-  destinations: { views: DestinationView[]; source: NotificationSource };
+  destinations: { views: DestinationView[]; devices: DestinationView[]; source: NotificationSource };
   access: AccessState;
   passwordErrors: PasswordErrors;
   walletEmail: string | null;
@@ -370,18 +372,21 @@ function SettingsPage(props: {
       <PageNotices notice={props.notice} errors={props.errors.general} />
       <GroupIndex />
       <DestinationTestForm />
+      <DeviceForm />
       <form id="wallet-delete" method="post" action="/settings/wallet/delete" />
       <div class="flex flex-col gap-4">
         <form method="post" action="/settings" class="flex flex-col gap-4">
           <Group id="alerts">
             <Part title={ui.sections.destinations}>
               <DestinationFields
-                saved={isFixed ? [] : props.destinations.views}
+                saved={[...(isFixed ? [] : props.destinations.views), ...props.destinations.devices]}
                 change={values.destinations}
                 fixed={isFixed ? props.destinations : undefined}
                 hint={isFixed ? ui.fields.envHint : undefined}
                 errors={fieldError}
-              />
+              >
+                <AddDevice />
+              </DestinationFields>
             </Part>
             <Part title={ui.sections.times}>
               <FormGrid>
@@ -500,7 +505,7 @@ export function registerSettingsRoutes(app: Hono<AppEnv>, deps: AppDeps, service
         <SettingsPage
           values={options.values ?? valuesOfSettings(config.settings)}
           errors={options.errors ?? noErrors()}
-          destinations={{ views: watcher.destinationViews(addresses), source }}
+          destinations={{ views: watcher.destinationViews(addresses), devices: watcher.devices.views(), source }}
           access={c.get("access") ?? (await access.state())}
           passwordErrors={options.passwordErrors ?? {}}
           walletEmail={config.settings.wallet?.clientEmail ?? null}
@@ -517,6 +522,7 @@ export function registerSettingsRoutes(app: Hono<AppEnv>, deps: AppDeps, service
   app.get("/settings", (c) => {
     const done: Array<[query: string, value: string, text: string]> = [
       ["test", "ok", destinationTexts.tested],
+      ["device", "added", destinationTexts.deviceAdded],
       ["saved", "1", ui.saved],
       ["wallet", "deleted", ui.walletDeleted],
       ["access", "changed", ui.access.changed],
@@ -560,7 +566,7 @@ export function registerSettingsRoutes(app: Hono<AppEnv>, deps: AppDeps, service
     const walletChange = { key: bodyText(body, "walletKey") };
     const fields = destinationErrors(values.destinations);
     if (Object.keys(fields).length > 0) return page(c, { status: 400, values, errors: { fields, general: [] } });
-    const result = await watcher.saveConfig((config) => ({ ...config, settings: settingsOfValues(values, config.settings, walletChange) }), namingOf(values.destinations));
+    const result = await watcher.saveConfig((config) => ({ ...config, settings: settingsOfValues(values, config.settings, walletChange) }), editsOf(values.destinations));
     if (result.ok) return c.redirect("/settings?saved=1", 303);
     return page(c, { status: 400, values, errors: splitErrors(issueLines(result.issues, copy.validation), "settings.", settingsFieldOf) });
   });

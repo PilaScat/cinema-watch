@@ -1,6 +1,6 @@
 import { copy } from "./copy.js";
-import { escapeHtml, formatDay, formatEur, formatGroup, formatTime } from "./format.js";
-import type { Hunt, HuntEvent, RoundMessage, SeatSummary, ShowingSnapshot } from "./model.js";
+import { escapeHtml, formatDay, formatEur, formatGroup, formatTime, plainText } from "./format.js";
+import type { Hunt, HuntEvent, PushNote, RoundMessage, SeatSummary, ShowingSnapshot } from "./model.js";
 import type { SeatGroup } from "./types.js";
 
 export const TEXT_LIMIT = 4096;
@@ -233,6 +233,22 @@ function telegramFooter({ showings, hunt }: MessageLinks): string[] {
   return lines.filter((line) => line.length > 0).map((line) => line.map(telegramLink).join(copy.messages.separator));
 }
 
+export function noteOf(text: string, path: string): PushNote {
+  const [title = "", ...lines] = plainText(text).split("\n");
+  return { title, body: lines.join("\n").trim(), path };
+}
+
+function pathOf(events: HuntEvent[], huntId: string): string {
+  const keys = new Set(
+    events.map((event) => {
+      if (event.kind === "movieAppeared" || event.kind === "cancelled") return null;
+      return event.kind === "moved" ? event.to.key : event.showing.key;
+    }),
+  );
+  const [only] = keys;
+  return keys.size === 1 && only ? `/showings/${only}?hunt=${huntId}` : `/hunts/${huntId}`;
+}
+
 export function composeRound(events: HuntEvent[], context: ComposeContext): RoundMessage | null {
   if (events.length === 0) return null;
   const photos = rankedPhotoShowings(events, context.albumSize);
@@ -243,6 +259,7 @@ export function composeRound(events: HuntEvent[], context: ComposeContext): Roun
     text: fitText(sections, header, plainFooter(links)),
     telegramText: fitText(sections, header, telegramFooter(links)),
     photoKeys: photos.map((showing) => showing.key),
+    note: { ...noteOf(fitText(sections, header, []), pathOf(events, encodeURIComponent(context.hunt.id))), title: context.hunt.name },
   };
 }
 

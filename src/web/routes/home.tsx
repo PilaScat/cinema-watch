@@ -58,7 +58,7 @@ export function registerHomeRoutes(app: Hono<AppEnv>, deps: AppDeps): void {
     }
     const current = config.hunts.filter((hunt) => hunt.archivedAt === null);
     const archived = config.hunts.filter((hunt) => hunt.archivedAt !== null);
-    const hasDestination = deps.watcher.destinations().addresses.length > 0;
+    const hasDestination = deps.watcher.hasDestination();
     return renderPage(c, deps, {
       title: ui.title,
       section: "hunts",

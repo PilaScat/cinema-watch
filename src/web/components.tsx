@@ -273,9 +273,9 @@ export function Empty(props: { text: string; hint?: Child }) {
   );
 }
 
-export function Notice(props: { tone?: Tone; children: Child }) {
+export function Notice(props: { tone?: Tone; id?: string; children: Child }) {
   return (
-    <div class={cx("mb-4 flex items-center gap-2 rounded-lg px-3 py-2 text-sm", tones[props.tone ?? "neutral"])}>
+    <div id={props.id} class={cx("mb-4 flex items-center gap-2 rounded-lg px-3 py-2 text-sm", tones[props.tone ?? "neutral"])}>
       <Icon name="circleAlert" />
       <div>{props.children}</div>
     </div>

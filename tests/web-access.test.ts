@@ -26,6 +26,7 @@ const OPEN_ROUTES = [
   "GET /login",
   "GET /manifest.webmanifest",
   "GET /setup",
+  "GET /sw.js",
   "POST /login",
   "POST /login/passkey",
   "POST /login/passkey/options",
