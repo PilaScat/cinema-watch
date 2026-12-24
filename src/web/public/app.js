@@ -181,6 +181,61 @@ function revealInvalid() {
   );
 }
 
+async function postJson(url, body) {
+  const response = await fetch(url, { method: "POST", headers: { "content-type": "application/json", accept: "application/json" }, body: JSON.stringify(body), redirect: "error" });
+  if (!response.ok) throw new Error(String(response.status));
+  return response.json();
+}
+
+async function runAction(area, button, action) {
+  const problem = area.querySelector("[role=alert]");
+  problem.hidden = true;
+  button.disabled = true;
+  button.dataset.busy = "true";
+  try {
+    await action();
+  } catch {
+    problem.hidden = false;
+  } finally {
+    button.disabled = false;
+    delete button.dataset.busy;
+  }
+}
+
+function bindPasskeys() {
+  const hasPasskeys = typeof window.PublicKeyCredential?.parseCreationOptionsFromJSON === "function";
+  const supported = window.isSecureContext && hasPasskeys;
+  document.querySelectorAll("[data-passkey-area]").forEach((area) => {
+    area.hidden = !supported;
+  });
+  document.querySelectorAll("[data-passkey-blocked]").forEach((line) => {
+    line.hidden = line.dataset.passkeyBlocked === "insecure" ? window.isSecureContext : !window.isSecureContext || hasPasskeys;
+  });
+  if (!supported) return;
+
+  const login = document.querySelector("[data-passkey-login]");
+  const enter = login?.querySelector("button");
+  enter?.addEventListener("click", () =>
+    runAction(login, enter, async () => {
+      const options = await postJson("/login/passkey/options", {});
+      const credential = await navigator.credentials.get({ publicKey: PublicKeyCredential.parseRequestOptionsFromJSON(options) });
+      await postJson("/login/passkey", credential.toJSON());
+      window.location.assign(login.dataset.passkeyLogin);
+    }),
+  );
+
+  const form = document.querySelector("[data-passkey-form]");
+  form?.addEventListener("submit", (event) => {
+    event.preventDefault();
+    void runAction(form, form.querySelector("button"), async () => {
+      const options = await postJson("/settings/passkeys/options", {});
+      const credential = await navigator.credentials.create({ publicKey: PublicKeyCredential.parseCreationOptionsFromJSON(options) });
+      await postJson("/settings/passkeys", { name: form.elements.name.value, response: credential.toJSON() });
+      window.location.assign("/settings?access=added");
+    });
+  });
+}
+
 window.addEventListener("pageshow", (event) => {
   if (!event.persisted) return;
   document.querySelectorAll("[data-busy]").forEach((button) => {
@@ -193,6 +248,7 @@ bindTheme();
 bindFilePickers();
 bindConfirm();
 bindFavourites();
+bindPasskeys();
 bindBusy();
 bindPreview();
 bindMenus();

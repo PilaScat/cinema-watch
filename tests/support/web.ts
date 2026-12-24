@@ -1,9 +1,14 @@
+import { existsSync } from "node:fs";
+import { writeFile } from "node:fs/promises";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { serializeSigned } from "hono/utils/cookie";
 import type { Config } from "../../src/model.js";
 import type { T18VenueList } from "../../src/circuits/t18.js";
 import type { SpaceVenueList } from "../../src/circuits/the-space.js";
 import type { VenueList } from "../../src/venues.js";
-import { createApp } from "../../src/web/app.js";
+import { createApp, type AppDeps } from "../../src/web/app.js";
+import { sessionValue } from "../../src/web/auth.js";
 import type { Harness } from "./harness.js";
 
 export const ORIGIN = "http://localhost";
@@ -24,10 +29,35 @@ export function askingFor<App extends Awaited<ReturnType<typeof createApp>>>(ins
   return instance;
 }
 
+export const PASSWORD = "a long enough password";
+const STORED_HASH = "Y2luZW1hLXdhdGNoLXRzdA.mhWTKoDtLC8yS-pyBkKlxF0km3XU5js39yOd7D0-Ul0";
+const GENERATION = "first";
+const SECRET = "5".repeat(64);
+const FAR_AWAY = Date.parse("2100-01-01T00:00:00Z");
+
+export async function savePassword(dataDir: string, extra: { passkeys?: unknown[] } = {}): Promise<void> {
+  await writeFile(join(dataDir, "secret"), SECRET);
+  await writeFile(join(dataDir, "access.json"), JSON.stringify({ password: STORED_HASH, generation: GENERATION, passkeys: extra.passkeys ?? [] }));
+}
+
+export async function signedInApp(deps: AppDeps): Promise<Awaited<ReturnType<typeof createApp>>> {
+  if (deps.env.UI_PASSWORD !== undefined) return createApp(deps);
+  if (!existsSync(join(deps.dataDir, "access.json"))) await savePassword(deps.dataDir);
+  const instance = await createApp(deps);
+  const session = await serializeSigned("cw_session", sessionValue(SECRET, Buffer.from(STORED_HASH + GENERATION), FAR_AWAY), SECRET);
+  const request = instance.request.bind(instance);
+  instance.request = (input, init, ...rest) => {
+    const headers = new Headers(init?.headers);
+    headers.set("cookie", [headers.get("cookie"), session].filter(Boolean).join("; "));
+    return request(input, input instanceof Request ? init : { ...init, headers }, ...rest);
+  };
+  return instance;
+}
+
 export async function createWebApp(harness: Harness, options: { env?: NodeJS.ProcessEnv; mutate?: (config: Config) => void; publicDir?: string; venues?: VenueList | null; spaceVenues?: SpaceVenueList; t18Venues?: T18VenueList; language?: string | null; fetch?: typeof fetch } = {}) {
   const config = await harness.seed(options.mutate, { ...(options.venues === undefined ? {} : { venues: options.venues }), ...(options.spaceVenues === undefined ? {} : { spaceVenues: options.spaceVenues }), ...(options.t18Venues === undefined ? {} : { t18Venues: options.t18Venues }) });
   const watcher = await harness.watcher({ env: options.env ?? {} });
-  const instance = await createApp({
+  const instance = await signedInApp({
     watcher,
     version: "v2026.10.1",
     dataDir: harness.dataDir,

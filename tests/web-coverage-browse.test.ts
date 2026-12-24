@@ -223,7 +223,7 @@ describe("performance page", () => {
 
     const html = await (await instance.request(PERFORMANCE_PAGE)).text();
 
-    expect(html).toContain('src="/assets/chart.js"');
+    expect(html).toMatch(/src="\/assets\/chart\.js\?v=[0-9a-f]{12}"/);
   });
 });
 

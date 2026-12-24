@@ -4,9 +4,14 @@ import { issueLines, type Destinations } from "../../config.js";
 import { isLocale, LOCALE_NAMES, LOCALES, type Locale } from "../../i18n/index.js";
 import type { Config, Settings } from "../../model.js";
 import { pageContext, renderPage, type AppDeps, type AppEnv } from "../app.js";
+import { PageScript } from "../layout.js";
 import { Button, Card, cx, Field, FilePicker, Icon, inputClass, LinkButton, Notice, PageHeader, SaveBar, segmentClass, Segments, textareaClass, textLinkClass, type Tone } from "../components.js";
 import type { IconName } from "../icon-set.js";
 import { copy, localized } from "../i18n.js";
+import type { AccessState } from "../../access/access.js";
+import { MAX_PASSWORD, MIN_PASSWORD } from "../../access/passwords.js";
+import { AccessFields, passwordIn, type PasswordErrors } from "../parts/access.js";
+import type { AccessServices } from "../session.js";
 import { changedDestinations, destinationChangeOf, DestinationFields, NO_CHANGE, type DestinationChange } from "../parts/destinations.js";
 import {
   absoluteSummary,
@@ -279,14 +284,13 @@ function WalletFields(props: { issuerId: string; email: string | null; errors: R
   );
 }
 
-function BackupFields(props: { hasPassword: boolean }) {
+function BackupFields() {
   return (
     <>
       <div class="mb-4 flex flex-wrap gap-2">
         <LinkButton href="/settings/export?credentials=0" label={ui.actions.exportWithout} icon="download" variant="outline" />
-        {props.hasPassword ? <LinkButton href="/settings/export?credentials=1" label={ui.actions.exportWith} icon="download" variant="outline" /> : null}
+        <LinkButton href="/settings/export?credentials=1" label={ui.actions.exportWith} icon="download" variant="outline" />
       </div>
-      {props.hasPassword ? null : <p class="mb-4 text-xs text-muted">{ui.backup.withoutPassword}</p>}
       <form method="post" action="/settings/import" enctype="multipart/form-data" class="flex flex-col gap-4">
         <Field label={ui.backup.config} for="config" hint={ui.backup.configHint}>
           <textarea id="config" name="config" rows={3} class={cx(textareaClass, "font-mono")}></textarea>
@@ -339,7 +343,8 @@ function SettingsPage(props: {
   values: SettingsValues;
   errors: FieldErrors;
   destinations: Destinations;
-  hasPassword: boolean;
+  access: AccessState;
+  passwordErrors: PasswordErrors;
   walletEmail: string | null;
   zoneKept: string | undefined;
   languageChoice: Locale | "auto";
@@ -448,11 +453,14 @@ function SettingsPage(props: {
           </SaveBar>
         </form>
         <Group id="app">
+          <Part id="access" title={ui.sections.access}>
+            <AccessFields state={props.access} errors={props.passwordErrors} />
+          </Part>
           <Part id="appearance" title={ui.sections.appearance}>
             <AppearanceChoices languageChoice={props.languageChoice} />
           </Part>
           <Part title={ui.sections.backup}>
-            <BackupFields hasPassword={props.hasPassword} />
+            <BackupFields />
           </Part>
         </Group>
       </div>
@@ -460,14 +468,13 @@ function SettingsPage(props: {
   );
 }
 
-export function registerSettingsRoutes(app: Hono<AppEnv>, deps: AppDeps): void {
+export function registerSettingsRoutes(app: Hono<AppEnv>, deps: AppDeps, services: AccessServices): void {
   const watcher = deps.watcher;
+  const { access, lockout, session, attemptOf } = services;
 
-  const hasPassword = (deps.env.UI_PASSWORD?.trim() ?? "") !== "";
-
-  function page(
+  async function page(
     c: PageContext,
-    options: { status?: 200 | 400; values?: SettingsValues; errors?: FieldErrors; notice?: PageNotice | null; importText?: string },
+    options: { status?: 200 | 400; values?: SettingsValues; errors?: FieldErrors; passwordErrors?: PasswordErrors; notice?: PageNotice | null; importText?: string },
   ) {
     const config: Config = watcher.config();
     const zone = absoluteSummary(config.settings.defaultZone);
@@ -481,29 +488,52 @@ export function registerSettingsRoutes(app: Hono<AppEnv>, deps: AppDeps): void {
           values={options.values ?? valuesOfSettings(config.settings)}
           errors={options.errors ?? noErrors()}
           destinations={watcher.destinations()}
-          hasPassword={hasPassword}
+          access={c.get("access") ?? (await access.state())}
+          passwordErrors={options.passwordErrors ?? {}}
           walletEmail={config.settings.wallet?.clientEmail ?? null}
           zoneKept={zone ? ui.fields.zoneKept(zone.rows, zone.seats) : undefined}
           languageChoice={pageContext(c, deps).languageChoice}
           notice={options.notice ?? null}
         />
-        <script src="/assets/home-picker.js" defer nonce={pageContext(c, deps).nonce}></script>
+        <PageScript name="home-picker.js" context={pageContext(c, deps)} />
         </>
       ),
     });
   }
 
   app.get("/settings", (c) => {
-    const test = c.req.query("test");
-    const notice: PageNotice | null =
-      test === "ok"
-        ? { tone: "success", text: ui.test.ok }
-        : c.req.query("saved") === "1"
-          ? { tone: "success", text: ui.saved }
-          : c.req.query("wallet") === "deleted"
-            ? { tone: "success", text: ui.walletDeleted }
-            : null;
-    return page(c, { notice });
+    const done: Array<[query: string, value: string, text: string]> = [
+      ["test", "ok", ui.test.ok],
+      ["saved", "1", ui.saved],
+      ["wallet", "deleted", ui.walletDeleted],
+      ["access", "changed", ui.access.changed],
+      ["access", "added", ui.access.passkeyAdded],
+      ["access", "deleted", ui.access.passkeyDeleted],
+    ];
+    const text = done.find(([query, value]) => c.req.query(query) === value)?.[2];
+    return page(c, { notice: text === undefined ? null : { tone: "success", text } });
+  });
+
+  async function passwordProblem(c: PageContext, given: { current: string; password: string; repeat: string }): Promise<PasswordErrors | null> {
+    const { passwords, login } = copy.ui.common;
+    if (given.password !== given.repeat) return { repeat: passwords.different };
+    if (given.password.length < MIN_PASSWORD || given.password.length > MAX_PASSWORD) return { password: passwords.length(MIN_PASSWORD) };
+    if (c.get("access")?.mode !== "password") return null;
+    const attempt = attemptOf(c);
+    if (!lockout.tryOnce(attempt)) return { current: login.locked };
+    if ((await access.unlock(given.current)) === null) return { current: ui.access.wrongCurrent };
+    lockout.succeed(attempt);
+    return null;
+  }
+
+  app.post("/settings/password", async (c) => {
+    const form = await c.req.parseBody();
+    if (c.get("access")?.mode === "variable") return c.redirect("/settings#access", 303);
+    const password = passwordIn(form, "password");
+    const passwordErrors = await passwordProblem(c, { current: passwordIn(form, "current"), password, repeat: passwordIn(form, "repeat") });
+    if (passwordErrors !== null) return page(c, { status: 400, passwordErrors });
+    await session.open(c, await access.change(password));
+    return c.redirect("/settings?access=changed#access", 303);
   });
 
   app.post("/settings/wallet/delete", async (c) => {
@@ -527,7 +557,7 @@ export function registerSettingsRoutes(app: Hono<AppEnv>, deps: AppDeps): void {
   });
 
   app.get("/settings/export", (c) => {
-    const text = watcher.exportConfig({ credentials: hasPassword && c.req.query("credentials") === "1" });
+    const text = watcher.exportConfig({ credentials: c.req.query("credentials") === "1" });
     return c.body(text, 200, {
       "content-type": "application/json; charset=utf-8",
       "content-disposition": `attachment; filename="${EXPORT_NAME}"`,

@@ -13,8 +13,8 @@ export interface PageContext {
   version: string;
   latestVersion: string | null;
   signedOut: boolean;
-  canLogout?: boolean;
   languageChoice: Locale | "auto";
+  assetUrl: (name: string) => string;
 }
 
 const THEME_BOOT =
@@ -29,6 +29,10 @@ const nav: Array<{ section: Exclude<Section, "none">; href: string; icon: IconNa
   { section: "settings", href: "/settings", icon: "settings" },
 ];
 
+export function PageScript(props: { name: string; context: PageContext }) {
+  return <script src={props.context.assetUrl(props.name)} defer nonce={props.context.nonce}></script>;
+}
+
 export function Layout(props: { title: string; section: Section; context: PageContext; children: Child }) {
   const ui = copy.ui.common;
   const menu = !props.context.signedOut;
@@ -40,13 +44,13 @@ export function Layout(props: { title: string; section: Section; context: PageCo
         <meta name="color-scheme" content="light dark" />
         <title>{`${props.title} · ${ui.appName}`}</title>
         <script nonce={props.context.nonce}>{raw(THEME_BOOT)}</script>
-        <link rel="stylesheet" href="/assets/app.css" />
+        <link rel="stylesheet" href={props.context.assetUrl("app.css")} />
         <link rel="icon" href="/assets/logo.svg" type="image/svg+xml" />
         <link rel="icon" href="/assets/icons/favicon-32.png" sizes="32x32" type="image/png" />
         <link rel="apple-touch-icon" href="/assets/icons/apple-touch-icon.png" />
         <link rel="manifest" href="/manifest.webmanifest" />
         <meta name="theme-color" content="#121014" />
-        <script src="/assets/app.js" defer nonce={props.context.nonce}></script>
+        <PageScript name="app.js" context={props.context} />
       </head>
       <body class={cx("min-h-screen antialiased", menu && "pb-(--nav-height) sm:pb-0")}>
         <header class="border-b border-border bg-surface">
@@ -86,7 +90,7 @@ export function Layout(props: { title: string; section: Section; context: PageCo
                 <Badge>{ui.version.update(props.context.latestVersion)}</Badge>
               </a>
             ) : null}
-            {props.context.canLogout ? (
+            {menu ? (
               <form method="post" action="/logout" class="ml-auto">
                 <button type="submit" class="font-semibold hover:text-foreground">
                   {ui.login.logout}

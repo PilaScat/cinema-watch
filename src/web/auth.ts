@@ -2,6 +2,7 @@ import { createHmac, randomBytes, scrypt, timingSafeEqual } from "node:crypto";
 import { readFile, writeFile, chmod } from "node:fs/promises";
 import { isIP } from "node:net";
 import { join } from "node:path";
+import type { FixedPassword } from "../access/access.js";
 
 const LOCK_ATTEMPTS = 5;
 const LOCK_MS = 15 * 60_000;
@@ -38,13 +39,15 @@ function stretched(password: string, salt: Buffer | string, length: number): Pro
   });
 }
 
-export function createPasswordCheck(expected: string): (given: string) => Promise<boolean> {
-  const target = stretched(expected, COMPARE_SALT, COMPARE_LENGTH);
-  return async (given) => timingSafeEqual(await stretched(given, COMPARE_SALT, COMPARE_LENGTH), await target);
+export async function fixedPasswordOf(value: string | undefined, secret: string): Promise<FixedPassword | null> {
+  const password = value?.trim() ?? "";
+  if (password === "") return null;
+  const [sessionKey, target] = await Promise.all([stretched(password, secret, SESSION_KEY_LENGTH), stretched(password, COMPARE_SALT, COMPARE_LENGTH)]);
+  return { sessionKey, matches: async (given) => timingSafeEqual(await stretched(given, COMPARE_SALT, COMPARE_LENGTH), target) };
 }
 
-export function deriveSessionKey(secret: string, password: string): Promise<Buffer> {
-  return stretched(password, secret, SESSION_KEY_LENGTH);
+export function userHandleOf(secret: string): Uint8Array<ArrayBuffer> {
+  return new Uint8Array(createHmac("sha256", secret).update("passkey user").digest());
 }
 
 function sessionTag(secret: string, sessionKey: Buffer): string {
@@ -73,12 +76,17 @@ export function hostAllowed(hostname: string, publicUrl: string | null): boolean
   return publicUrl !== null && new URL(publicUrl).hostname.toLowerCase() === host;
 }
 
-export function createLockout(now: () => number) {
-  const attempts = new Map<string, { failures: number; until: number; seenAt: number }>();
-  function forget(): void {
-    const at = now();
-    for (const [ip, entry] of attempts) {
-      if (entry.until <= at && entry.seenAt + LOCK_MS <= at) attempts.delete(ip);
+export interface Lockout {
+  tryOnce(ip: string): boolean;
+  succeed(ip: string): void;
+  tracked(): number;
+}
+
+export function createLockout(now: () => number): Lockout {
+  const attempts = new Map<string, { count: number; lastAt: number }>();
+  function forget(at: number): void {
+    for (const [ip, { lastAt }] of attempts) {
+      if (at - lastAt >= LOCK_MS || at < lastAt) attempts.delete(ip);
     }
     for (const ip of attempts.keys()) {
       if (attempts.size < MAX_TRACKED) break;
@@ -86,20 +94,18 @@ export function createLockout(now: () => number) {
     }
   }
   return {
-    locked(ip: string): boolean {
-      const entry = attempts.get(ip);
-      return entry !== undefined && entry.until > now();
-    },
-    fail(ip: string): void {
-      forget();
-      const failures = (attempts.get(ip)?.failures ?? 0) + 1;
-      const seenAt = now();
+    tryOnce(ip) {
+      const at = now();
+      forget(at);
+      const count = attempts.get(ip)?.count ?? 0;
+      if (count >= LOCK_ATTEMPTS) return false;
       attempts.delete(ip);
-      attempts.set(ip, failures >= LOCK_ATTEMPTS ? { failures: 0, until: seenAt + LOCK_MS, seenAt } : { failures, until: 0, seenAt });
+      attempts.set(ip, { count: count + 1, lastAt: at });
+      return true;
     },
-    succeed(ip: string): void {
+    succeed(ip) {
       attempts.delete(ip);
     },
-    tracked: (): number => attempts.size,
+    tracked: () => attempts.size,
   };
 }

@@ -1,10 +1,9 @@
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { createApp } from "../src/web/app.js";
 import { createHarness, MINUTE, type Harness } from "./support/harness.js";
 import { fixture } from "./support/fake-world.js";
-import { scriptTags, askingFor } from "./support/web.js";
+import { askingFor, scriptTags, signedInApp } from "./support/web.js";
 
 const publicDir = fileURLToPath(new URL("../src/web/public/", import.meta.url));
 const assetsDir = fileURLToPath(new URL("../assets/", import.meta.url));
@@ -22,7 +21,7 @@ afterEach(async () => {
 async function app() {
   const config = await harness.seed();
   const watcher = await harness.watcher();
-  const instance = askingFor(await createApp({ watcher, version: "v2026.10.1", dataDir: harness.dataDir, env: {}, now: () => harness.now(), publicDir, assetsDir }), "it");
+  const instance = askingFor(await signedInApp({ watcher, version: "v2026.10.1", dataDir: harness.dataDir, env: {}, now: () => harness.now(), publicDir, assetsDir }), "it");
   return { instance, watcher, config };
 }
 
@@ -186,7 +185,7 @@ describe("performance", () => {
 
     expect(html).toContain("chart-line-1");
     expect(html).toContain("chart-line-2");
-    expect(html).toContain('src="/assets/chart.js"');
+    expect(html).toMatch(/src="\/assets\/chart\.js\?v=[0-9a-f]{12}"/);
     expect(html).toContain("<table");
     expect(html).toContain("data-trend-tooltip");
     expect([...html.matchAll(/fill="transparent"/g)]).toHaveLength(2);

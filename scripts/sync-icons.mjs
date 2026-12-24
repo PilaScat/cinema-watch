@@ -19,6 +19,7 @@ const names = [
   "ellipsis",
   "external-link",
   "film",
+  "fingerprint-pattern",
   "loader-circle",
   "log-in",
   "map-pin",

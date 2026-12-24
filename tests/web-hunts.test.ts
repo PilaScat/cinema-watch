@@ -1,11 +1,10 @@
 import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import type { Config } from "../src/model.js";
-import { createApp } from "../src/web/app.js";
 import { createStore } from "../src/store.js";
 import { fixture } from "./support/fake-world.js";
 import { createHarness, PRIMARY, type Harness } from "./support/harness.js";
-import { occupancyWithTaken, scriptTags, askingFor } from "./support/web.js";
+import { askingFor, occupancyWithTaken, scriptTags, signedInApp } from "./support/web.js";
 
 const publicDir = fileURLToPath(new URL("../src/web/public/", import.meta.url));
 const assetsDir = fileURLToPath(new URL("../assets/", import.meta.url));
@@ -25,7 +24,7 @@ afterEach(async () => {
 async function app(mutate?: (config: Config) => void) {
   const config = await harness.seed(mutate);
   const watcher = await harness.watcher();
-  const instance = askingFor(await createApp({ watcher, version: "v2026.10.1", dataDir: harness.dataDir, env: {}, now: () => harness.now(), publicDir, assetsDir }), "it");
+  const instance = askingFor(await signedInApp({ watcher, version: "v2026.10.1", dataDir: harness.dataDir, env: {}, now: () => harness.now(), publicDir, assetsDir }), "it");
   return { instance, watcher, config, huntId: config.hunts[0]?.id ?? "" };
 }
 
@@ -394,7 +393,7 @@ describe("hall zone", () => {
     expect(html).toContain('data-seat="F/12"');
     expect(html).toContain("hall-svg dark:hidden");
     expect(html).toContain("hall-svg hidden dark:block");
-    expect(html).toContain('src="/assets/hall-picker.js"');
+    expect(html).toMatch(/src="\/assets\/hall-picker\.js\?v=[0-9a-f]{12}"/);
     expect(html).toMatch(/name="rows"[^>]*value="F, G, H, J, K, L"/);
     expect(html).toContain("Dune IMAX Verona · SALA 1 IMAX");
   });

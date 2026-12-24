@@ -11,6 +11,7 @@ import { normalizeTitle } from "../../uci.js";
 import { searchMovies } from "../../movie-search.js";
 import { groupCatalog, groupOfSlug, type MovieGroup, type MovieVariant } from "../../movie-groups.js";
 import { pageContext, renderPage, type AppDeps, type AppEnv } from "../app.js";
+import { PageScript } from "../layout.js";
 import { ActionForm, Badge, Button, Card, Chips, cx, Empty, Field, inputClass, LinkButton, Notice, PageHeader, Rows, SectionTitle, Stat, TextLink, tileClass } from "../components.js";
 import { CalendarMenu, calendarResponse, showingEvent } from "../parts/calendar.js";
 import { DayTabs, FavouriteToggle, HallPair, HallPreview, MovieCard, RegionGroups, ShowingFilters, ShowingRow, StartedShowings, TheatreGroup, TrendSection, type TheatreListing } from "../parts/browse.js";
@@ -581,7 +582,7 @@ async function performancePage(c: Context<AppEnv>, deps: AppDeps) {
           {reductions.length > 0 ? <Chips items={reductions} tone="muted" /> : null}
           <TrendSection points={history} />
         </div>
-        {history.length >= 2 ? <script src="/assets/chart.js" defer nonce={pageContext(c, deps).nonce}></script> : null}
+        {history.length >= 2 ? <PageScript name="chart.js" context={pageContext(c, deps)} /> : null}
       </>
     ),
   });
