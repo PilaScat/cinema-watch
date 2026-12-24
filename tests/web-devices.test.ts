@@ -146,4 +146,10 @@ describe("sw.js", () => {
     expect(response.headers.get("cache-control")).toBe("no-cache");
     expect(await response.text()).toContain("showNotification");
   });
+
+  it("gives the alert a blank icon, next to the one the system already shows", async () => {
+    const { instance } = await app();
+
+    expect(await (await instance.request("/sw.js")).text()).toContain('icon: "/assets/icons/blank-192.png"');
+  });
 });
