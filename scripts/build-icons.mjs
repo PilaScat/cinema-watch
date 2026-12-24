@@ -28,6 +28,8 @@ function badge() {
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="72 72 368 368"><mask id="seats"><rect x="0" y="0" width="512" height="512" fill="#fff"/>${[124, 196, 268].flatMap((x) => [seat(x, 196), seat(x, 268)]).join("")}<rect x="348" y="152" width="14" height="208" fill="#000"/></mask><path mask="url(#seats)" d="M96 152h320a24 24 0 0 1 24 24v44a36 36 0 0 0 0 72v44a24 24 0 0 1-24 24H96a24 24 0 0 1-24-24v-44a36 36 0 0 0 0-72v-44a24 24 0 0 1 24-24z" fill="#fff"/></svg>`;
 }
 
+const blank = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1 1"/>';
+
 function social() {
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 640" width="1280" height="640">
   <rect width="1280" height="640" fill="#121014"/>
@@ -46,6 +48,7 @@ const outputs = [
   ["icon-512.png", render(logo, 512)],
   ["icon-maskable-512.png", render(maskable(), 512)],
   ["badge-96.png", render(badge(), 96)],
+  ["blank-192.png", render(blank, 192)],
   ["social-1280x640.png", render(social(), 1280)],
 ];
 for (const [name, png] of outputs) {
