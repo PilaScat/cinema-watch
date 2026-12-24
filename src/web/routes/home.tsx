@@ -5,6 +5,7 @@ import { ActionForm, Badge, Button, Card, cx, displayClass, Empty, LinkButton, N
 import { NotReceivingNotice } from "../parts/destinations.js";
 import { huntSummary, RoundActions, RoundTimes, StateBadge } from "../parts/hunt-actions.js";
 import { windowEnded } from "../../watcher-rules.js";
+import { reloadDelay } from "../parts/reload.js";
 import { copy } from "../i18n.js";
 
 const MUTE_MS = 24 * 60 * 60_000;
@@ -62,6 +63,7 @@ export function registerHomeRoutes(app: Hono<AppEnv>, deps: AppDeps): void {
     return renderPage(c, deps, {
       title: ui.title,
       section: "hunts",
+      reloadAfter: reloadDelay(deps.watcher, current, now()),
       body: (
         <>
           <PageHeader

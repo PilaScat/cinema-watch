@@ -91,9 +91,11 @@ function chosenLanguage(c: Context<AppEnv>): PageContext["languageChoice"] {
   return isLocale(chosen) ? chosen : "auto";
 }
 
-export function renderPage(c: Context<AppEnv>, deps: AppDeps, page: { title: string; section: Section; body: Child; status?: 200 | 400 | 404 | 500 }) {
+export function renderPage(c: Context<AppEnv>, deps: AppDeps, page: { title: string; section: Section; body: Child; status?: 200 | 400 | 404 | 500; reloadAfter?: number | null }) {
+  const { reloadAfter = null } = page;
+  const reload = reloadAfter === null ? null : { after: reloadAfter, path: withoutNotices(new URL(c.req.url)) };
   return c.html(
-    <Layout title={page.title} section={page.section} context={pageContext(c, deps)}>
+    <Layout title={page.title} section={page.section} context={pageContext(c, deps)} reload={reload}>
       {page.body}
     </Layout>,
     page.status ?? 200,
@@ -102,14 +104,19 @@ export function renderPage(c: Context<AppEnv>, deps: AppDeps, page: { title: str
 
 const ONE_TIME_NOTICES = ["saved", "sent"];
 
+function withoutNotices(url: URL): string {
+  const cleaned = new URL(url);
+  for (const notice of ONE_TIME_NOTICES) cleaned.searchParams.delete(notice);
+  return `${cleaned.pathname}${cleaned.search}`;
+}
+
 export function backTo(c: Context<AppEnv>, fallback = "/"): Response {
   const referer = c.req.header("referer");
   let target = fallback;
   if (referer) {
     try {
       const url = new URL(referer);
-      for (const notice of ONE_TIME_NOTICES) url.searchParams.delete(notice);
-      if (url.host === new URL(c.req.url).host) target = `${url.pathname}${url.search}`;
+      if (url.host === new URL(c.req.url).host) target = withoutNotices(url);
     } catch {
       target = fallback;
     }

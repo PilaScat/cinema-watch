@@ -1,10 +1,11 @@
 import { huntInterval } from "./config.js";
 import { copy } from "./copy.js";
-import { romeNow, romeToday, timeInRange } from "./dates.js";
+import { addDays, romeInstant, romeNow, romeToday, timeInRange } from "./dates.js";
 import type { Config, DeliveryProblem, Hunt, HuntEvent, HuntState, State } from "./model.js";
 import type { DigestEntry } from "./notify.js";
 import type { HuntObservation } from "./runner.js";
 import { huntStateOf } from "./state.js";
+import type { IsoDay } from "./types.js";
 
 const MINUTE = 60_000;
 const JITTER = 0.1;
@@ -52,6 +53,19 @@ export function isQuiet(settings: Config["settings"], at: number): boolean {
   const hours = settings.quietHours;
   if (hours === null || hours.from === hours.to) return false;
   return timeInRange(romeNow(new Date(at)).time, hours.from, hours.to);
+}
+
+function quietEnd(settings: Config["settings"], at: number): number {
+  const hours = settings.quietHours;
+  if (hours === null || !isQuiet(settings, at)) return at;
+  const endOn = (day: IsoDay): number => romeInstant(day, hours.to) + MINUTE;
+  const today = romeToday(new Date(at));
+  return endOn(today) > at ? endOn(today) : endOn(addDays(today, 1));
+}
+
+export function nextRoundAt(hunts: Hunt[], settings: Config["settings"], state: State, at: number): number | null {
+  const rounds = hunts.filter(isActive).map((hunt) => quietEnd(settings, Math.max(huntStateOf(state, hunt.id).nextRunAt ?? at, at)));
+  return rounds.length === 0 ? null : Math.min(...rounds);
 }
 
 export function isDue(hunt: Hunt, state: State, at: number): boolean {

@@ -14,6 +14,7 @@ import { destinationErrors, DestinationTestForm, editsOf, NotReceivingNotice } f
 import { HallZonesCard, PendingCard, ShowingsCard } from "../parts/hunt-status.js";
 import { listedMovies, MAX_MOVIE_THEATRES } from "../parts/movies.js";
 import { backHref, fromOf, withFrom } from "../parts/navigation.js";
+import { reloadDelay } from "../parts/reload.js";
 import { copy, localized } from "../i18n.js";
 
 type PageContext = Parameters<typeof renderPage>[0];
@@ -49,6 +50,7 @@ export function registerHuntsRoutes(app: Hono<AppEnv>, deps: AppDeps): void {
     return renderPage(c, deps, {
       title: hunt.name,
       section: "hunts",
+      reloadAfter: reloadDelay(watcher, [hunt], now),
       body: (
         <>
           <PageHeader

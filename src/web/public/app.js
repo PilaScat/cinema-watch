@@ -1,6 +1,9 @@
 const THEME_KEY = "cinema-watch-theme";
 const DEVICE_KEY = "cinema-watch-device";
 const ARM_MS = 5000;
+const RELOAD_CHECK_MS = 1000;
+const RELOAD_RETRY_MS = 60000;
+const IN_USE = "details[open], [data-preview-panel]:not([hidden]), [data-armed=true], [data-busy=true], input:focus, select:focus, textarea:focus";
 
 function readTheme() {
   try {
@@ -366,6 +369,21 @@ function bindKeepDevice() {
   navigator.locks.request(DEVICE_KEY, keepDevice).catch(() => undefined);
 }
 
+function bindReload() {
+  const { reloadAfter, reloadPath } = document.body.dataset;
+  if (reloadAfter === undefined) return;
+  let due = Date.now() + Number(reloadAfter);
+  const reload = async () => {
+    if (Date.now() < due || document.hidden || document.querySelector(IN_USE)) return;
+    due = Date.now() + RELOAD_RETRY_MS;
+    const isUp = await fetch("/health").then(({ ok }) => ok, () => false);
+    if (!isUp || document.querySelector(IN_USE)) return;
+    history.replaceState(null, "", reloadPath + window.location.hash);
+    window.location.reload();
+  };
+  window.setInterval(() => void reload(), RELOAD_CHECK_MS);
+}
+
 window.addEventListener("pageshow", (event) => {
   if (!event.persisted) return;
   document.querySelectorAll("[data-busy]").forEach((button) => {
@@ -383,6 +401,7 @@ bindDestinationTests();
 bindDestinationFields();
 bindDevice();
 bindKeepDevice();
+bindReload();
 bindBusy();
 bindPreview();
 bindMenus();
