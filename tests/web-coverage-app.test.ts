@@ -16,21 +16,6 @@ afterEach(async () => {
   await harness.dispose();
 });
 
-describe("login without a password", () => {
-  it("sends the login page and the login post back to the hunts", async () => {
-    const { instance } = await createWebApp(harness);
-
-    const page = await instance.request("/login");
-    const submitted = await instance.request("/login", post({ password: "qualsiasi" }));
-
-    expect(page.status).toBe(303);
-    expect(page.headers.get("location")).toBe("/");
-    expect(submitted.status).toBe(303);
-    expect(submitted.headers.get("location")).toBe("/");
-    expect(submitted.headers.get("set-cookie")).toBeNull();
-  });
-});
-
 describe("login with a password", () => {
   const env = { UI_PASSWORD: "segreta" };
 

@@ -4,6 +4,7 @@ import { SLUG } from "../../keys.js";
 import type { Hunt } from "../../model.js";
 import type { Theatre } from "../../types.js";
 import { pageContext, renderPage, type AppDeps, type AppEnv } from "../app.js";
+import { PageScript } from "../layout.js";
 import { ActionForm, Button, LinkButton, Notice, PageHeader, TextLink } from "../components.js";
 import { absoluteSummary, bodyText, noErrors, splitErrors, type FieldErrors } from "../parts/forms.js";
 import { ErrorList, HuntFormBody, huntFieldOf, huntOfValues, preferListed, valuesOfBody, valuesOfHunt, valuesOfQuery, type HuntValues } from "../parts/hunt-form.js";
@@ -98,7 +99,7 @@ export function registerHuntsRoutes(app: Hono<AppEnv>, deps: AppDeps): void {
     const zone = absoluteSummary(page.base.zone);
     const restore = hunt !== null && !isActive(hunt) && (page.restore === true || c.req.query("restore") === "dates");
     const title = hunt ? ui.titleEdit : ui.titleNew;
-    const { nonce } = pageContext(c, deps);
+    const context = pageContext(c, deps);
     return renderPage(c, deps, {
       title,
       section: "hunts",
@@ -119,8 +120,8 @@ export function registerHuntsRoutes(app: Hono<AppEnv>, deps: AppDeps): void {
             action={withFrom(hunt ? `/hunts/${hunt.id}` : "/hunts", fromOf(c))}
             restore={restore}
           />
-          <script src="/assets/theatre-picker.js" defer nonce={nonce}></script>
-          <script src="/assets/movie-picker.js" defer nonce={nonce}></script>
+          <PageScript name="theatre-picker.js" context={context} />
+          <PageScript name="movie-picker.js" context={context} />
         </>
       ),
     });

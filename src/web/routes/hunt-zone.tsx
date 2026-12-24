@@ -3,6 +3,7 @@ import { issueLines } from "../../config.js";
 import { HALL_KEY, SHOWING_KEY } from "../../keys.js";
 import type { Hunt } from "../../model.js";
 import { pageContext, renderPage, type AppDeps, type AppEnv } from "../app.js";
+import { PageScript } from "../layout.js";
 import { Button, Card, Notice, PageHeader } from "../components.js";
 import { HallPair } from "../parts/browse.js";
 import { bodyText, FormGrid, noErrors, nullableNumber, splitErrors, splitList, TextField, Wide, type FieldErrors } from "../parts/forms.js";
@@ -82,7 +83,7 @@ export function registerHuntZoneRoutes(app: Hono<AppEnv>, deps: AppDeps): void {
     }
     const viewHallKey = view.performance.hallKey;
     const values = page.values ?? zoneFormValuesOf(hunt, viewHallKey);
-    const nonce = pageContext(c, deps).nonce;
+    const context = pageContext(c, deps);
     return renderPage(c, deps, {
       title: ui.titleZone,
       section: "hunts",
@@ -112,7 +113,7 @@ export function registerHuntZoneRoutes(app: Hono<AppEnv>, deps: AppDeps): void {
               </form>
             </Card>
           </div>
-          <script src="/assets/hall-picker.js" defer nonce={nonce}></script>
+          <PageScript name="hall-picker.js" context={context} />
         </>
       ),
     });

@@ -32,7 +32,7 @@ describe("film menu in the hunt form", () => {
       { value: "dune-parte-tre", label: "Dune: Parte Tre · IMAX · dal mar 15/12", selected: false },
     ]);
     expect(html).toMatch(/name="movieKind" value="listed" checked/);
-    expect(html).toContain('src="/assets/movie-picker.js"');
+    expect(html).toMatch(/src="\/assets\/movie-picker\.js\?v=[0-9a-f]{12}"/);
   });
 
   it("asks to choose the theatres first when none is checked", async () => {

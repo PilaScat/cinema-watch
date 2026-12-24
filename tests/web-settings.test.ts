@@ -2,10 +2,9 @@ import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { addressId } from "../src/apprise-address.js";
 import type { Config } from "../src/model.js";
-import { createApp } from "../src/web/app.js";
 import { FAKE_TOKEN } from "./support/fake-world.js";
 import { createHarness, PRIMARY, type Harness } from "./support/harness.js";
-import { createWebApp, scriptTags, askingFor } from "./support/web.js";
+import { askingFor, createWebApp, scriptTags, signedInApp } from "./support/web.js";
 
 const publicDir = fileURLToPath(new URL("../src/web/public/", import.meta.url));
 const assetsDir = fileURLToPath(new URL("../assets/", import.meta.url));
@@ -24,7 +23,7 @@ afterEach(async () => {
 async function app(env: NodeJS.ProcessEnv = {}) {
   const config = await harness.seed();
   const watcher = await harness.watcher();
-  const instance = askingFor(await createApp({ watcher, version: "v2026.10.1", dataDir: harness.dataDir, env, now: () => harness.now(), publicDir, assetsDir }), "it");
+  const instance = askingFor(await signedInApp({ watcher, version: "v2026.10.1", dataDir: harness.dataDir, env, now: () => harness.now(), publicDir, assetsDir }), "it");
   return { instance, watcher, config };
 }
 
@@ -200,36 +199,23 @@ describe("test message", () => {
 describe("export and import", () => {
   const WALLET = { issuerId: "3388000000022222222", clientEmail: "cw@example.iam.gserviceaccount.com", privateKey: "-----BEGIN PRIVATE KEY-----\nQUJD\n-----END PRIVATE KEY-----\n" };
 
-  async function exported(env: NodeJS.ProcessEnv, credentials: "0" | "1") {
-    const { instance } = await createWebApp(harness, { env, mutate: (config) => (config.settings.wallet = WALLET) });
-    const login = env.UI_PASSWORD === undefined ? null : await instance.request("/login", post({ password: env.UI_PASSWORD }));
-    const headers = { cookie: login?.headers.get("set-cookie")?.split(";")[0] ?? "" };
-    const response = await instance.request(`/settings/export?credentials=${credentials}`, { headers });
-    const page = await (await instance.request("/settings", { headers })).text();
+  async function exported(credentials: "0" | "1") {
+    const { instance } = await createWebApp(harness, { mutate: (config) => (config.settings.wallet = WALLET) });
+    const response = await instance.request(`/settings/export?credentials=${credentials}`);
+    const page = await (await instance.request("/settings")).text();
     return { response, page, config: JSON.parse(await response.text()) as Config };
   }
 
-  it("exports without credentials by default and with them on request, behind the password", async () => {
-    const env = { UI_PASSWORD: "a long password" };
-    const without = await exported(env, "0");
-    const complete = await exported(env, "1");
+  it("exports without credentials by default and with them on request", async () => {
+    const without = await exported("0");
+    const complete = await exported("1");
 
     expect(without.response.headers.get("content-disposition")).toBe('attachment; filename="cinema-watch-config.json"');
     expect(without.response.headers.get("content-type")).toContain("application/json");
     expect([without.config.settings.notifications, without.config.settings.wallet]).toEqual([[], null]);
     expect([complete.config.settings.notifications, complete.config.settings.wallet]).toEqual([[PRIMARY], WALLET]);
     expect(without.config.hunts).toHaveLength(1);
-    expect(complete.page).not.toContain("Senza UI_PASSWORD");
     expect(complete.page).toContain('href="/settings/export?credentials=1"');
-  });
-
-  it("never exports the credentials without a password, and says so", async () => {
-    const complete = await exported({}, "1");
-
-    expect(complete.config.settings.notifications).toEqual([]);
-    expect(complete.config.settings.wallet).toBeNull();
-    expect(complete.page).not.toContain('href="/settings/export?credentials=1"');
-    expect(complete.page).toContain("Senza UI_PASSWORD le credenziali restano fuori dall&#39;esportazione.");
   });
 
   it("imports a valid configuration from the text area", async () => {
@@ -384,7 +370,7 @@ describe("home and radius", () => {
     const html = await (await instance.request("/settings")).text();
 
     expect(html).toContain('data-home-picker');
-    expect(html).toContain('src="/assets/home-picker.js"');
+    expect(html).toMatch(/src="\/assets\/home-picker\.js\?v=[0-9a-f]{12}"/);
   });
 });
 

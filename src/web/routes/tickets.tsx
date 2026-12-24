@@ -10,6 +10,7 @@ import { parseUciTickets } from "../../tickets/uci.js";
 import { normalizeTitle } from "../../uci.js";
 import { WALLET_HOSTS, WalletError, walletSaveUrl } from "../../tickets/wallet.js";
 import { pageContext, renderPage, type AppDeps, type AppEnv } from "../app.js";
+import { PageScript } from "../layout.js";
 import { ActionForm, Button, buttonClass, Card, cx, displayClass, Empty, FilePicker, Icon, inputClass, MoreMenu, Notice, PageHeader, TextLink, type Tone } from "../components.js";
 import { copy, currentLocale, formatDayOf, localized } from "../i18n.js";
 import { CalendarMenu, calendarResponse, ticketEvent } from "../parts/calendar.js";
@@ -258,7 +259,7 @@ export function registerTicketsRoutes(app: Hono<AppEnv>, deps: AppDeps): void {
               </div>
             </details>
           ) : null}
-          <script src="/assets/tickets.js" defer nonce={pageContext(c, deps).nonce}></script>
+          <PageScript name="tickets.js" context={pageContext(c, deps)} />
         </>
       ),
     });
