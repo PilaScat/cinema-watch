@@ -91,7 +91,7 @@ Se `id` non dà 1000, prima dell'avvio vanno cambiati `PUID` e `PGID` nel file.
 
 ### Primi passi
 
-1. Aprire `http://IP:8790`. Senza `UI_PASSWORD` l'app risponde solo su un IP, su `localhost`, su un nome di rete locale o sull'URL pubblico delle Impostazioni.
+1. Aprire `http://IP:8790` e creare la password: lo fa la prima persona che apre l'app. Se la porta è raggiungibile da altri, impostare `UI_PASSWORD` prima del primo avvio.
 2. In Impostazioni, sezione Destinazioni, aggiungere l'indirizzo del servizio che riceve gli avvisi, per esempio `ntfy://argomento` o `tgram://TOKEN/CHAT` ([come si scrive](docs/notifications.md)), salvare e premere Invia prova.
 3. Premere Aggiungi caccia e compilare film, cinema, formati e date.
 4. Facoltativo: in Impostazioni, sezione Casa e distanza, impostare la posizione di casa ("lat, lon" da Google Maps, oppure "Usa la mia posizione" aprendo l'app in HTTPS) e un raggio massimo. Cinema, ricerca e scelta dei cinema nelle cacce si ordinano allora per distanza.
@@ -130,8 +130,8 @@ Un rilascio è un tag annotato `vAAAA.MM.N`, che fa partire `release.yml`: verif
 | `PGID` | `100` | Gruppo a cui va la cartella dei dati e con cui gira l'app. |
 | `PORT` | `8790` | Porta della web UI. |
 | `DATA_DIR` | `/data` | Cartella di configurazione, stato, piante, andamento e registro. |
-| `UI_PASSWORD` | vuota | Password della web UI. Vuota: nessuna password, chi raggiunge la porta cambia le impostazioni, e le credenziali restano fuori dall'esportazione. Va impostata se la porta è raggiungibile fuori dalla rete di casa. |
-| `TRUST_PROXY` | vuota | Con `1` l'app prende l'IP del client dall'ultimo valore di `X-Forwarded-For`, quello aggiunto dal proxy, per il blocco dei tentativi di accesso. Serve solo con la password, dietro un reverse proxy. |
+| `UI_PASSWORD` | vuota | Password della web UI, che prende il posto di quella creata nella prima pagina e non si cambia dalle Impostazioni. Vuota: la crea la prima persona che apre l'app. Va impostata prima del primo avvio se la porta è raggiungibile fuori dalla rete di casa. |
+| `TRUST_PROXY` | vuota | Con `1` l'app prende l'IP del client dall'ultimo valore di `X-Forwarded-For`, quello aggiunto dal proxy, per il blocco dei tentativi di accesso. Serve dietro un reverse proxy. |
 | `APPRISE_URLS` | vuota | Destinazioni degli avvisi, separate da uno spazio o da una virgola. Vale solo se nelle Impostazioni non ce ne sono. |
 | `TELEGRAM_TOKEN`, `TELEGRAM_CHAT_ID` | vuote | Token del bot e chat di una sola destinazione Telegram. Valgono solo insieme, se non ce ne sono né nelle Impostazioni né in `APPRISE_URLS`. |
 

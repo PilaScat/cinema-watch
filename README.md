@@ -91,7 +91,7 @@ If `id` does not give 1000, change `PUID` and `PGID` in the file before starting
 
 ### First steps
 
-1. Open `http://IP:8790`. Without `UI_PASSWORD` the app answers only on an IP, on `localhost`, on a local network name or on the public URL in Settings.
+1. Open `http://IP:8790` and create the password: the first person who opens the app does it. If others can reach the port, set `UI_PASSWORD` before the first start.
 2. In Settings, Destinations section, add the address of the service that gets the alerts, for example `ntfy://topic` or `tgram://TOKEN/CHAT` ([how to write it](docs/notifications.md)), save and press Send test.
 3. Press Add hunt and fill in film, cinemas, formats and dates.
 4. Optional: in Settings, Home and distance section, set the home position ("lat, lon" from Google Maps, or "Use my position" by opening the app over HTTPS) and a maximum radius. Cinemas, search and the choice of cinemas in the hunts are then sorted by distance.
@@ -130,8 +130,8 @@ A release is an annotated tag `vAAAA.MM.N`, which starts `release.yml`: verifica
 | `PGID` | `100` | Group that owns the data folder and runs the app. |
 | `PORT` | `8790` | Port of the web UI. |
 | `DATA_DIR` | `/data` | Folder for configuration, state, seat maps, trend and log. |
-| `UI_PASSWORD` | empty | Password of the web UI. Empty: no password, whoever reaches the port changes the settings, and the credentials stay out of the export. It must be set if the port is reachable from outside the home network. |
-| `TRUST_PROXY` | empty | With `1` the app takes the client IP from the last value of `X-Forwarded-For`, the one added by the proxy, for the lockout of login attempts. Needed only with the password, behind a reverse proxy. |
+| `UI_PASSWORD` | empty | Password of the web UI, which takes the place of the one created on the first page and cannot be changed from Settings. Empty: the first person who opens the app creates it. To be set before the first start if the port is reachable from outside the home network. |
+| `TRUST_PROXY` | empty | With `1` the app takes the client IP from the last value of `X-Forwarded-For`, the one added by the proxy, for the lockout of login attempts. Needed behind a reverse proxy. |
 | `APPRISE_URLS` | empty | Destinations of the alerts, separated by a space or a comma. Used only if Settings has none. |
 | `TELEGRAM_TOKEN`, `TELEGRAM_CHAT_ID` | empty | Bot token and chat of a single Telegram destination. Used only together, if Settings and `APPRISE_URLS` have none. |
 

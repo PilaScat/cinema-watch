@@ -2,6 +2,31 @@
 
 Versions follow the `vYYYY.MM.N` format. Each section is written before its tag. Sections up to v2026.10.15 are in Italian, as they were released; the later ones are in English.
 
+## v2026.12.5
+
+### Before updating
+
+- **The app now asks to create a password.** The first person who opens it after the update does it; the rounds and the alerts go on meanwhile. Whoever already uses `UI_PASSWORD` changes nothing. With another sign-in in front of the app, such as a proxy, there will be two.
+- **If others can reach the app, set `UI_PASSWORD` before updating**: whoever opens it first creates the password, and then sees the saved credentials.
+- **`/api/status` without signing in no longer lists the hunts.** The totals, which the Homepage widget reads, remain.
+- **To go back to v2026.12.4**, set `UI_PASSWORD` first: that version does not read the password created on the page, and without the variable the app is open. `config.json` does not change.
+
+### New
+
+- **Password from the site**: it is created on the first page and changed in Settings, Access. When it is lost, `docker exec cinema-watch node dist/reset-password.js` gives a new one.
+- **Passkeys**, over HTTPS: they are added in Settings, Access, and take the place of the password when signing in.
+- **After signing in, the page that was asked opens**: the link of an alert no longer ends on the home.
+
+### Changes
+
+- **Changing the password or deleting a passkey signs the other devices out.**
+- **The export with credentials is always available**, now that the app has a password.
+- **Styles and scripts are new right after an update**, without reloading by hand.
+
+### Fixes
+
+- **A link written on purpose can no longer make Back lead to another site.**
+
 ## v2026.12.4
 
 The web UI is reorganised, above all for the phone. `config.json` does not change, and the links already sent keep working.
