@@ -215,6 +215,11 @@ What you cannot tell from reading the code. The APIs are described in [api.md](a
   - `reset-password.js` rewrites the file and rereads it after a second, up to five times, because the app may be writing the old one at that moment. `docker exec` enters as root, so the script first takes `PUID` and `PGID`, with the defaults of the entrypoint: the owner of `/data` is not enough, because on NFS the `chown` can fail.
   - With `TRUST_PROXY` the IP is the last value of `X-Forwarded-For`, the one the proxy adds; the first is written by the client.
   - `/api/status` without access gives the totals and an empty `hunts` list.
+- **The home and the page of a hunt reload by themselves** (since v2026.12.5), 45 seconds after the next round of the active hunts they show: a round starts at the first tick after its time, up to 30 seconds later, and has to end. Never before a minute, at the end of the quiet hours when the round falls inside them, and never without active hunts (`nextRoundAt`, `src/web/parts/reload.ts`).
+  - The delay is computed by the server, the browser only waits: with a menu, a seat map or a confirmation open, a field in use or the tab hidden, it reloads when they are over.
+  - It compares the clock every second instead of using one long timer, which stops while the phone sleeps.
+  - It asks for `/health` first: during an update of the container the page would become the error of the browser, which does not come back by itself.
+  - The address is cleaned of `saved` and `sent` before reloading, or «Hunt saved.» would appear again.
 - **Styles and scripts** (since v2026.12.5) have the fingerprint of their content in the address: before they stayed in the browser for an hour, and after an update the pages used the old ones. The fingerprints are computed at start from the files of the image.
 
 - **Entrypoint and file ownership**: the `chown` also runs when the data folder already belongs to `PUID:PGID` but inside there is a file of someone else's (a backup restored as root left `config.json` not writable), and it uses `-h`, so a link inside `/data` does not change the owner of a file outside. `PUID=0` starts but warns in the log.

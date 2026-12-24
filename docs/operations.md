@@ -22,7 +22,7 @@ Whoever wants to remove the privileges of the start from the container too start
 The first person who opens the app creates the password, of at least 10 characters. From then on every page asks to sign in; `/health`, `/api/status` (the totals only), the icons and the styles stay open. The password is changed in Settings, Access: it cannot be removed.
 
 - **Passkeys** are added in the same place. The browser allows them only over HTTPS or on `localhost`, and each one works only on the address where it was added: a passkey of `https://cinema.example.com` does not open `http://192.168.1.20:8790`, where the password remains.
-- **Changing the password or deleting a passkey signs the other devices out.** A session lasts 30 days.
+- **Changing the password or deleting a passkey signs the other devices out.** A session lasts 30 days. The devices that receive the alerts keep receiving them until they are deleted from the destinations.
 - **`UI_PASSWORD`** takes the place of the password created on the page: with it the first page never appears and the password is changed in the container. Passkeys can be added all the same: if the variable is then removed, one of them signs in and Settings, Access asks to create a password.
 - After five wrong passwords an address waits 15 minutes.
 

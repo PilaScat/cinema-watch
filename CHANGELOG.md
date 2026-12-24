@@ -26,6 +26,7 @@ Versions follow the `vYYYY.MM.N` format. Each section is written before its tag.
 - **The export with credentials is always available**, now that the app has a password.
 - **Send test is next to each destination** and writes the outcome on its row. The button that tried all of them together is gone.
 - **Styles and scripts are new right after an update**, without reloading by hand.
+- **The home and the page of a hunt update by themselves** after each round.
 
 ### Fixes
 
