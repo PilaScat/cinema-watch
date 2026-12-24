@@ -1,4 +1,5 @@
 const THEME_KEY = "cinema-watch-theme";
+const DEVICE_KEY = "cinema-watch-device";
 const ARM_MS = 5000;
 
 function readTheme() {
@@ -283,6 +284,88 @@ function bindDestinationFields() {
   });
 }
 
+const canReceiveAlerts = window.isSecureContext && "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+
+async function subscribe(applicationServerKey) {
+  await navigator.serviceWorker.register("/sw.js");
+  const { pushManager } = await navigator.serviceWorker.ready;
+  const options = { userVisibleOnly: true, applicationServerKey };
+  try {
+    return await pushManager.subscribe(options);
+  } catch (error) {
+    const old = await pushManager.getSubscription();
+    if (!old) throw error;
+    await old.unsubscribe();
+    return pushManager.subscribe(options);
+  }
+}
+
+async function currentSubscription() {
+  const registration = await navigator.serviceWorker.getRegistration();
+  return registration?.pushManager.getSubscription();
+}
+
+function rememberDevice(endpoint) {
+  localStorage.setItem(DEVICE_KEY, endpoint);
+  document.querySelector("[data-device-area]")?.remove();
+}
+
+function clearProblem(id) {
+  document.getElementById(`destinationName-${id}`)?.closest("[data-destination]").querySelector("[role=status]").replaceChildren();
+  const notice = document.getElementById("not-receiving");
+  notice?.querySelector(`[data-destination-id="${id}"]`)?.remove();
+  if (notice && !notice.querySelector("li")) notice.remove();
+}
+
+async function renewDevice(endpoint, { id, key }) {
+  if (Notification.permission !== "granted") return;
+  const current = await currentSubscription();
+  if (current?.endpoint === endpoint) await current.unsubscribe();
+  const subscription = await subscribe(key);
+  await postJson("/devices/renew", { endpoint, subscription });
+  rememberDevice(subscription.endpoint);
+  clearProblem(id);
+}
+
+async function keepDevice() {
+  const current = (await currentSubscription())?.endpoint;
+  const endpoints = [current, localStorage.getItem(DEVICE_KEY)].filter(Boolean);
+  for (const endpoint of endpoints) {
+    const answer = await postJson("/devices/state", { endpoint });
+    if (answer.state === "listening" && endpoint === current) return rememberDevice(endpoint);
+    if (answer.state !== "unknown") return renewDevice(endpoint, answer);
+  }
+  localStorage.removeItem(DEVICE_KEY);
+}
+
+function bindDevice() {
+  const area = document.querySelector("[data-device-area]");
+  if (!area) return;
+  const form = document.getElementById("device-form");
+  const problem = area.querySelector("[role=alert]");
+  area.querySelector("[data-device-fields]").hidden = !canReceiveAlerts;
+  area.querySelector("[data-device-blocked]").hidden = canReceiveAlerts;
+  form.addEventListener("submit", (event) => {
+    event.preventDefault();
+    void runAction(area, event.submitter, async () => {
+      problem.textContent = form.dataset.denied;
+      if ((await Notification.requestPermission()) !== "granted") throw new Error("denied");
+      problem.textContent = form.dataset.failed;
+      const previous = localStorage.getItem(DEVICE_KEY) ?? "";
+      const { key } = await postJson("/devices/state", { endpoint: previous });
+      const subscription = await subscribe(key);
+      await postJson("/devices", { name: form.elements.name.value, subscription, previous });
+      localStorage.setItem(DEVICE_KEY, subscription.endpoint);
+      window.location.assign("/settings?device=added#alerts");
+    });
+  });
+}
+
+function bindKeepDevice() {
+  if (!canReceiveAlerts || !document.querySelector("header nav")) return;
+  navigator.locks.request(DEVICE_KEY, keepDevice).catch(() => undefined);
+}
+
 window.addEventListener("pageshow", (event) => {
   if (!event.persisted) return;
   document.querySelectorAll("[data-busy]").forEach((button) => {
@@ -298,6 +381,8 @@ bindFavourites();
 bindPasskeys();
 bindDestinationTests();
 bindDestinationFields();
+bindDevice();
+bindKeepDevice();
 bindBusy();
 bindPreview();
 bindMenus();

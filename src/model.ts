@@ -146,6 +146,7 @@ export interface State {
 export interface DeliveryProblem {
   since: number;
   reason: string;
+  isLost: boolean;
 }
 
 export interface ObservedShowing {
@@ -181,4 +182,11 @@ export interface RoundMessage {
   text: string;
   telegramText: string;
   photoKeys: string[];
+  note: PushNote;
+}
+
+export interface PushNote {
+  title: string;
+  body: string;
+  path: string;
 }

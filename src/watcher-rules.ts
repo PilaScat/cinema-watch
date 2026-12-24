@@ -1,5 +1,3 @@
-import type { AppriseResult } from "./apprise.js";
-import { addressId } from "./apprise-address.js";
 import { huntInterval } from "./config.js";
 import { copy } from "./copy.js";
 import { romeNow, romeToday, timeInRange } from "./dates.js";
@@ -79,29 +77,35 @@ export function hallsToReconfirm(hunt: Hunt, previous: HuntState, observation: H
   return [...new Set([...previous.hallsToReconfirm, ...changed])].sort();
 }
 
-type NameOf = (address: string) => string;
+export interface Outcome {
+  id: string;
+  error: string | null;
+  pictureError: string | null;
+  isLost: boolean;
+}
 
-export function failuresOf(results: AppriseResult[], nameOf: NameOf, reasonOf: (result: AppriseResult) => string | null): string[] {
-  return results.flatMap((result) => {
-    const reason = reasonOf(result);
-    return reason === null ? [] : [copy.errors.source(nameOf(result.address), reason)];
+type NameOf = (id: string) => string;
+
+export function failuresOf(outcomes: Outcome[], nameOf: NameOf, reasonOf: (outcome: Outcome) => string | null): string[] {
+  return outcomes.flatMap((outcome) => {
+    const reason = reasonOf(outcome);
+    return reason === null ? [] : [copy.errors.source(nameOf(outcome.id), reason)];
   });
 }
 
-export function deliveryOf(results: AppriseResult[], primary: string[], nameOf: NameOf): Delivery {
+export function deliveryOf(outcomes: Outcome[], primary: string[], nameOf: NameOf): Delivery {
   return {
-    delivered: results.some((result) => result.error === null && primary.includes(result.address)),
-    errors: failuresOf(results, nameOf, (result) => result.error),
-    pictureErrors: failuresOf(results, nameOf, (result) => result.pictureError),
+    delivered: outcomes.some((outcome) => outcome.error === null && primary.includes(outcome.id)),
+    errors: failuresOf(outcomes, nameOf, (outcome) => outcome.error),
+    pictureErrors: failuresOf(outcomes, nameOf, (outcome) => outcome.pictureError),
   };
 }
 
-export function notReceivingAfter(previous: Record<string, DeliveryProblem>, results: AppriseResult[], at: number): Record<string, DeliveryProblem> {
+export function notReceivingAfter(previous: Record<string, DeliveryProblem>, outcomes: Outcome[], at: number): Record<string, DeliveryProblem> {
   const next = new Map(Object.entries(previous));
-  for (const { address, error } of results) {
-    const id = addressId(address);
+  for (const { id, error, isLost } of outcomes) {
     if (error === null) next.delete(id);
-    else next.set(id, { since: next.get(id)?.since ?? at, reason: error });
+    else next.set(id, { since: next.get(id)?.since ?? at, reason: error, isLost });
   }
   return Object.fromEntries(next);
 }

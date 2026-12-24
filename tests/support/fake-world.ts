@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 
 export const SPACE_TOKEN = "microservicesToken=guest-token";
 import type { AppriseRunner } from "../../src/apprise.js";
+import { FakePush, PUSH_HOST } from "./fake-push.js";
 import { fakeBotToken } from "./tokens.js";
 
 export const FAKE_TOKEN = fakeBotToken(123456789, "f");
@@ -18,6 +19,7 @@ export interface FakeWorld {
   fetch: typeof fetch;
   apprise: AppriseRunner;
   sent: SentCall[];
+  phone: FakePush;
   requests: string[];
   webticCalls: string[];
   spaceCalls: string[];
@@ -68,6 +70,7 @@ export function createFakeWorld(): FakeWorld {
   ]);
   const failing = new Map<string, number>();
   const sent: SentCall[] = [];
+  const phone = new FakePush();
   const refused = new Set<string>();
   let picturesRefused = false;
   const requests: string[] = [];
@@ -88,6 +91,7 @@ export function createFakeWorld(): FakeWorld {
 
   const world: FakeWorld = {
     sent,
+    phone,
     requests,
     webticCalls,
     spaceCalls,
@@ -119,7 +123,7 @@ export function createFakeWorld(): FakeWorld {
       sent.push({ address, text: stdin, pictures });
       return Promise.resolve({ code: 0, output: "" });
     },
-    fetch: (input, init) => Promise.resolve(respond(input, init)),
+    fetch: (input, init) => (new URL(input instanceof Request ? input.url : input).hostname === PUSH_HOST ? phone.fetch(input, init) : Promise.resolve(respond(input, init))),
   };
 
   function respond(input: Parameters<typeof fetch>[0], init: RequestInit | undefined): Response {

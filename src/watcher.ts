@@ -1,5 +1,5 @@
-import { createApprise, type AppriseMessage, type AppriseResult, type AppriseRunner } from "./apprise.js";
-import { addressId, secretsOf, serviceOf } from "./apprise-address.js";
+import { createApprise, type AppriseMessage, type AppriseRunner } from "./apprise.js";
+import { addressId, secretsOf } from "./apprise-address.js";
 import { createTtlCache } from "./cache.js";
 import { createDurationLookup } from "./tickets/duration.js";
 import { createTicketStore, type TicketStore } from "./tickets/store.js";
@@ -19,16 +19,9 @@ import {
 import { copy } from "./copy.js";
 import { romeNow, romeToday } from "./dates.js";
 import { createDayProgramme, recording } from "./day-programme.js";
-import {
-  createDestinationStore,
-  destinationNames,
-  NO_NAMING,
-  renamedDestinations,
-  viewsOf,
-  type DestinationNaming,
-  type DestinationView,
-} from "./destinations.js";
-import { escapeHtml } from "./format.js";
+import { addressDestination, createDestinationStore, destinationNames, NO_EDITS, renamedDestinations, viewsOf, type DestinationEdits, type DestinationView } from "./destinations.js";
+import { createDevices, type NewDevice } from "./devices.js";
+import { escapeHtml, plainText } from "./format.js";
 import { createEventLog, type EventEntry } from "./events.js";
 import { createFileHallStore } from "./hall-store.js";
 import { createHistory, type HistoryPoint } from "./history.js";
@@ -37,7 +30,7 @@ import { HUNT_ID } from "./keys.js";
 import { createLogger, redact, type Logger } from "./log.js";
 import { expiredHistoryKeys, prunedState, releaseTag, versionCheckDue } from "./maintenance.js";
 import type { Config, Hunt, HuntEvent, HuntState, RoundMessage, State } from "./model.js";
-import { composeDigest, composeRound, plainLink, telegramLink, type DigestEntry } from "./notify.js";
+import { composeDigest, composeRound, noteOf, plainLink, telegramLink, type DigestEntry } from "./notify.js";
 import { renderPhotos } from "./photos.js";
 import { diffRound, snapshotOf } from "./round.js";
 import { roundEntries } from "./round-log.js";
@@ -97,8 +90,10 @@ import {
   MANUAL_REFRESH_MS,
   refreshedRecently,
   type Delivery,
+  type Outcome,
 } from "./watcher-rules.js";
 import { loadVenueList, mergeCatalogs, probeVenues, saveVenueList, venuesDue, venuesWithMovie, venueTheatres, type VenueList } from "./venues.js";
+import type { Subscription } from "./web-push.js";
 import { createSeatClient } from "./webtic.js";
 import { createWebticDirectClient, localIdOfSlug, moviesOf, WEBTIC_DIRECT_BASE, webticSlug, type WebticVenue } from "./webtic-direct.js";
 
@@ -171,9 +166,19 @@ export interface WatcherServices {
   venueStatus(): VenueStatus;
 }
 
+export type DeviceState = "listening" | "lost" | "unknown";
+
+export interface WatcherDevices {
+  views(): DestinationView[];
+  key(): Promise<string>;
+  state(endpoint: string): { state: DeviceState; id: string | null };
+  add(device: NewDevice): Promise<void>;
+  renew(endpoint: string, subscription: Subscription): Promise<boolean>;
+}
+
 export interface Watcher {
   tick(): Promise<void>;
-  saveConfig(next: Config | ((current: Config) => Config), naming?: DestinationNaming): Promise<ParseResult>;
+  saveConfig(next: Config | ((current: Config) => Config), edits?: DestinationEdits): Promise<ParseResult>;
   importConfig(text: string): Promise<ParseResult>;
   exportConfig(include: { credentials: boolean }): string;
   sendTest(destinationId: string): Promise<SendOutcome>;
@@ -194,6 +199,8 @@ export interface Watcher {
   summaries(huntIds?: string[]): DigestEntry[];
   destinations(): Destinations;
   destinationViews(addresses: string[]): DestinationView[];
+  hasDestination(): boolean;
+  devices: WatcherDevices;
   huntById(id: string): Hunt | null;
   history(key: string): Promise<HistoryPoint[]>;
   events(limit?: number): Promise<EventEntry[]>;
@@ -240,15 +247,20 @@ export async function createWatcher(options: WatcherOptions): Promise<Watcher> {
   const destinationStore = await createDestinationStore(store, now);
   const destinations = () => effectiveDestinations(config, env);
   const knownAddresses = () => [...new Set([...destinations().addresses, ...config.settings.notifications, ...config.hunts.flatMap((hunt) => hunt.extraNotifications)])];
-  const names = () => destinationNames(knownAddresses(), destinationStore.names());
-  const nameOf = (address: string) => names().get(addressId(address)) ?? serviceOf(address);
-  const canSend = () => dryRun || destinations().addresses.length > 0;
-  const secrets = () => [...knownAddresses().flatMap((address) => secretsOf(address, LOG_SECRET_LENGTH)), config.settings.wallet?.privateKey ?? ""];
+  const baseFetch = options.fetch ?? globalThis.fetch;
+  const devices = createDevices({ destinations: destinationStore, now, fetch: baseFetch });
+  const knownDestinations = () => [...knownAddresses().map(addressDestination), ...devices.list()];
+  const names = () => destinationNames(knownDestinations(), destinationStore.data().names);
+  const nameOf = (id: string) => names().get(id) ?? id;
+  const hasDestination = () => destinations().addresses.length > 0 || devices.list().length > 0;
+  const canSend = () => dryRun || hasDestination();
+  const secrets = () => [...knownAddresses().flatMap((address) => secretsOf(address, LOG_SECRET_LENGTH)), ...devices.secrets(), config.settings.wallet?.privateKey ?? ""];
   const logger = createLogger({
     secrets,
     now,
     ...(options.logSink ? { sink: options.logSink } : {}),
   });
+  if (destinationStore.unreadableCopy !== null) logger.warn("destinations.json cannot be read: names and devices start again", { copy: destinationStore.unreadableCopy });
   const userAgent = `cinema-watch/${options.version} (+https://github.com/PilaScat/cinema-watch)`;
   const http = createHttpClient({
     allowedHosts: [hostOf(UCI_API_BASE), hostOf(WEBTIC_DIRECT_BASE), hostOf(SPACE_SITE), "api.github.com"],
@@ -257,7 +269,6 @@ export async function createWatcher(options: WatcherOptions): Promise<Watcher> {
     ...(options.fetch ? { fetch: options.fetch } : {}),
     ...(options.sleep ? { sleep: options.sleep } : {}),
   });
-  const baseFetch = options.fetch ?? globalThis.fetch;
   const probeAbort = new AbortController();
   const probeHttp = createHttpClient({
     allowedHosts: [hostOf(WEBTIC_DIRECT_BASE)],
@@ -627,8 +638,11 @@ export async function createWatcher(options: WatcherOptions): Promise<Watcher> {
     return { performance, chain, hall, occupancy, rule, tiers: performance.priceTiers ?? [], analysis: analyzeSeats(hall, occupancy, rule), cartUrl: (movieSlug) => circuit.cartUrl(key, performance, movieSlug) };
   }
 
-  async function rememberOutcomes(results: AppriseResult[]): Promise<void> {
-    const notReceiving = notReceivingAfter(state.notReceiving, results, now());
+  async function rememberOutcomes(outcomes: Outcome[]): Promise<void> {
+    await saveNotReceiving(notReceivingAfter(state.notReceiving, outcomes, now()));
+  }
+
+  async function saveNotReceiving(notReceiving: State["notReceiving"]): Promise<void> {
     if (JSON.stringify(notReceiving) === JSON.stringify(state.notReceiving)) return;
     state = { ...state, notReceiving };
     try {
@@ -638,10 +652,15 @@ export async function createWatcher(options: WatcherOptions): Promise<Watcher> {
     }
   }
 
-  async function deliver(addresses: string[], message: AppriseMessage): Promise<AppriseResult[]> {
+  async function sendToAddresses(addresses: string[], message: AppriseMessage): Promise<Outcome[]> {
     const results = await apprise.deliver(addresses, message);
-    await rememberOutcomes(results);
-    return results;
+    return results.map(({ address, error, pictureError }) => ({ id: addressId(address), error, pictureError, isLost: false }));
+  }
+
+  async function outcomesOf(...sendings: Array<Promise<Outcome[]>>): Promise<Outcome[]> {
+    const outcomes = (await Promise.all(sendings)).flat();
+    await rememberOutcomes(outcomes);
+    return outcomes;
   }
 
   async function send(message: RoundMessage, photos: Map<string, Uint8Array>, extra: string[] = []): Promise<Delivery> {
@@ -651,12 +670,16 @@ export async function createWatcher(options: WatcherOptions): Promise<Watcher> {
     }
     const primary = destinations().addresses;
     const pictures = message.photoKeys.flatMap((key) => photos.get(key) ?? []);
-    return deliveryOf(await deliver([...new Set([...primary, ...extra])], { text: message.text, telegramText: message.telegramText, pictures }), primary, nameOf);
+    const outcomes = await outcomesOf(
+      sendToAddresses([...new Set([...primary, ...extra])], { text: message.text, telegramText: message.telegramText, pictures }),
+      devices.send(message.note),
+    );
+    return deliveryOf(outcomes, [...primary.map(addressId), ...devices.list().map(({ id }) => id)], nameOf);
   }
 
-  async function sendTexts(texts: string[]): Promise<Delivery> {
+  async function sendTexts(texts: string[], path: string): Promise<Delivery> {
     const deliveries: Delivery[] = [];
-    for (const text of texts) deliveries.push(await send({ text, telegramText: text, photoKeys: [] }, new Map()));
+    for (const text of texts) deliveries.push(await send({ text, telegramText: text, photoKeys: [], note: noteOf(text, path) }, new Map()));
     return { delivered: deliveries.every((delivery) => delivery.delivered), errors: deliveries.flatMap((delivery) => delivery.errors), pictureErrors: [] };
   }
 
@@ -702,7 +725,7 @@ export async function createWatcher(options: WatcherOptions): Promise<Watcher> {
     logger.warn("hunt errors", { hunt: hunt.id, errors });
     const detail = errors.length > 1 ? `${errors[0] ?? ""} (+${errors.length - 1})` : (errors[0] ?? "");
     const text = copy.errors.huntFailed(escapeHtml(hunt.name), escapeHtml(redact(detail, secrets())));
-    const result = await sendTexts([text]);
+    const result = await sendTexts([text], `/hunts/${hunt.id}`);
     return result.delivered ? romeToday(new Date(at)) : previous.errorNotifiedDay;
   }
 
@@ -767,7 +790,7 @@ export async function createWatcher(options: WatcherOptions): Promise<Watcher> {
   async function prune(): Promise<void> {
     const at = now();
     for (const key of expiredHistoryKeys(state, at)) await history.remove(key);
-    const known = new Set(knownAddresses().map(addressId));
+    const known = new Set(knownDestinations().map(({ id }) => id));
     const notReceiving = Object.fromEntries(Object.entries(state.notReceiving).filter(([id]) => known.has(id)));
     const next = { ...prunedState(state, config, at), notReceiving };
     if (JSON.stringify(next) === JSON.stringify(state)) return;
@@ -775,15 +798,17 @@ export async function createWatcher(options: WatcherOptions): Promise<Watcher> {
     await persistState();
   }
 
-  async function renameDestinations(naming: DestinationNaming, seen = names()): Promise<void> {
-    if (!dryRun) await destinationStore.save(renamedDestinations(knownAddresses(), destinationStore.names(), naming, seen));
+  async function editDestinations(edits: DestinationEdits, seen = names()): Promise<void> {
+    if (dryRun) return;
+    await devices.remove(edits.removed);
+    await destinationStore.save({ names: renamedDestinations(knownDestinations(), destinationStore.data().names, edits, seen) });
   }
 
   async function maintain(): Promise<void> {
     try {
       await archive(finishedHuntIds(config, now()));
       await prune();
-      await renameDestinations(NO_NAMING);
+      await editDestinations(NO_EDITS);
       await tickets.prune();
     } catch (error) {
       logger.error("maintenance", { error: redact(errorText(error), secrets()) });
@@ -828,7 +853,7 @@ export async function createWatcher(options: WatcherOptions): Promise<Watcher> {
     const at = now();
     if (!digestDue(config, state, at, canSend())) return;
     const day = romeNow(new Date(at)).day;
-    const delivery = await sendTexts(composeDigest(digestEntries(config, state, true)));
+    const delivery = await sendTexts(composeDigest(digestEntries(config, state, true)), "/");
     if (!delivery.delivered) {
       logger.warn("digest", { errors: delivery.errors });
       return;
@@ -890,18 +915,18 @@ export async function createWatcher(options: WatcherOptions): Promise<Watcher> {
     });
   }
 
-  async function writeChecked(result: ParseResult, naming: DestinationNaming = NO_NAMING): Promise<ParseResult> {
+  async function writeChecked(result: ParseResult, edits: DestinationEdits = NO_EDITS): Promise<ParseResult> {
     if (!result.ok) return result;
     const issues = await addressIssues(result.config);
     if (issues.length > 0) return { ok: false, issues };
     const seen = names();
     await writeConfig(result.config);
-    await renameDestinations(naming, seen);
+    await editDestinations(edits, seen);
     return result;
   }
 
-  async function saveValidated(next: unknown, naming?: DestinationNaming): Promise<ParseResult> {
-    return writeChecked(parseConfig(next), naming);
+  async function saveValidated(next: unknown, edits?: DestinationEdits): Promise<ParseResult> {
+    return writeChecked(parseConfig(next), edits);
   }
 
   async function importLocked(text: string): Promise<ParseResult> {
@@ -920,22 +945,50 @@ export async function createWatcher(options: WatcherOptions): Promise<Watcher> {
   async function sendTicketLocked(card: Uint8Array, caption: string): Promise<SendOutcome> {
     const { addresses } = destinations();
     if (addresses.length === 0) return { ok: false, problems: [copy.errors.noDestination] };
-    const results = await deliver(addresses, { text: caption, pictures: [card] });
-    const problems = failuresOf(results, nameOf, (result) => result.error ?? result.pictureError);
-    return { ok: problems.length < results.length, problems };
+    const outcomes = await outcomesOf(sendToAddresses(addresses, { text: caption, pictures: [card] }));
+    const problems = failuresOf(outcomes, nameOf, (outcome) => outcome.error ?? outcome.pictureError);
+    return { ok: problems.length < outcomes.length, problems };
   }
 
-  async function sendTestLocked(destinationId: string): Promise<SendOutcome> {
-    const address = knownAddresses().find((known) => addressId(known) === destinationId);
-    if (address === undefined) return { ok: false, problems: [copy.errors.noDestination] };
-    if (sentRecently(`test ${destinationId}`)) return { ok: false, problems: [copy.errors.sentTooSoon] };
+  function sendTestTo(destination: DestinationView): Promise<Outcome[]> {
     const { test, links } = copy.messages;
+    if (destination.isDevice) return devices.send({ title: plainText(test.header), body: test.body, path: "/" }, [destination.id]);
     const { publicUrl } = config.settings;
     const textWith = (write: typeof plainLink): string =>
       [test.header, test.body, ...(publicUrl === null ? [] : ["", write({ label: links.openApp, url: publicUrl })])].join("\n");
-    const results = await deliver([address], { text: textWith(plainLink), telegramText: textWith(telegramLink), pictures: [] });
-    const problems = failuresOf(results, nameOf, (result) => result.error);
+    const addresses = knownAddresses().filter((address) => addressId(address) === destination.id);
+    return sendToAddresses(addresses, { text: textWith(plainLink), telegramText: textWith(telegramLink), pictures: [] });
+  }
+
+  async function sendTestLocked(destinationId: string): Promise<SendOutcome> {
+    const destination = viewsOf(knownDestinations(), names(), state.notReceiving).find(({ id }) => id === destinationId);
+    if (destination === undefined) return { ok: false, problems: [copy.errors.noDestination] };
+    if (sentRecently(`test ${destinationId}`)) return { ok: false, problems: [copy.errors.sentTooSoon] };
+    const problems = failuresOf(await outcomesOf(sendTestTo(destination)), nameOf, (outcome) => outcome.error);
     return { ok: problems.length === 0, problems };
+  }
+
+  async function addDeviceLocked(device: NewDevice): Promise<void> {
+    const shown = names();
+    const id = await devices.add(device, (other) => shown.get(other) === device.name && state.notReceiving[other]?.isLost === true);
+    await editDestinations({ ...NO_EDITS, names: { [id]: device.name } });
+    await forgetProblem(id);
+  }
+
+  async function renewDeviceLocked(endpoint: string, subscription: Subscription): Promise<boolean> {
+    const id = await devices.renew(endpoint, subscription);
+    if (id !== null) await forgetProblem(id);
+    return id !== null;
+  }
+
+  async function forgetProblem(id: string): Promise<void> {
+    await saveNotReceiving(Object.fromEntries(Object.entries(state.notReceiving).filter(([other]) => other !== id)));
+  }
+
+  function deviceState(endpoint: string): { state: DeviceState; id: string | null } {
+    const device = devices.at(endpoint);
+    if (device === null) return { state: "unknown", id: null };
+    return { state: state.notReceiving[device.id]?.isLost === true ? "lost" : "listening", id: device.id };
   }
 
   async function sendSnapshotLocked(huntId: string): Promise<boolean> {
@@ -992,7 +1045,7 @@ export async function createWatcher(options: WatcherOptions): Promise<Watcher> {
 
   return {
     tick: () => exclusive(tickNow),
-    saveConfig: (next, naming) => exclusive(() => saveValidated(typeof next === "function" ? next(config) : next, naming)),
+    saveConfig: (next, edits) => exclusive(() => saveValidated(typeof next === "function" ? next(config) : next, edits)),
     importConfig: (text: string) => exclusive(() => importLocked(text)),
     exportConfig: (include) => exportConfig(config, include),
     tickets,
@@ -1021,7 +1074,15 @@ export async function createWatcher(options: WatcherOptions): Promise<Watcher> {
     close,
     summaries: (huntIds?: string[]) => digestEntries(config, state, false).filter((entry) => huntIds === undefined || huntIds.includes(entry.hunt.id)),
     destinations,
-    destinationViews: (addresses: string[]) => viewsOf(addresses, names(), state.notReceiving),
+    destinationViews: (addresses: string[]) => viewsOf(addresses.map(addressDestination), names(), state.notReceiving),
+    hasDestination,
+    devices: {
+      views: () => viewsOf(devices.list(), names(), state.notReceiving),
+      key: () => devices.key(),
+      state: deviceState,
+      add: (device: NewDevice) => exclusive(() => addDeviceLocked(device)),
+      renew: (endpoint: string, subscription: Subscription) => exclusive(() => renewDeviceLocked(endpoint, subscription)),
+    },
     huntById,
     history: (key: string) => history.read(key),
     events: (limit?: number) => eventLog.list(limit),

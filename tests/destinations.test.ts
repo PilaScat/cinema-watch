@@ -3,12 +3,16 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { addressId } from "../src/apprise-address.js";
-import { cleanName, createDestinationStore, destinationNames, MAX_DESTINATION_NAME, NO_NAMING, renamedDestinations } from "../src/destinations.js";
+import { addressDestination, cleanName, createDestinationStore, destinationNames, deviceNamesIn, MAX_DESTINATION_NAME, NO_EDITS, renamedDestinations, type DestinationEdits, type SavedNames } from "../src/destinations.js";
 import { createStore } from "../src/store.js";
+import { createPushKey } from "../src/web-push.js";
+import { FakePush } from "./support/fake-push.js";
 
 const [FIRST, SECOND, HOME] = ["tgram://111:aaa/1", "tgram://111:aaa/2", "ntfy://home"] as const;
 const idOf = addressId;
-const shownNames = (addresses: string[], saved = {}) => [...destinationNames(addresses, saved).values()];
+const namesOf = (addresses: string[], saved: SavedNames = {}) => destinationNames(addresses.map(addressDestination), saved);
+const shownNames = (addresses: string[], saved?: SavedNames) => [...namesOf(addresses, saved).values()];
+const renamed = (addresses: string[], saved: SavedNames, edits: Partial<DestinationEdits> = {}, seen?: Map<string, string>) => renamedDestinations(addresses.map(addressDestination), saved, { ...NO_EDITS, ...edits }, seen);
 
 describe("names of the destinations", () => {
   it("are the service until one is chosen, with a number from the second on", () => {
@@ -20,48 +24,48 @@ describe("names of the destinations", () => {
   });
 
   it("follow the address and disappear with it", () => {
-    const saved = renamedDestinations([FIRST, HOME], {}, { ...NO_NAMING, chosen: { [idOf(FIRST)]: "Family" } });
+    const saved = renamed([FIRST, HOME], {}, { names: { [idOf(FIRST)]: "Family" } });
 
     expect(saved).toEqual({ [idOf(FIRST)]: "Family" });
-    expect(renamedDestinations([HOME], saved, NO_NAMING)).toEqual({});
+    expect(renamed([HOME], saved)).toEqual({});
   });
 
   it("number the addresses added together under one name", () => {
-    const saved = renamedDestinations([FIRST, SECOND, HOME], {}, { chosen: {}, added: { name: "Family", addresses: [FIRST, SECOND, HOME] } });
+    const saved = renamed([FIRST, SECOND, HOME], {}, { added: { name: "Family", addresses: [FIRST, SECOND, HOME] } });
 
     expect(shownNames([FIRST, SECOND, HOME], saved)).toEqual(["Family", "Family 2", "Family 3"]);
   });
 
   it("stay the default ones when the form sends them back unchanged", () => {
-    const chosen = { [idOf(FIRST)]: "Telegram", [idOf(SECOND)]: "Telegram 2" };
+    const names = { [idOf(FIRST)]: "Telegram", [idOf(SECOND)]: "Telegram 2" };
 
-    expect(renamedDestinations([FIRST, SECOND], {}, { ...NO_NAMING, chosen })).toEqual({});
+    expect(renamed([FIRST, SECOND], {}, { names })).toEqual({});
   });
 
   it("can be swapped", () => {
     const saved = { [idOf(FIRST)]: "Family", [idOf(SECOND)]: "Friends" };
-    const chosen = { [idOf(FIRST)]: "Friends", [idOf(SECOND)]: "Family" };
+    const names = { [idOf(FIRST)]: "Friends", [idOf(SECOND)]: "Family" };
 
-    expect(shownNames([FIRST, SECOND], renamedDestinations([FIRST, SECOND], saved, { ...NO_NAMING, chosen }))).toEqual(["Friends", "Family"]);
+    expect(shownNames([FIRST, SECOND], renamed([FIRST, SECOND], saved, { names }))).toEqual(["Friends", "Family"]);
   });
 
   it("stay as they were seen when the one before them changes or goes away", () => {
-    const renamed = renamedDestinations([FIRST, SECOND], {}, { ...NO_NAMING, chosen: { [idOf(FIRST)]: "Family", [idOf(SECOND)]: "Telegram 2" } });
-    const left = renamedDestinations([SECOND], {}, { ...NO_NAMING, chosen: { [idOf(SECOND)]: "Telegram 2" } });
+    const changed = renamed([FIRST, SECOND], {}, { names: { [idOf(FIRST)]: "Family", [idOf(SECOND)]: "Telegram 2" } });
+    const left = renamed([SECOND], {}, { names: { [idOf(SECOND)]: "Telegram 2" } });
 
-    expect(shownNames([FIRST, SECOND], renamed)).toEqual(["Family", "Telegram 2"]);
+    expect(shownNames([FIRST, SECOND], changed)).toEqual(["Family", "Telegram 2"]);
     expect(shownNames([SECOND], left)).toEqual(["Telegram 2"]);
   });
 
   it("stay as they were seen when the one before them is deleted elsewhere", () => {
-    const seen = destinationNames([FIRST, SECOND], {});
-    const saved = renamedDestinations([SECOND, HOME], {}, NO_NAMING, seen);
+    const seen = namesOf([FIRST, SECOND]);
+    const saved = renamed([SECOND, HOME], {}, {}, seen);
 
     expect(shownNames([SECOND, HOME], saved)).toEqual(["Telegram 2", "ntfy"]);
   });
 
   it("ignore an empty name and an address that is not there", () => {
-    expect(renamedDestinations([FIRST], {}, { ...NO_NAMING, chosen: { [idOf(FIRST)]: "  ", [idOf(HOME)]: "Home" } })).toEqual({});
+    expect(renamed([FIRST], {}, { names: { [idOf(FIRST)]: "  ", [idOf(HOME)]: "Home" } })).toEqual({});
   });
 
   it("lose line breaks, control characters and what is over the limit", () => {
@@ -84,9 +88,9 @@ describe("destinations.json", () => {
 
   it("keeps the names without the addresses, readable only by the app", async () => {
     const names = { [idOf(FIRST)]: "Family" };
-    await (await createDestinationStore(createStore(dataDir), () => 1)).save(names);
+    await (await createDestinationStore(createStore(dataDir), () => 1)).save({ names });
 
-    expect((await createDestinationStore(createStore(dataDir), () => 2)).names()).toEqual(names);
+    expect((await createDestinationStore(createStore(dataDir), () => 2)).data()).toEqual({ names, devices: [], pushKey: null });
     expect(await readFile(file(), "utf8")).not.toContain("111:aaa");
     if (process.platform !== "win32") expect((await stat(file())).mode & 0o777).toBe(0o600);
   });
@@ -100,9 +104,29 @@ describe("destinations.json", () => {
   it.each(["{broken", "[]", '{"names":{"a":1}}'])("starts over from the services when it cannot be read, and keeps a copy: %s", async (content) => {
     await writeFile(file(), content);
 
-    const names = await createDestinationStore(createStore(dataDir), () => 42);
+    const destinations = await createDestinationStore(createStore(dataDir), () => 42);
 
-    expect(names.names()).toEqual({});
+    expect(destinations.data()).toEqual({ names: {}, devices: [], pushKey: null });
+    expect(destinations.unreadableCopy).toContain("destinations.json.bak-42");
     expect(await readFile(`${file()}.bak-42`, "utf8")).toBe(content);
+  });
+
+  it("keeps what two savings at the same time write", async () => {
+    const destinations = await createDestinationStore(createStore(dataDir), () => 1);
+    const pushKey = createPushKey();
+    await Promise.all([destinations.save({ pushKey }), destinations.save({ names: { a: "Family" } })]);
+
+    expect((await createDestinationStore(createStore(dataDir), () => 2)).data()).toMatchObject({ names: { a: "Family" }, pushKey });
+  });
+
+  it("tells the names of the devices to who recovers the password, and nothing when it cannot be read", async () => {
+    const phone = new FakePush();
+    const devices = [{ id: "a", subscription: phone.subscription("first") }, { id: "b", subscription: phone.subscription("second") }];
+    await writeFile(file(), JSON.stringify({ names: { a: "Phone" }, devices, pushKey: null }));
+    const names = await deviceNamesIn(createStore(dataDir));
+    await writeFile(file(), "{broken");
+
+    expect(names).toEqual(["Phone", "Google"]);
+    expect(await deviceNamesIn(createStore(dataDir))).toEqual([]);
   });
 });

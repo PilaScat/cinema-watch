@@ -145,6 +145,7 @@ describe("composeRound basics", () => {
       text: "🎬 <b>Dune IMAX</b>\n\n<b>Nuovi spettacoli</b>\nmar 15/12 20:30 · Torino Lingotto · Sala 3 · IMAX · 40 liberi, 8 nella zona buona\nMigliori: H 9-11\n\nAcquista: https://cart.example/1",
       telegramText: "🎬 <b>Dune IMAX</b>\n\n<b>Nuovi spettacoli</b>\nmar 15/12 20:30 · Torino Lingotto · Sala 3 · IMAX · 40 liberi, 8 nella zona buona\nMigliori: H 9-11\n\n<a href=\"https://cart.example/1\">Acquista</a>",
       photoKeys: ["k1"],
+      note: { title: "Dune IMAX", body: "Nuovi spettacoli\nmar 15/12 20:30 · Torino Lingotto · Sala 3 · IMAX · 40 liberi, 8 nella zona buona\nMigliori: H 9-11", path: "/showings/k1?hunt=abcd1234" },
     });
   });
 
@@ -280,19 +281,40 @@ describe("composeRound links", () => {
   it("has no seat map and no purchase link when the seat map is missing", () => {
     const text = "🎬 <b>Dune IMAX</b>\n\n<b>Nuovi spettacoli</b>\nmar 15/12 20:30 · Torino Lingotto · Sala 3 · IMAX · pianta non disponibile";
 
-    expect(composeRound([created("k1", { seats: null })], context())).toEqual({ text, telegramText: text, photoKeys: [] });
+    expect(composeRound([created("k1", { seats: null })], context())).toMatchObject({ text, telegramText: text, photoKeys: [] });
   });
 
   it("has only the text when films just appeared, with the hunt to confirm them", () => {
     const event: HuntEvent = { kind: "movieAppeared", movie: { slug: "tenet", title: "Tenet", poster: null }, theatreSlug: "torino" };
     const text = "🎬 <b>Dune IMAX</b>\n\n<b>Film comparsi</b>\nTenet a Torino Lingotto: da confermare nella pagina della caccia";
 
-    expect(composeRound([event], context())).toEqual({ text, telegramText: text, photoKeys: [] });
+    const note = { title: "Dune IMAX", body: "Film comparsi\nTenet a Torino Lingotto: da confermare nella pagina della caccia", path: "/hunts/abcd1234" };
+
+    expect(composeRound([event], context())).toEqual({ text, telegramText: text, photoKeys: [], note });
     expect(composeRound([event], context({ publicUrl: "https://cw.example" }))).toEqual({
       text: `${text}\n\nApri caccia: https://cw.example/hunts/abcd1234`,
       telegramText: `${text}\n\n<a href="https://cw.example/hunts/abcd1234">Apri caccia</a>`,
       photoKeys: [],
+      note,
     });
+  });
+
+  it("writes the note of the phone without tags, entities and links", () => {
+    const message = composeRound([created("k1", { room: "<Sala> & \"3\"" })], context({ hunt: hunt({ name: "A <b>&amp;</b> B" }), publicUrl: "https://cw.example" }));
+
+    expect(message?.note.title).toBe("A <b>&amp;</b> B");
+    expect(message?.note.body).toContain("· <Sala> & \"3\" ·");
+    expect(message?.note.body).not.toContain("https://");
+  });
+
+  it.each<[string, HuntEvent[], string]>([
+    ["one showing", [created("k1"), { kind: "seatsFreed", showing: showing({ key: "k1" }), groups: [] }], "/showings/k1?hunt=abcd1234"],
+    ["a moved showing", [{ kind: "moved", from: showing({ key: "old" }), to: showing({ key: "new" }) }], "/showings/new?hunt=abcd1234"],
+    ["two showings", [created("k1"), created("k2")], "/hunts/abcd1234"],
+    ["a cancelled showing", [{ kind: "cancelled", showing: showing() }], "/hunts/abcd1234"],
+    ["a showing and a cancelled one", [created("k1"), { kind: "cancelled", showing: showing({ key: "gone" }) }], "/hunts/abcd1234"],
+  ])("opens from the phone the page that shows %s", (_what, events, path) => {
+    expect(composeRound(events, context())?.note.path).toBe(path);
   });
 
   it("escapes HTML in names, titles and links", () => {

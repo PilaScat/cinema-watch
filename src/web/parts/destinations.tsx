@@ -1,6 +1,7 @@
+import type { Child } from "hono/jsx";
 import { addressId, splitAddresses } from "../../apprise-address.js";
 import type { NotificationSource } from "../../config.js";
-import { cleanName, MAX_DESTINATION_NAME, type DestinationNaming, type DestinationView } from "../../destinations.js";
+import { cleanName, MAX_DESTINATION_NAME, type DestinationEdits, type DestinationView } from "../../destinations.js";
 import type { DeliveryProblem, Hunt } from "../../model.js";
 import type { Watcher } from "../../watcher.js";
 import { Button, buttonClass, cx, Disclosure, Field, Icon, inputClass, Notice, Rows, textareaClass, TextLink } from "../components.js";
@@ -11,6 +12,7 @@ const ui = localized((all) => all.ui.common.destinations);
 const NAME_FIELD = "destinationName";
 const NAME_PREFIX = `${NAME_FIELD}-`;
 const TEST_FORM = "destination-test";
+const DEVICE_FORM = "device-form";
 
 export interface DestinationChange {
   removed: string[];
@@ -35,8 +37,8 @@ export function changedDestinations(saved: string[], change: DestinationChange):
   return [...new Set([...saved.filter((address) => !change.removed.includes(addressId(address))), ...change.added])];
 }
 
-export function namingOf(change: DestinationChange): DestinationNaming {
-  return { chosen: change.names, added: { name: change.addedName, addresses: change.added } };
+export function editsOf(change: DestinationChange): DestinationEdits {
+  return { names: change.names, added: { name: change.addedName, addresses: change.added }, removed: change.removed };
 }
 
 export function destinationErrors(change: DestinationChange): Record<string, string> {
@@ -84,7 +86,7 @@ function SavedDestination(props: { view: DestinationView; name: string; removed:
     <li class="group flex flex-col gap-1.5 py-3 first:pt-0" data-destination>
       <label for={field} class="text-xs text-muted">
         <span class="sr-only">{ui.name} </span>
-        {view.detail}
+        {view.isDevice ? ui.device(view.detail) : view.detail}
       </label>
       <div class="flex flex-wrap items-center gap-2">
         <input
@@ -128,17 +130,50 @@ function NewDestination(props: { name: string; hint: string | undefined; errors:
   );
 }
 
+export function DeviceForm() {
+  return <form id={DEVICE_FORM} method="post" data-failed={ui.deviceFailed} data-denied={ui.deviceDenied} />;
+}
+
+export function AddDevice() {
+  return (
+    <div data-device-area>
+      <Disclosure title={ui.addDevice}>
+        <p data-device-blocked class="text-sm text-muted">
+          {ui.deviceNeeds}
+        </p>
+        <div data-device-fields hidden class="flex flex-col gap-2">
+          <Field label={ui.name} for="deviceName">
+            <div class="flex items-center gap-2">
+              <input id="deviceName" name="name" form={DEVICE_FORM} required maxlength={MAX_DESTINATION_NAME} autocomplete="off" class={inputClass} />
+              <Button label={copy.ui.common.actions.add} icon="plus" variant="outline" form={DEVICE_FORM} />
+            </div>
+          </Field>
+          <p role="alert" hidden class="text-xs font-semibold text-danger"></p>
+        </div>
+      </Disclosure>
+    </div>
+  );
+}
+
 export function DestinationFields(props: {
   saved: DestinationView[];
   change: DestinationChange;
   fixed?: { views: DestinationView[]; source: NotificationSource };
   hint?: string;
   errors: Record<string, string>;
+  children?: Child;
 }) {
   const { change, errors, fixed } = props;
   const isAdding = errors[NAME_FIELD] !== undefined || errors["destinations"] !== undefined || change.addedName !== "";
   const adding = <NewDestination name={change.addedName} hint={props.hint} errors={errors} />;
-  if (props.saved.length + (fixed?.views.length ?? 0) === 0) return adding;
+  if (props.saved.length + (fixed?.views.length ?? 0) === 0) {
+    return (
+      <div class="-mb-4">
+        <div class="pb-4">{adding}</div>
+        {props.children}
+      </div>
+    );
+  }
   return (
     <div class="-mb-4 text-sm">
       <Rows>
@@ -152,6 +187,7 @@ export function DestinationFields(props: {
       <Disclosure title={ui.add} open={isAdding}>
         {adding}
       </Disclosure>
+      {props.children}
     </div>
   );
 }
@@ -163,7 +199,7 @@ interface DestinationAlert {
 }
 
 function alertsOf(watcher: Watcher, hunts: Hunt[]): DestinationAlert[] {
-  const main = watcher.destinationViews(watcher.destinations().addresses).map((view) => ({ view, href: "/settings#alerts", link: ui.settingsLink }));
+  const main = [...watcher.destinationViews(watcher.destinations().addresses), ...watcher.devices.views()].map((view) => ({ view, href: "/settings#alerts", link: ui.settingsLink }));
   const extra = hunts.flatMap((hunt) => watcher.destinationViews(hunt.extraNotifications).map((view) => ({ view, href: `/hunts/${hunt.id}/edit`, link: ui.huntLink })));
   return [...new Map([...extra, ...main].map((alert) => [alert.view.id, alert])).values()];
 }
@@ -171,14 +207,14 @@ function alertsOf(watcher: Watcher, hunts: Hunt[]): DestinationAlert[] {
 export function NotReceivingNotice(props: { watcher: Watcher; hunts: Hunt[] }) {
   const lines = alertsOf(props.watcher, props.hunts).flatMap(({ view, href, link }) => {
     if (view.problem === null) return [];
-    return [{ text: ui.oneNotReceiving(view.name, formatDayTime(view.problem.since), view.problem.reason.replace(/\.$/, "")), href, link }];
+    return [{ id: view.id, text: ui.oneNotReceiving(view.name, formatDayTime(view.problem.since), view.problem.reason.replace(/\.$/, "")), href, link }];
   });
   if (lines.length === 0) return null;
   return (
-    <Notice tone="danger">
+    <Notice tone="danger" id="not-receiving">
       <ul class="flex flex-col gap-1">
         {lines.map((line) => (
-          <li>
+          <li data-destination-id={line.id}>
             {line.text} <TextLink href={line.href}>{line.link}</TextLink>
           </li>
         ))}
