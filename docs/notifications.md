@@ -22,7 +22,7 @@ They are set in one of these places, and the first one that has something wins:
 
 Settings says when the destinations come from a variable: those have the name of their service, which cannot be changed there. When an address is saved, Apprise checks that it knows the service and that no piece is missing; that the service then accepts it is seen only with Send test, next to each saved destination, which writes the outcome on its row.
 
-The name is what the log, the errors and the confirmation before sending a ticket use. Until one is chosen it is the service: `Telegram`, then `Telegram 2`. The same address used in several hunts has one name, and a name goes away with its address. Names are not in the exported configuration.
+The name is what the log, the errors and the confirmation before sending a ticket use. Until one is chosen it is the service: `Telegram`, then `Telegram 2`. The same address used in several hunts has one name, the last one given to it, and a name goes away with its address. Names are not in the exported configuration.
 
 An address must not make Apprise read a file: those with the parameters `template`, `keyfile`, `subfile`, `pgppub` or `pgpprv` are refused. This leaves out the few services that use `template` for something else (SendGrid, OneSignal, Notifyre, PushPlus and WhatsApp templates).
 

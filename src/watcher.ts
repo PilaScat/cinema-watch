@@ -239,8 +239,7 @@ export async function createWatcher(options: WatcherOptions): Promise<Watcher> {
   const apprise = createApprise(options.apprise ? { run: options.apprise } : {});
   const destinationStore = await createDestinationStore(store, now);
   const destinations = () => effectiveDestinations(config, env);
-  const savedAddresses = () => [...new Set([...config.settings.notifications, ...config.hunts.flatMap((hunt) => hunt.extraNotifications)])];
-  const knownAddresses = () => [...new Set([...destinations().addresses, ...savedAddresses()])];
+  const knownAddresses = () => [...new Set([...destinations().addresses, ...config.settings.notifications, ...config.hunts.flatMap((hunt) => hunt.extraNotifications)])];
   const names = () => destinationNames(knownAddresses(), destinationStore.names());
   const nameOf = (address: string) => names().get(addressId(address)) ?? serviceOf(address);
   const canSend = () => dryRun || destinations().addresses.length > 0;
@@ -776,8 +775,8 @@ export async function createWatcher(options: WatcherOptions): Promise<Watcher> {
     await persistState();
   }
 
-  async function renameDestinations(naming: DestinationNaming): Promise<void> {
-    if (!dryRun) await destinationStore.save(renamedDestinations(savedAddresses(), destinationStore.names(), naming));
+  async function renameDestinations(naming: DestinationNaming, seen = names()): Promise<void> {
+    if (!dryRun) await destinationStore.save(renamedDestinations(knownAddresses(), destinationStore.names(), naming, seen));
   }
 
   async function maintain(): Promise<void> {
@@ -895,8 +894,9 @@ export async function createWatcher(options: WatcherOptions): Promise<Watcher> {
     if (!result.ok) return result;
     const issues = await addressIssues(result.config);
     if (issues.length > 0) return { ok: false, issues };
+    const seen = names();
     await writeConfig(result.config);
-    await renameDestinations(naming);
+    await renameDestinations(naming, seen);
     return result;
   }
 

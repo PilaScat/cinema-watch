@@ -106,7 +106,7 @@ What you cannot tell from reading the code. The APIs are described in [api.md](a
   impossible. The price is that an exported configuration does not carry them. The key is `addressId`, so
   an address changed by one character is a new destination. Names are always computed on all the known
   addresses (main and extra, also from variables), or the same one would be `Telegram` on one page and
-  `Telegram 2` on another; when a rename would shift a name nobody chose, that name is saved as it was seen.
+  `Telegram 2` on another; when a change would shift a name nobody chose, that name is saved as it was seen.
 - **A destination that does not receive** is in `notReceiving` of `state.json`, with the first failure and
   the last reason, already without secrets. Only the text counts, not the seat maps. A failure in writing it
   goes to the log and stops there: raised, it would make a delivered alert start again.

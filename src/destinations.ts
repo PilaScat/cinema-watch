@@ -55,8 +55,8 @@ export function viewsOf(addresses: string[], names: Map<string, string>, notRece
   });
 }
 
-export function renamedDestinations(addresses: string[], saved: SavedNames, naming: DestinationNaming): SavedNames {
-  const shown = destinationNames(addresses, saved);
+export function renamedDestinations(addresses: string[], saved: SavedNames, naming: DestinationNaming, seen = destinationNames(addresses, saved)): SavedNames {
+  const shown = destinationNames(addresses, Object.fromEntries(seen));
   const next = Object.fromEntries(Object.entries(saved).filter(([id]) => shown.has(id)));
   const written = [...Object.entries(naming.chosen), ...naming.added.addresses.map((address): [string, string] => [addressId(address), naming.added.name])];
   const changed = new Map(written.map(([id, text]): [string, string] => [id, cleanName(text)]).filter(([id, name]) => name !== "" && shown.has(id) && shown.get(id) !== name));

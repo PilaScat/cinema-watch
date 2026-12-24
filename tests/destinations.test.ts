@@ -53,6 +53,13 @@ describe("names of the destinations", () => {
     expect(shownNames([SECOND], left)).toEqual(["Telegram 2"]);
   });
 
+  it("stay as they were seen when the one before them is deleted elsewhere", () => {
+    const seen = destinationNames([FIRST, SECOND], {});
+    const saved = renamedDestinations([SECOND, HOME], {}, NO_NAMING, seen);
+
+    expect(shownNames([SECOND, HOME], saved)).toEqual(["Telegram 2", "ntfy"]);
+  });
+
   it("ignore an empty name and an address that is not there", () => {
     expect(renamedDestinations([FIRST], {}, { ...NO_NAMING, chosen: { [idOf(FIRST)]: "  ", [idOf(HOME)]: "Home" } })).toEqual({});
   });

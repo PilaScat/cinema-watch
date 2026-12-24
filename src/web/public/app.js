@@ -244,13 +244,17 @@ function bindDestinationTests() {
     const line = button.closest("[data-destination]").querySelector("[role=status]");
     button.disabled = true;
     button.dataset.busy = "true";
-    let result = { ok: false, text: form.dataset.failed };
+    const show = ({ ok, text }) => {
+      line.dataset.ok = String(ok);
+      line.textContent = text;
+    };
     try {
-      const response = await fetch(button.formAction, { method: "POST", headers: { accept: "application/json" }, redirect: "error" });
-      if (response.ok) result = await response.json();
+      const response = await fetch(button.formAction, { method: "POST", headers: { accept: "application/json" }, redirect: "manual" });
+      if (response.type === "opaqueredirect") return window.location.reload();
+      show(await response.json());
+    } catch {
+      show({ ok: false, text: form.dataset.failed });
     } finally {
-      line.dataset.ok = String(result.ok);
-      line.textContent = result.text;
       button.disabled = false;
       delete button.dataset.busy;
     }
@@ -268,12 +272,14 @@ function bindDestinationFields() {
   });
   document.querySelectorAll("[data-together]").forEach((area) => {
     const fields = [...area.querySelectorAll("input, textarea")];
-    area.addEventListener("input", () => {
+    const sync = () => {
       const isUsed = fields.some((field) => field.value.trim() !== "");
       fields.forEach((field) => {
         field.required = isUsed;
       });
-    });
+    };
+    area.addEventListener("input", sync);
+    sync();
   });
 }
 
