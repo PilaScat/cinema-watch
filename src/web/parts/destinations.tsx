@@ -58,10 +58,14 @@ function TestButton(props: { id: string }) {
   return <Button label={ui.test} icon="send" variant="outline" form={TEST_FORM} formaction={`/destinations/${props.id}/test`} />;
 }
 
+function reasonOf(problem: DeliveryProblem): string {
+  return problem.isLost ? copy.errors.deviceLost : problem.reason;
+}
+
 function OutcomeLine(props: { problem: DeliveryProblem | null }) {
   return (
     <p role="status" class="text-xs font-semibold text-danger data-[ok=true]:text-success">
-      {props.problem === null ? null : ui.notReceiving(formatDayTime(props.problem.since), props.problem.reason)}
+      {props.problem === null ? null : ui.notReceiving(formatDayTime(props.problem.since), reasonOf(props.problem))}
     </p>
   );
 }
@@ -207,7 +211,7 @@ function alertsOf(watcher: Watcher, hunts: Hunt[]): DestinationAlert[] {
 export function NotReceivingNotice(props: { watcher: Watcher; hunts: Hunt[] }) {
   const lines = alertsOf(props.watcher, props.hunts).flatMap(({ view, href, link }) => {
     if (view.problem === null) return [];
-    return [{ id: view.id, text: ui.oneNotReceiving(view.name, formatDayTime(view.problem.since), view.problem.reason.replace(/\.$/, "")), href, link }];
+    return [{ id: view.id, text: ui.oneNotReceiving(view.name, formatDayTime(view.problem.since), reasonOf(view.problem).replace(/\.$/, "")), href, link }];
   });
   if (lines.length === 0) return null;
   return (
