@@ -121,6 +121,9 @@ What you cannot tell from reading the code. The APIs are described in [api.md](a
   - The worker carries its own icons: `build-css.mjs` writes them in `sw.js` as `data:`. A browser shows an
     alert only after its icons have loaded or failed, and Chromium waits for them up to 90 seconds, so a
     phone that did not reach the app showed it late. A device takes the new worker when a page is opened on it.
+  - The icon of an alert is blank on purpose (`blank-192.png`): Android already puts on the left the icon of the
+    app, or of the browser, and ours on the right was a second one. Without `icon`, Chromium draws there a
+    circle with the first letter of the address. Tried with Stocknock on a Galaxy S25 Ultra on 24/12/2026.
   - `isLost` in `notReceiving` separates a subscription that is over (404 or 410), which the page renews by
     itself, from a service that does not answer. The page takes the warning away only after a renewal.
   - Adding a device with the name of one that is lost takes its place: on an iPhone the app removed and
