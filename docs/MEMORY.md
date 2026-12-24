@@ -118,6 +118,9 @@ What you cannot tell from reading the code. The APIs are described in [api.md](a
   - A device is a main destination everywhere (`hasDestination`, `deliveryOf`): with a phone alone the alert
     would otherwise start again at every round.
   - The tickets stay out: the push has text only, and the card carries the entry code.
+  - The worker carries its own icons: `build-css.mjs` writes them in `sw.js` as `data:`. A browser shows an
+    alert only after its icons have loaded or failed, and Chromium waits for them up to 90 seconds, so a
+    phone that did not reach the app showed it late. A device takes the new worker when a page is opened on it.
   - `isLost` in `notReceiving` separates a subscription that is over (404 or 410), which the page renews by
     itself, from a service that does not answer. The page takes the warning away only after a renewal.
   - Adding a device with the name of one that is lost takes its place: on an iPhone the app removed and

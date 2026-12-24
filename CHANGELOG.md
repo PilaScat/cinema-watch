@@ -2,6 +2,10 @@
 
 Versions follow the `vYYYY.MM.N` format. Each section is written before its tag. Sections up to v2026.10.15 are in Italian, as they were released; the later ones are in English.
 
+## v2026.12.6
+
+- **Alerts on a device no longer wait for the connection to the app.** The browser loaded their icons from cinema-watch before showing them, so a phone that did not reach it, for example asleep behind a VPN, could show them over a minute late. The icons are now kept on the device. **To get the change, open the app once on each device that receives alerts.**
+
 ## v2026.12.5
 
 ### Before updating
