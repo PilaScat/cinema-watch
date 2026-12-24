@@ -227,6 +227,7 @@ How it works is in [operations.md](operations.md#access). Without a session ever
 | `GET /login`, `POST /login` | Signs in with `password` and goes to `from` |
 | `POST /login/passkey/options`, `POST /login/passkey` | Challenge and answer of a passkey, as JSON; `401` when it is refused |
 | `POST /logout` | Signs this device out |
+| `POST /destinations/<id>/test` | Sends the test message to one destination, main or of a hunt; `<id>` is the fingerprint of its address. With `Accept: application/json` it answers `{ok, text}`, otherwise with the settings page |
 | `POST /settings/password` | Changes the password: `current`, `password`, `repeat` |
 | `POST /settings/passkeys/options`, `POST /settings/passkeys` | Challenge and answer to add a passkey, as JSON, with its `name`; `400` when it is refused |
 | `POST /settings/passkeys/<id>/delete` | Deletes a passkey |

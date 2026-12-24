@@ -92,7 +92,7 @@ Se `id` non dà 1000, prima dell'avvio vanno cambiati `PUID` e `PGID` nel file.
 ### Primi passi
 
 1. Aprire `http://IP:8790` e creare la password: lo fa la prima persona che apre l'app. Se la porta è raggiungibile da altri, impostare `UI_PASSWORD` prima del primo avvio.
-2. In Impostazioni, sezione Destinazioni, aggiungere l'indirizzo del servizio che riceve gli avvisi, per esempio `ntfy://argomento` o `tgram://TOKEN/CHAT` ([come si scrive](docs/notifications.md)), salvare e premere Invia prova.
+2. In Impostazioni, sezione Destinazioni, aggiungere un nome e l'indirizzo del servizio che riceve gli avvisi, per esempio `ntfy://argomento` o `tgram://TOKEN/CHAT` ([come si scrive](docs/notifications.md)), salvare e premere Invia prova.
 3. Premere Aggiungi caccia e compilare film, cinema, formati e date.
 4. Facoltativo: in Impostazioni, sezione Casa e distanza, impostare la posizione di casa ("lat, lon" da Google Maps, oppure "Usa la mia posizione" aprendo l'app in HTTPS) e un raggio massimo. Cinema, ricerca e scelta dei cinema nelle cacce si ordinano allora per distanza.
 

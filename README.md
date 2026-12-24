@@ -92,7 +92,7 @@ If `id` does not give 1000, change `PUID` and `PGID` in the file before starting
 ### First steps
 
 1. Open `http://IP:8790` and create the password: the first person who opens the app does it. If others can reach the port, set `UI_PASSWORD` before the first start.
-2. In Settings, Destinations section, add the address of the service that gets the alerts, for example `ntfy://topic` or `tgram://TOKEN/CHAT` ([how to write it](docs/notifications.md)), save and press Send test.
+2. In Settings, Destinations section, add a name and the address of the service that gets the alerts, for example `ntfy://topic` or `tgram://TOKEN/CHAT` ([how to write it](docs/notifications.md)), save and press Send test.
 3. Press Add hunt and fill in film, cinemas, formats and dates.
 4. Optional: in Settings, Home and distance section, set the home position ("lat, lon" from Google Maps, or "Use my position" by opening the app over HTTPS) and a maximum radius. Cinemas, search and the choice of cinemas in the hunts are then sorted by distance.
 
