@@ -33,6 +33,7 @@ In Settings, Destinations, **Add this device** makes the browser that opens the 
 - It is a main destination, next to those of Settings or of the variables: it gets the rounds, the daily summary, the warnings about failed readings and Send status. It counts for the delivery like the others, and is enough on its own.
 - It gets the text only, without seat maps. The title is the name of the hunt, and a tap opens the showing when the alert is about one, otherwise the hunt. Over about 4000 bytes the last lines are left out.
 - The tickets are not sent to it: they travel as a picture with the entry code.
+- It shows an alert without asking anything of the app, so it does not matter whether the device reaches it at that moment. A tap does need the app.
 - The messages pass, encrypted, through the servers of the browser: Google for Chrome, Mozilla for Firefox, Apple for Safari, Microsoft for Edge. They are kept there for a day if the device is off. Only those hosts are called.
 - **Subscription over**: the browser can replace or end the subscription at any time. The first alert that is refused starts the warning of [a destination that does not receive](#a-destination-that-does-not-receive), and opening any page of the app on that device renews it. If it was the only destination, the hunt waits and the alert goes out again if it is still true.
 - Each address of the app is a site of its own for the browser: a device added from one address does not receive from another, and is added again there.
