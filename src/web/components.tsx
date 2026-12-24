@@ -119,6 +119,7 @@ export interface ButtonProps {
   name?: string;
   value?: string;
   form?: string;
+  formaction?: string;
   confirm?: string;
   iconClass?: string | undefined;
 }
@@ -132,6 +133,7 @@ export function Button(props: ButtonProps) {
       name={props.name}
       value={props.value}
       form={props.form}
+      formaction={props.formaction}
       data-confirm={props.confirm}
       title={iconOnly ? props.label : undefined}
       aria-label={iconOnly ? props.label : undefined}

@@ -317,6 +317,18 @@ const jump = await evaluate("(() => { const group = document.querySelector('#cin
 check("indice delle Impostazioni e Salva sempre in vista", jump.top >= 0 && jump.top < 60 && jump.save <= jump.nav && jump.save > 0, JSON.stringify(jump));
 
 await open("/settings");
+const pairing = await evaluate(`(() => {
+  const [name, address] = [document.querySelector("[name=destinationName]"), document.querySelector("[name=destinations]")];
+  const type = (field, value) => {
+    field.value = value;
+    field.dispatchEvent(new Event("input", { bubbles: true }));
+    return [name.validity.valid, address.validity.valid].join();
+  };
+  return [type(name, "Casa"), type(address, "ntfy://casa"), type(name, ""), type(address, "")].join(" ");
+})()`);
+check("destinazione nuova: nome e indirizzo insieme o niente", pairing === "true,false true,true false,true true,true", pairing);
+
+await open("/settings");
 await evaluate("document.querySelector('form[action=\"/settings\"]').requestSubmit()");
 await settle();
 check("Impostazioni salvate dal form", (await evaluate("location.search")) === "?saved=1", await evaluate("document.body.innerText.slice(0, 80)"));

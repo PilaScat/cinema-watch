@@ -134,7 +134,7 @@ describe("hunt form variants", () => {
     expect(html).not.toMatch(/name="weekday" value="1" checked/);
     expect(html).toMatch(/name="languages"[^>]*value="ITA, ENG"/);
     expect(html).toMatch(/name="interval"[^>]*value="7"/);
-    expect(html).toContain('<span class="sr-only">ntfy …ends</span>');
+    expect(html).toContain("ntfy …ends</label>");
     expect(html).not.toContain("my-friends");
     expect(html).toMatch(/name="format" value="Dolby Cinema" checked/);
     expect(html).toMatch(/name="zoneFrom"[^>]*value="30"/);
@@ -208,7 +208,7 @@ describe("hunt form errors", () => {
 
     const response = await instance.request(
       "/hunts",
-      post(huntForm({ name: "x".repeat(81), timeFrom: "7pm", weekday: ["3", "3"], interval: "0", threshold: "-1", destinations: "not-an-address\nntfy://good" })),
+      post(huntForm({ name: "x".repeat(81), timeFrom: "7pm", weekday: ["3", "3"], interval: "0", threshold: "-1", destinationName: "Amici", destinations: "not-an-address\nntfy://good" })),
     );
     const html = await response.text();
 

@@ -4,7 +4,7 @@ import type { Config } from "../src/model.js";
 import { createStore } from "../src/store.js";
 import { fixture } from "./support/fake-world.js";
 import { createHarness, PRIMARY, type Harness } from "./support/harness.js";
-import { askingFor, occupancyWithTaken, scriptTags, signedInApp } from "./support/web.js";
+import { askingFor, occupancyWithTaken, scriptTags, signedInApp, testPath } from "./support/web.js";
 
 const publicDir = fileURLToPath(new URL("../src/web/public/", import.meta.url));
 const assetsDir = fileURLToPath(new URL("../assets/", import.meta.url));
@@ -124,7 +124,7 @@ describe("hunt form", () => {
   it("adds a valid hunt and opens it", async () => {
     const { instance, watcher } = await app();
 
-    const response = await instance.request("/hunts", post(huntForm({ name: "Altra caccia", format: ["IMAX", "XL"], weekday: ["5", "6"], languages: "ITA, ENG", destinations: "ntfy://friends\nntfy://family" })));
+    const response = await instance.request("/hunts", post(huntForm({ name: "Altra caccia", format: ["IMAX", "XL"], weekday: ["5", "6"], languages: "ITA, ENG", destinationName: "Amici", destinations: "ntfy://friends\nntfy://family" })));
     const added = watcher.config().hunts.find((hunt) => hunt.name === "Altra caccia");
 
     expect(response.status).toBe(303);
@@ -140,6 +140,34 @@ describe("hunt form", () => {
     expect(added?.zone).toEqual(watcher.config().settings.defaultZone);
     expect(added?.notify).toMatchObject({ newShowings: true, seatsFreed: true, lastSeats: false, digest: false });
     expect(added?.extraNotifications).toEqual(["ntfy://friends", "ntfy://family"]);
+    expect(watcher.destinationViews(added?.extraNotifications ?? []).map((view) => view.name)).toEqual(["Amici", "Amici 2"]);
+  });
+
+  it("asks for the name of an extra destination and keeps the rest of the form", async () => {
+    const { instance, watcher } = await app();
+
+    const response = await instance.request("/hunts", post(huntForm({ name: "Altra caccia", destinations: "ntfy://friends" })));
+    const html = await response.text();
+
+    expect(response.status).toBe(400);
+    expect(html).toContain("Manca il nome");
+    expect(html).toMatch(/name="name"[^>]*value="Altra caccia"/);
+    expect(watcher.config().hunts).toHaveLength(1);
+  });
+
+  it("warns about a destination of the hunt that does not receive, with the way to its form", async () => {
+    const { instance, watcher } = await app();
+    await instance.request("/hunts", post(huntForm({ name: "Altra caccia", destinationName: "Amici", destinations: "ntfy://friends" })));
+    const [first, added] = watcher.config().hunts;
+    harness.world.refuse("ntfy://friends");
+    await instance.request(testPath("ntfy://friends"), post());
+    const pageOf = async (path: string): Promise<string> => (await instance.request(path)).text();
+
+    const warning = `Amici non riceve da mar 01/12 11:00: Failed to send to ***: refused. <a href="/hunts/${added?.id ?? ""}/edit"`;
+    expect(await pageOf("/")).toContain(warning);
+    expect(await pageOf(`/hunts/${added?.id ?? ""}`)).toContain(warning);
+    expect(await pageOf(`/hunts/${first?.id ?? ""}`)).not.toContain("Amici non riceve");
+    expect(await pageOf(`/hunts/${added?.id ?? ""}/edit`)).toContain("Non riceve da mar 01/12 11:00");
   });
 
   it("saves times of their own for some days, ignores empty rows and shows them back", async () => {

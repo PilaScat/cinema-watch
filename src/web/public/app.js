@@ -236,6 +236,47 @@ function bindPasskeys() {
   });
 }
 
+function bindDestinationTests() {
+  const form = document.getElementById("destination-test");
+  form?.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const button = event.submitter;
+    const line = button.closest("[data-destination]").querySelector("[role=status]");
+    button.disabled = true;
+    button.dataset.busy = "true";
+    let result = { ok: false, text: form.dataset.failed };
+    try {
+      const response = await fetch(button.formAction, { method: "POST", headers: { accept: "application/json" }, redirect: "error" });
+      if (response.ok) result = await response.json();
+    } finally {
+      line.dataset.ok = String(result.ok);
+      line.textContent = result.text;
+      button.disabled = false;
+      delete button.dataset.busy;
+    }
+  });
+}
+
+function bindDestinationFields() {
+  document.querySelectorAll("input[data-removes]").forEach((box) => {
+    const name = document.getElementById(box.dataset.removes);
+    const sync = () => {
+      name.disabled = box.checked;
+    };
+    box.addEventListener("change", sync);
+    sync();
+  });
+  document.querySelectorAll("[data-together]").forEach((area) => {
+    const fields = [...area.querySelectorAll("input, textarea")];
+    area.addEventListener("input", () => {
+      const isUsed = fields.some((field) => field.value.trim() !== "");
+      fields.forEach((field) => {
+        field.required = isUsed;
+      });
+    });
+  });
+}
+
 window.addEventListener("pageshow", (event) => {
   if (!event.persisted) return;
   document.querySelectorAll("[data-busy]").forEach((button) => {
@@ -249,6 +290,8 @@ bindFilePickers();
 bindConfirm();
 bindFavourites();
 bindPasskeys();
+bindDestinationTests();
+bindDestinationFields();
 bindBusy();
 bindPreview();
 bindMenus();

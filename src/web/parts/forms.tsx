@@ -98,6 +98,7 @@ export function TextField(props: {
   placeholder?: string;
   min?: number;
   max?: number;
+  maxlength?: number;
   autocomplete?: string;
 }) {
   return (
@@ -110,6 +111,7 @@ export function TextField(props: {
         placeholder={props.placeholder}
         min={props.min}
         max={props.max}
+        maxlength={props.maxlength}
         autocomplete={props.autocomplete}
         inputmode={props.type === "number" ? "numeric" : undefined}
         aria-invalid={props.error ? "true" : undefined}

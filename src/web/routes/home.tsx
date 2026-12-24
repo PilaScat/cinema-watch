@@ -2,6 +2,7 @@ import type { Hono } from "hono";
 import type { Hunt, HuntState } from "../../model.js";
 import { backTo, renderPage, type AppDeps, type AppEnv } from "../app.js";
 import { ActionForm, Badge, Button, Card, cx, displayClass, Empty, LinkButton, Notice, PageHeader, TextLink } from "../components.js";
+import { NotReceivingNotice } from "../parts/destinations.js";
 import { huntSummary, RoundActions, RoundTimes, StateBadge } from "../parts/hunt-actions.js";
 import { windowEnded } from "../../watcher-rules.js";
 import { copy } from "../i18n.js";
@@ -84,6 +85,7 @@ export function registerHomeRoutes(app: Hono<AppEnv>, deps: AppDeps): void {
               <TextLink href="/settings">{ui.noDestinationLink}</TextLink>
             </Notice>
           )}
+          <NotReceivingNotice watcher={deps.watcher} hunts={current} />
           {current.length === 0 ? (
             <Empty text={ui.empty} hint={ui.emptyHint} />
           ) : (

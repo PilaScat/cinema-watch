@@ -3,6 +3,7 @@ import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { serializeSigned } from "hono/utils/cookie";
+import { addressId } from "../../src/apprise-address.js";
 import type { Config } from "../../src/model.js";
 import type { T18VenueList } from "../../src/circuits/t18.js";
 import type { SpaceVenueList } from "../../src/circuits/the-space.js";
@@ -11,6 +12,7 @@ import { createApp, type AppDeps } from "../../src/web/app.js";
 import { sessionValue } from "../../src/web/auth.js";
 import type { Harness } from "./harness.js";
 
+export const testPath = (address: string): string => `/destinations/${addressId(address)}/test`;
 export const ORIGIN = "http://localhost";
 export const UCI_HOST = "myuci---uci-backend-production-nfluwp7wga-oc.a.run.app";
 export const WEBTIC_HOST = "secure.webtic.it";

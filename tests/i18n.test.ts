@@ -4,8 +4,8 @@ import { fileURLToPath } from "node:url";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { formatKm } from "../src/distance.js";
 import { formatters } from "../src/format.js";
-import { createHarness, type Harness } from "./support/harness.js";
-import { createWebApp, huntForm, ORIGIN, post } from "./support/web.js";
+import { createHarness, PRIMARY, type Harness } from "./support/harness.js";
+import { createWebApp, huntForm, ORIGIN, post, testPath } from "./support/web.js";
 
 let harness: Harness;
 
@@ -168,7 +168,7 @@ describe("language of the messages", () => {
     const { instance } = await createWebApp(harness, { language: "en" });
 
     const page = await (await instance.request("/settings")).text();
-    await instance.request("/settings/test", post());
+    await instance.request(testPath(PRIMARY), post());
 
     expect(page).toContain("Language of the messages");
     expect(page).toContain('<option value="it" selected="">Italiano</option>');
@@ -179,7 +179,7 @@ describe("language of the messages", () => {
     const { instance, watcher } = await createWebApp(harness);
 
     const saved = await instance.request("/settings", post(settingsForm({ messageLanguage: "en" })));
-    await instance.request("/settings/test", post());
+    await instance.request(testPath(PRIMARY), post());
     const page = await (await instance.request("/settings")).text();
 
     expect(saved.status).toBe(303);

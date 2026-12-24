@@ -1,6 +1,7 @@
 import type { Hono } from "hono";
 import type { Child } from "hono/jsx";
-import { issueLines, type Destinations } from "../../config.js";
+import { issueLines, type NotificationSource } from "../../config.js";
+import type { DestinationView } from "../../destinations.js";
 import { isLocale, LOCALE_NAMES, LOCALES, type Locale } from "../../i18n/index.js";
 import type { Config, Settings } from "../../model.js";
 import { pageContext, renderPage, type AppDeps, type AppEnv } from "../app.js";
@@ -12,7 +13,16 @@ import type { AccessState } from "../../access/access.js";
 import { MAX_PASSWORD, MIN_PASSWORD } from "../../access/passwords.js";
 import { AccessFields, passwordIn, type PasswordErrors } from "../parts/access.js";
 import type { AccessServices } from "../session.js";
-import { changedDestinations, destinationChangeOf, DestinationFields, NO_CHANGE, type DestinationChange } from "../parts/destinations.js";
+import {
+  changedDestinations,
+  destinationChangeOf,
+  destinationErrors,
+  DestinationFields,
+  DestinationTestForm,
+  namingOf,
+  NO_CHANGE,
+  type DestinationChange,
+} from "../parts/destinations.js";
 import {
   absoluteSummary,
   bodyText,
@@ -39,6 +49,7 @@ import {
 type PageContext = Parameters<typeof renderPage>[0];
 
 const ui = localized((all) => all.ui.settings);
+const destinationTexts = localized((all) => all.ui.common.destinations);
 const EXPORT_NAME = "cinema-watch-config.json";
 
 interface SettingsValues {
@@ -342,7 +353,7 @@ function Lines(props: { items: string[] }) {
 function SettingsPage(props: {
   values: SettingsValues;
   errors: FieldErrors;
-  destinations: Destinations;
+  destinations: { views: DestinationView[]; source: NotificationSource };
   access: AccessState;
   passwordErrors: PasswordErrors;
   walletEmail: string | null;
@@ -352,23 +363,24 @@ function SettingsPage(props: {
 }) {
   const { values } = props;
   const fieldError = props.errors.fields;
+  const isFixed = props.destinations.source !== "config" && props.destinations.source !== null;
   return (
     <>
       <PageHeader title={ui.title} />
       <PageNotices notice={props.notice} errors={props.errors.general} />
       <GroupIndex />
-      <form id="settings-test" method="post" action="/settings/test" />
+      <DestinationTestForm />
       <form id="wallet-delete" method="post" action="/settings/wallet/delete" />
       <div class="flex flex-col gap-4">
         <form method="post" action="/settings" class="flex flex-col gap-4">
           <Group id="alerts">
-            <Part title={ui.sections.destinations} actions={<Button label={ui.actions.test} icon="send" size="sm" variant="outline" form="settings-test" />}>
+            <Part title={ui.sections.destinations}>
               <DestinationFields
-                saved={props.destinations.source === "config" ? props.destinations.addresses : []}
-                removed={values.destinations.removed}
-                fromEnv={props.destinations.source === "config" ? undefined : props.destinations}
-                hint={props.destinations.source === null || props.destinations.source === "config" ? undefined : ui.fields.envHint}
-                error={fieldError["destinations"]}
+                saved={isFixed ? [] : props.destinations.views}
+                change={values.destinations}
+                fixed={isFixed ? props.destinations : undefined}
+                hint={isFixed ? ui.fields.envHint : undefined}
+                errors={fieldError}
               />
             </Part>
             <Part title={ui.sections.times}>
@@ -478,6 +490,7 @@ export function registerSettingsRoutes(app: Hono<AppEnv>, deps: AppDeps, service
   ) {
     const config: Config = watcher.config();
     const zone = absoluteSummary(config.settings.defaultZone);
+    const { addresses, source } = watcher.destinations();
     return renderPage(c, deps, {
       title: ui.title,
       section: "settings",
@@ -487,7 +500,7 @@ export function registerSettingsRoutes(app: Hono<AppEnv>, deps: AppDeps, service
         <SettingsPage
           values={options.values ?? valuesOfSettings(config.settings)}
           errors={options.errors ?? noErrors()}
-          destinations={watcher.destinations()}
+          destinations={{ views: watcher.destinationViews(addresses), source }}
           access={c.get("access") ?? (await access.state())}
           passwordErrors={options.passwordErrors ?? {}}
           walletEmail={config.settings.wallet?.clientEmail ?? null}
@@ -503,7 +516,7 @@ export function registerSettingsRoutes(app: Hono<AppEnv>, deps: AppDeps, service
 
   app.get("/settings", (c) => {
     const done: Array<[query: string, value: string, text: string]> = [
-      ["test", "ok", ui.test.ok],
+      ["test", "ok", destinationTexts.tested],
       ["saved", "1", ui.saved],
       ["wallet", "deleted", ui.walletDeleted],
       ["access", "changed", ui.access.changed],
@@ -545,15 +558,18 @@ export function registerSettingsRoutes(app: Hono<AppEnv>, deps: AppDeps, service
     const body = await c.req.parseBody({ all: true });
     const values = valuesOfBody(body);
     const walletChange = { key: bodyText(body, "walletKey") };
-    const result = await watcher.saveConfig((config) => ({ ...config, settings: settingsOfValues(values, config.settings, walletChange) }));
+    const fields = destinationErrors(values.destinations);
+    if (Object.keys(fields).length > 0) return page(c, { status: 400, values, errors: { fields, general: [] } });
+    const result = await watcher.saveConfig((config) => ({ ...config, settings: settingsOfValues(values, config.settings, walletChange) }), namingOf(values.destinations));
     if (result.ok) return c.redirect("/settings?saved=1", 303);
     return page(c, { status: 400, values, errors: splitErrors(issueLines(result.issues, copy.validation), "settings.", settingsFieldOf) });
   });
 
-  app.post("/settings/test", async (c) => {
-    const result = await watcher.sendTest();
-    if (result.ok) return c.redirect("/settings?test=ok", 303);
-    return page(c, { notice: { tone: "danger", text: ui.test.fail, lines: result.problems } });
+  app.post("/destinations/:id/test", async (c) => {
+    const { ok, problems } = await watcher.sendTest(c.req.param("id"));
+    if (c.req.header("accept") === "application/json") return c.json({ ok, text: ok ? destinationTexts.tested : problems.join(", ") });
+    if (ok) return c.redirect("/settings?test=ok", 303);
+    return page(c, { notice: { tone: "danger", text: destinationTexts.testFailed, lines: problems } });
   });
 
   app.get("/settings/export", (c) => {
