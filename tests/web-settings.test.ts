@@ -4,7 +4,7 @@ import { addressId } from "../src/apprise-address.js";
 import type { Config } from "../src/model.js";
 import { FAKE_TOKEN } from "./support/fake-world.js";
 import { createHarness, PRIMARY, type Harness } from "./support/harness.js";
-import { askingFor, createWebApp, scriptTags, signedInApp } from "./support/web.js";
+import { askingFor, createWebApp, scriptTags, signedInApp, testPath } from "./support/web.js";
 
 const publicDir = fileURLToPath(new URL("../src/web/public/", import.meta.url));
 const assetsDir = fileURLToPath(new URL("../assets/", import.meta.url));
@@ -64,7 +64,7 @@ describe("settings page", () => {
 
     expect(response.status).toBe(200);
     expect(html).not.toContain(FAKE_TOKEN);
-    expect(html).toContain('<span class="sr-only">Telegram …4242</span>');
+    expect(html).toMatch(/<label for="destinationName-\w+"[^>]*><span class="sr-only">Nome <\/span>Telegram …4242<\/label>/);
     expect(html).toMatch(/<textarea[^>]*name="destinations"[^>]*><\/textarea>/);
   });
 
@@ -92,8 +92,8 @@ describe("settings page", () => {
     const refused = await (await instance.request("/settings", post(settingsForm({ removeDestination: addressId(PRIMARY), albumSize: "0" })))).text();
     const box = (html: string) => /<input type="checkbox" name="removeDestination"[^>]*>/.exec(html)?.[0] ?? "";
 
-    expect(before).toMatch(/>Telegram …4242<\/span>/);
-    expect(before).toMatch(/<label[^>]*><input type="checkbox" name="removeDestination".*?>Elimina<\/span>.*?>Annulla<\/span><span class="sr-only">Telegram …4242<\/span><\/label>/s);
+    expect(before).toMatch(/name="destinationName-\w+" value="Telegram" required/);
+    expect(before).toMatch(/<label[^>]*><input type="checkbox" name="removeDestination".*?>Elimina<\/span>.*?>Annulla<\/span><span class="sr-only">Telegram<\/span><\/label>/s);
     expect(box(before)).not.toContain("checked");
     expect(box(refused)).toContain("checked");
     expect(refused).toContain("Si elimina al salvataggio");
@@ -122,7 +122,7 @@ describe("settings page", () => {
   it("adds destinations and deletes the chosen ones", async () => {
     const { instance, watcher } = await app();
 
-    await instance.request("/settings", post(settingsForm({ destinations: `ntfy://home\n${PRIMARY}` })));
+    await instance.request("/settings", post(settingsForm({ destinationName: "Casa", destinations: `ntfy://home\n${PRIMARY}` })));
     const added = watcher.config().settings.notifications;
     await instance.request("/settings", post(settingsForm({ removeDestination: addressId(PRIMARY) })));
 
@@ -133,7 +133,7 @@ describe("settings page", () => {
   it("shows each error next to its field and keeps the typed values", async () => {
     const { instance, watcher } = await app();
 
-    const response = await instance.request("/settings", post(settingsForm({ albumSize: "0", interval: "12", destinations: "not-an-address", quietFrom: "22:00" })));
+    const response = await instance.request("/settings", post(settingsForm({ albumSize: "0", interval: "12", destinationName: "Casa", destinations: "not-an-address", quietFrom: "22:00" })));
     const html = await response.text();
 
     expect(response.status).toBe(400);
@@ -142,6 +142,7 @@ describe("settings page", () => {
     expect(html).toContain("formato HH:MM");
     expect(html).toMatch(/name="albumSize"[^>]*value="0"/);
     expect(html).toMatch(/name="interval"[^>]*value="12"/);
+    expect(html).toMatch(/name="destinationName"[^>]*value="Casa"/);
     expect(html).not.toContain("not-an-address");
     expect(watcher.config().settings.albumSize).toBe(3);
     expect(watcher.config().settings.notifications).toEqual([PRIMARY]);
@@ -164,7 +165,7 @@ describe("test message", () => {
   it("sends the test message and shows the outcome", async () => {
     const { instance } = await app();
 
-    const response = await instance.request("/settings/test", post());
+    const response = await instance.request(testPath(PRIMARY), post());
     const page = await (await instance.request(response.headers.get("location") ?? "")).text();
 
     expect(response.status).toBe(303);
@@ -178,10 +179,10 @@ describe("test message", () => {
     const { instance } = await app();
     harness.world.refuse();
 
-    const page = await (await instance.request("/settings/test", post())).text();
+    const page = await (await instance.request(testPath(PRIMARY), post())).text();
 
     expect(page).toContain("Invio della prova non riuscito.");
-    expect(page).toContain("Telegram …4242: Failed to send to ***: refused");
+    expect(page).toContain("Telegram: Failed to send to ***: refused");
     expect(page).not.toContain(FAKE_TOKEN);
   });
 
@@ -189,10 +190,77 @@ describe("test message", () => {
     const { instance } = await app();
     await instance.request("/settings", post(settingsForm({ removeDestination: addressId(PRIMARY) })));
 
-    const page = await (await instance.request("/settings/test", post())).text();
+    const page = await (await instance.request(testPath(PRIMARY), post())).text();
 
     expect(page).toContain("Invio della prova non riuscito.");
     expect(page).toContain("Nessuna destinazione");
+  });
+});
+
+describe("names of the destinations", () => {
+  const nameField = (address: string): string => `destinationName-${addressId(address)}`;
+
+  it("are saved with the address, numbered when several are added together, and changed later", async () => {
+    const { instance, watcher } = await app();
+    const names = () => watcher.destinationViews(watcher.config().settings.notifications).map((view) => view.name);
+
+    await instance.request("/settings", post(settingsForm({ destinationName: "Famiglia", destinations: "ntfy://one ntfy://two" })));
+    const added = names();
+    await instance.request("/settings", post(settingsForm({ [nameField(PRIMARY)]: "Filippo", [nameField("ntfy://one")]: "Famiglia" })));
+
+    expect(added).toEqual(["Telegram", "Famiglia", "Famiglia 2"]);
+    expect(names()).toEqual(["Filippo", "Famiglia", "Famiglia 2"]);
+  });
+
+  it.each([
+    ["a new address without a name", { destinations: "ntfy://home" }, "Manca il nome"],
+    ["a name without an address", { destinationName: "Casa" }, "Manca l&#39;indirizzo"],
+    ["a saved destination without its name", { [nameField(PRIMARY)]: " " }, "Manca il nome"],
+  ])("are refused with %s", async (_case, fields, message) => {
+    const { instance, watcher } = await app();
+
+    const response = await instance.request("/settings", post(settingsForm({ ...fields, albumSize: "7" })));
+    const html = await response.text();
+
+    expect(response.status).toBe(400);
+    expect(html).toContain(message);
+    expect(watcher.config().settings.notifications).toEqual([PRIMARY]);
+    expect(watcher.config().settings.albumSize).toBe(3);
+  });
+
+  it("do not matter for a destination that is being deleted", async () => {
+    const { instance, watcher } = await app();
+
+    const response = await instance.request("/settings", post(settingsForm({ [nameField(PRIMARY)]: "", removeDestination: addressId(PRIMARY) })));
+
+    expect(response.status).toBe(303);
+    expect(watcher.config().settings.notifications).toEqual([]);
+  });
+
+  it("are written in the page as text", async () => {
+    const { instance } = await app();
+
+    await instance.request("/settings", post(settingsForm({ [nameField(PRIMARY)]: '"><img src=x>' })));
+
+    expect(await (await instance.request("/settings")).text()).not.toContain("<img src=x>");
+  });
+});
+
+describe("a destination that does not receive", () => {
+  it("is named on the home and in the settings until a message arrives", async () => {
+    const { instance } = await app();
+    harness.world.refuse();
+    const asked = await instance.request(testPath(PRIMARY), { ...post(), headers: { origin: ORIGIN, accept: "application/json" } });
+    const [home, settings] = await Promise.all(["/", "/settings"].map(async (path) => (await instance.request(path)).text()));
+    harness.world.accept();
+    harness.advance(31_000);
+    const again = await instance.request(testPath(PRIMARY), { ...post(), headers: { origin: ORIGIN, accept: "application/json" } });
+
+    expect(await asked.json()).toEqual({ ok: false, text: "Telegram: Failed to send to ***: refused" });
+    expect(home).toContain('Telegram non riceve da mar 01/12 11:00: Failed to send to ***: refused. <a href="/settings#alerts"');
+    expect(settings).toContain("Non riceve da mar 01/12 11:00: Failed to send to ***: refused");
+    expect(await again.json()).toEqual({ ok: true, text: "Messaggio di prova inviato." });
+    expect(await (await instance.request("/")).text()).not.toContain("non riceve");
   });
 });
 
@@ -280,7 +348,7 @@ describe("settings page in general", () => {
   it("refuses posts without the right origin", async () => {
     const { instance, watcher } = await app();
 
-    const statuses = await Promise.all(["/settings", "/settings/test", "/settings/import"].map(async (path) => (await instance.request(path, post(settingsForm(), {}))).status));
+    const statuses = await Promise.all(["/settings", testPath(PRIMARY), "/settings/import"].map(async (path) => (await instance.request(path, post(settingsForm(), {}))).status));
 
     expect(statuses).toEqual([403, 403, 403]);
     expect(harness.world.sent).toEqual([]);
@@ -313,7 +381,7 @@ describe("destinations from the environment", () => {
 
     const html = await (await instance.request("/settings")).text();
 
-    expect(html).toContain('<span class="sr-only">Telegram …4242</span>');
+    expect(html).toContain("Telegram …4242</label>");
     expect(html).not.toContain("APPRISE_URLS");
   });
 
@@ -322,7 +390,7 @@ describe("destinations from the environment", () => {
 
     const html = await (await instance.request("/settings")).text();
 
-    expect(html).toContain("Una per riga, ad esempio ntfy://argomento");
+    expect(html).toContain("Uno per riga, ad esempio ntfy://argomento");
     expect(html).not.toContain("removeDestination");
   });
 });

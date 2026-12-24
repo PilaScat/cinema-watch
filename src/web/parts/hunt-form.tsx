@@ -2,7 +2,8 @@ import { ISO_DAY } from "../../keys.js";
 import type { Hunt, NotifyFlags, Settings } from "../../model.js";
 import type { Theatre } from "../../types.js";
 import { Button, Card, Disclosure, Field, inputClass, Notice, Pill, Pills, SaveBar } from "../components.js";
-import { changedDestinations, destinationChangeOf, DestinationFields, NO_CHANGE, type DestinationChange } from "./destinations.js";
+import type { DestinationView } from "../../destinations.js";
+import { changedDestinations, destinationChangeOf, destinationErrors, DestinationFields, NO_CHANGE, type DestinationChange } from "./destinations.js";
 import {
   bodyText,
   bodyValues,
@@ -361,13 +362,14 @@ export function HuntFormBody(props: {
   theatres: Theatre[] | null;
   settings: Settings;
   movies: ListedMovie[] | null;
-  savedDestinations: string[];
+  savedDestinations: DestinationView[];
   zoneKept: string | undefined;
   action: string;
   restore: boolean;
 }) {
   const { values, settings } = props;
   const errors = props.errors.fields;
+  const openDestinations = errors["destinations"] !== undefined || Object.keys(destinationErrors(values.destinations)).length > 0 || props.savedDestinations.some((view) => view.problem !== null);
   return (
     <form method="post" action={props.action} class="flex flex-col gap-4">
       {props.restore ? <input type="hidden" name="restore" value="1" /> : null}
@@ -405,8 +407,8 @@ export function HuntFormBody(props: {
           <Disclosure title={ui.fields.interval} value={values.interval === "" ? ui.current.defaultInterval(settings.defaultIntervalMinutes) : values.interval} open={errors["interval"] !== undefined}>
             <TextField name="interval" label={ui.fields.interval} value={values.interval} type="number" min={1} hint={ui.fields.intervalHint} error={errors["interval"]} />
           </Disclosure>
-          <Disclosure title={ui.fields.destinations} value={props.savedDestinations.length === 0 ? ui.current.noDestinations : String(props.savedDestinations.length)} open={errors["destinations"] !== undefined}>
-            <DestinationFields saved={props.savedDestinations} removed={values.destinations.removed} error={errors["destinations"]} />
+          <Disclosure title={ui.fields.destinations} value={props.savedDestinations.length === 0 ? ui.current.noDestinations : String(props.savedDestinations.length)} open={openDestinations}>
+            <DestinationFields saved={props.savedDestinations} change={values.destinations} errors={errors} />
           </Disclosure>
         </div>
       </Card>

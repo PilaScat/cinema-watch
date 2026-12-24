@@ -10,6 +10,7 @@ import { absoluteSummary, bodyText, noErrors, splitErrors, type FieldErrors } fr
 import { ErrorList, HuntFormBody, huntFieldOf, huntOfValues, preferListed, valuesOfBody, valuesOfHunt, valuesOfQuery, type HuntValues } from "../parts/hunt-form.js";
 import { huntSummary, isActive, MoreActions, RoundActions, RoundTimes, StateBadge } from "../parts/hunt-actions.js";
 import { automaticName } from "../parts/hunt-name.js";
+import { destinationErrors, DestinationTestForm, namingOf, NotReceivingNotice } from "../parts/destinations.js";
 import { HallZonesCard, PendingCard, ShowingsCard } from "../parts/hunt-status.js";
 import { listedMovies, MAX_MOVIE_THEATRES } from "../parts/movies.js";
 import { backHref, fromOf, withFrom } from "../parts/navigation.js";
@@ -76,6 +77,7 @@ export function registerHuntsRoutes(app: Hono<AppEnv>, deps: AppDeps): void {
           {c.req.query("saved") === "1" ? <Notice tone="success">{ui.saved}</Notice> : null}
           {sent === "ok" ? <Notice tone="success">{ui.sent.ok}</Notice> : null}
           {sent === "fail" ? <Notice tone="danger">{ui.sent.fail}</Notice> : null}
+          <NotReceivingNotice watcher={watcher} hunts={[hunt]} />
           {hunt.archivedAt === null ? null : (
             <Notice tone="muted">
               {tickets.afterBought} <TextLink href="/tickets">{tickets.afterBoughtLink}</TextLink>
@@ -109,13 +111,14 @@ export function registerHuntsRoutes(app: Hono<AppEnv>, deps: AppDeps): void {
           <PageHeader title={title} description={hunt ? hunt.name : ui.descriptionNew} back={{ href: backHref(c, hunt ? `/hunts/${hunt.id}` : "/"), label: common.actions.back }} />
           <ErrorList errors={page.errors.general} />
           {restore ? <Notice>{ui.restoreDates}</Notice> : null}
+          <DestinationTestForm />
           <HuntFormBody
             values={values}
             errors={page.errors}
             theatres={theatres}
             settings={watcher.config().settings}
             movies={movies}
-            savedDestinations={page.base.extraNotifications}
+            savedDestinations={watcher.destinationViews(page.base.extraNotifications)}
             zoneKept={zone ? ui.fields.zoneKept(zone.rows, zone.seats) : undefined}
             action={withFrom(hunt ? `/hunts/${hunt.id}` : "/hunts", fromOf(c))}
             restore={restore}
@@ -132,16 +135,21 @@ export function registerHuntsRoutes(app: Hono<AppEnv>, deps: AppDeps): void {
     const body = await c.req.parseBody({ all: true });
     const values = valuesOfBody(body);
     const restore = bodyText(body, "restore") === "1";
+    const fields = destinationErrors(values.destinations);
+    if (Object.keys(fields).length > 0) return formPage(c, { hunt, base, values, errors: { fields, general: [] }, status: 400, restore });
     const typed = huntOfValues(values, base);
     const name = typed.name === "" ? await automaticName(deps, typed) : typed.name;
     const built = (current: Hunt): Hunt => {
       const next = { ...huntOfValues(values, current), name };
       return restore ? { ...next, archivedAt: null, enabled: next.enabled || next.archivedAt === null } : next;
     };
-    const result = await watcher.saveConfig((config) => ({
-      ...config,
-      hunts: hunt ? config.hunts.map((item) => (item.id === hunt.id ? built(item) : item)) : [...config.hunts, built(base)],
-    }));
+    const result = await watcher.saveConfig(
+      (config) => ({
+        ...config,
+        hunts: hunt ? config.hunts.map((item) => (item.id === hunt.id ? built(item) : item)) : [...config.hunts, built(base)],
+      }),
+      namingOf(values.destinations),
+    );
     if (result.ok) return c.redirect(`/hunts/${base.id}?saved=1`, 303);
     const { hunts } = watcher.config();
     const index = hunt ? hunts.findIndex((item) => item.id === hunt.id) : hunts.length;

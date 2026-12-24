@@ -1,7 +1,6 @@
 import type { Context, Hono } from "hono";
 import { formatters } from "../../format.js";
 import { createGuardedFetch } from "../../http.js";
-import { serviceOf } from "../../apprise-address.js";
 import { copyFor } from "../../i18n/index.js";
 import { ticketCaption, ticketCardPng } from "../../tickets/card.js";
 import { finished, showtimeOf, TICKET_KEEP_DAYS, ticketDraftSchema, type Ticket, type TicketDraft, type TicketField } from "../../tickets/model.js";
@@ -102,7 +101,7 @@ function ReviewPage(props: { drafts: DraftValues[]; notice: PageNotice | null })
   );
 }
 
-function TicketActions(props: { ticket: Ticket; walletReady: boolean; services: string; alt: string; archived: boolean }) {
+function TicketActions(props: { ticket: Ticket; walletReady: boolean; destinations: string; alt: string; archived: boolean }) {
   const { ticket, alt } = props;
   const base = `/tickets/${ticket.id}`;
   const image = `${base}/card.png`;
@@ -141,9 +140,9 @@ function TicketActions(props: { ticket: Ticket; walletReady: boolean; services: 
             </button>
           </>
         ) : null}
-        {props.services === "" ? null : (
+        {props.destinations === "" ? null : (
           <ActionForm action={`${base}/send`}>
-            <Button label={ui.actions.send} icon="send" variant="ghost" confirm={ui.actions.confirmSend(props.services)} />
+            <Button label={ui.actions.send} icon="send" variant="ghost" confirm={ui.actions.confirmSend(props.destinations)} />
           </ActionForm>
         )}
         <ActionForm action={`${base}/delete`}>
@@ -154,13 +153,13 @@ function TicketActions(props: { ticket: Ticket; walletReady: boolean; services: 
   );
 }
 
-function TicketCard(props: { ticket: Ticket; walletReady: boolean; services: string; archived?: boolean }) {
+function TicketCard(props: { ticket: Ticket; walletReady: boolean; destinations: string; archived?: boolean }) {
   const { ticket } = props;
   const alt = ui.card.alt(ticket.title, ticket.row, ticket.seat);
   return (
     <Card>
       <img src={`/tickets/${ticket.id}/card.png`} alt={alt} width="900" height="440" loading="lazy" class="h-auto w-full max-w-2xl rounded-lg" />
-      <TicketActions ticket={ticket} walletReady={props.walletReady} services={props.services} alt={alt} archived={props.archived ?? false} />
+      <TicketActions ticket={ticket} walletReady={props.walletReady} destinations={props.destinations} alt={alt} archived={props.archived ?? false} />
       {props.walletReady ? <input type="text" readonly hidden data-wallet-url aria-label={ui.actions.walletCopy} class={cx(inputClass, "mt-3")} /> : null}
       <p class="mt-3 text-xs text-muted">
         {[ui.keptUntil(formatDayOf(showtimeOf(ticket) + TICKET_KEEP_DAYS * DAY_MS)), props.walletReady ? ui.walletNote : ""].filter((part) => part !== "").join(" · ")}
@@ -228,7 +227,7 @@ export function registerTicketsRoutes(app: Hono<AppEnv>, deps: AppDeps): void {
     const current = tickets.filter((ticket) => !finished(ticket, now()));
     const archived = tickets.filter((ticket) => finished(ticket, now())).sort((a, b) => showtimeOf(b) - showtimeOf(a));
     const walletReady = watcher.config().settings.wallet !== null;
-    const services = [...new Set(watcher.destinations().addresses.map(serviceOf))].join(", ");
+    const destinations = watcher.destinationViews(watcher.destinations().addresses).map((view) => view.name).join(", ");
     const notice = noticeOf(c);
     return renderPage(c, deps, {
       title: ui.title,
@@ -239,7 +238,7 @@ export function registerTicketsRoutes(app: Hono<AppEnv>, deps: AppDeps): void {
           {notice ? <Notice tone={notice.tone}>{notice.text}</Notice> : null}
           <div class="grid gap-4">
             {current.map((ticket) => (
-              <TicketCard ticket={ticket} walletReady={walletReady} services={services} />
+              <TicketCard ticket={ticket} walletReady={walletReady} destinations={destinations} />
             ))}
             <UploadCard first={current.length === 0} />
             {current.length === 0 ? <Empty text={ui.empty} hint={ui.emptyHint} /> : null}
@@ -254,7 +253,7 @@ export function registerTicketsRoutes(app: Hono<AppEnv>, deps: AppDeps): void {
               <summary class={cx("cursor-pointer text-muted", displayClass)}>{ui.archived(archived.length)}</summary>
               <div class="mt-4 grid gap-4">
                 {archived.map((ticket) => (
-                  <TicketCard ticket={ticket} walletReady={walletReady} services={services} archived />
+                  <TicketCard ticket={ticket} walletReady={walletReady} destinations={destinations} archived />
                 ))}
               </div>
             </details>
