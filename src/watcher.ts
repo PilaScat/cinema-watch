@@ -1,5 +1,5 @@
-import { createApprise, type AppriseResult, type AppriseRunner } from "./apprise.js";
-import { labelOf, secretsOf } from "./apprise-address.js";
+import { createApprise, type AppriseMessage, type AppriseResult, type AppriseRunner } from "./apprise.js";
+import { addressId, secretsOf, serviceOf } from "./apprise-address.js";
 import { createTtlCache } from "./cache.js";
 import { createDurationLookup } from "./tickets/duration.js";
 import { createTicketStore, type TicketStore } from "./tickets/store.js";
@@ -19,6 +19,15 @@ import {
 import { copy } from "./copy.js";
 import { romeNow, romeToday } from "./dates.js";
 import { createDayProgramme, recording } from "./day-programme.js";
+import {
+  createDestinationStore,
+  destinationNames,
+  NO_NAMING,
+  renamedDestinations,
+  viewsOf,
+  type DestinationNaming,
+  type DestinationView,
+} from "./destinations.js";
 import { escapeHtml } from "./format.js";
 import { createEventLog, type EventEntry } from "./events.js";
 import { createFileHallStore } from "./hall-store.js";
@@ -71,6 +80,8 @@ import type { CatalogMovie, Chain, IsoDay, MovieTheatre, Occupancy, PerformanceI
 import { createUciClient, UCI_API_BASE } from "./uci.js";
 import {
   deliveryOf,
+  failuresOf,
+  notReceivingAfter,
   digestDue,
   digestEntries,
   errorSinceOf,
@@ -162,10 +173,10 @@ export interface WatcherServices {
 
 export interface Watcher {
   tick(): Promise<void>;
-  saveConfig(next: Config | ((current: Config) => Config)): Promise<ParseResult>;
+  saveConfig(next: Config | ((current: Config) => Config), naming?: DestinationNaming): Promise<ParseResult>;
   importConfig(text: string): Promise<ParseResult>;
   exportConfig(include: { credentials: boolean }): string;
-  sendTest(): Promise<SendOutcome>;
+  sendTest(destinationId: string): Promise<SendOutcome>;
   sendTicket(card: Uint8Array, caption: string): Promise<SendOutcome>;
   tickets: TicketStore;
   sendSnapshot(huntId: string): Promise<boolean>;
@@ -182,6 +193,7 @@ export interface Watcher {
   close(): Promise<void>;
   summaries(huntIds?: string[]): DigestEntry[];
   destinations(): Destinations;
+  destinationViews(addresses: string[]): DestinationView[];
   huntById(id: string): Hunt | null;
   history(key: string): Promise<HistoryPoint[]>;
   events(limit?: number): Promise<EventEntry[]>;
@@ -225,12 +237,14 @@ export async function createWatcher(options: WatcherOptions): Promise<Watcher> {
   let queue: Promise<unknown> = Promise.resolve();
   const knownUnknownTypes = new Set<string>();
   const apprise = createApprise(options.apprise ? { run: options.apprise } : {});
+  const destinationStore = await createDestinationStore(store, now);
   const destinations = () => effectiveDestinations(config, env);
+  const savedAddresses = () => [...new Set([...config.settings.notifications, ...config.hunts.flatMap((hunt) => hunt.extraNotifications)])];
+  const knownAddresses = () => [...new Set([...destinations().addresses, ...savedAddresses()])];
+  const names = () => destinationNames(knownAddresses(), destinationStore.names());
+  const nameOf = (address: string) => names().get(addressId(address)) ?? serviceOf(address);
   const canSend = () => dryRun || destinations().addresses.length > 0;
-  const secrets = () => {
-    const addresses = new Set([...destinations().addresses, ...config.hunts.flatMap((hunt) => hunt.extraNotifications)]);
-    return [...[...addresses].flatMap((address) => secretsOf(address, LOG_SECRET_LENGTH)), config.settings.wallet?.privateKey ?? ""];
-  };
+  const secrets = () => [...knownAddresses().flatMap((address) => secretsOf(address, LOG_SECRET_LENGTH)), config.settings.wallet?.privateKey ?? ""];
   const logger = createLogger({
     secrets,
     now,
@@ -614,6 +628,23 @@ export async function createWatcher(options: WatcherOptions): Promise<Watcher> {
     return { performance, chain, hall, occupancy, rule, tiers: performance.priceTiers ?? [], analysis: analyzeSeats(hall, occupancy, rule), cartUrl: (movieSlug) => circuit.cartUrl(key, performance, movieSlug) };
   }
 
+  async function rememberOutcomes(results: AppriseResult[]): Promise<void> {
+    const notReceiving = notReceivingAfter(state.notReceiving, results, now());
+    if (JSON.stringify(notReceiving) === JSON.stringify(state.notReceiving)) return;
+    state = { ...state, notReceiving };
+    try {
+      await persistState();
+    } catch (error) {
+      logger.error("destinations", { error: errorText(error) });
+    }
+  }
+
+  async function deliver(addresses: string[], message: AppriseMessage): Promise<AppriseResult[]> {
+    const results = await apprise.deliver(addresses, message);
+    await rememberOutcomes(results);
+    return results;
+  }
+
   async function send(message: RoundMessage, photos: Map<string, Uint8Array>, extra: string[] = []): Promise<Delivery> {
     if (options.outbox) {
       await options.outbox(message, photos);
@@ -621,7 +652,7 @@ export async function createWatcher(options: WatcherOptions): Promise<Watcher> {
     }
     const primary = destinations().addresses;
     const pictures = message.photoKeys.flatMap((key) => photos.get(key) ?? []);
-    return deliveryOf(await apprise.deliver([...new Set([...primary, ...extra])], { text: message.text, telegramText: message.telegramText, pictures }), primary);
+    return deliveryOf(await deliver([...new Set([...primary, ...extra])], { text: message.text, telegramText: message.telegramText, pictures }), primary, nameOf);
   }
 
   async function sendTexts(texts: string[]): Promise<Delivery> {
@@ -737,16 +768,23 @@ export async function createWatcher(options: WatcherOptions): Promise<Watcher> {
   async function prune(): Promise<void> {
     const at = now();
     for (const key of expiredHistoryKeys(state, at)) await history.remove(key);
-    const next = prunedState(state, config, at);
+    const known = new Set(knownAddresses().map(addressId));
+    const notReceiving = Object.fromEntries(Object.entries(state.notReceiving).filter(([id]) => known.has(id)));
+    const next = { ...prunedState(state, config, at), notReceiving };
     if (JSON.stringify(next) === JSON.stringify(state)) return;
     state = next;
     await persistState();
+  }
+
+  async function renameDestinations(naming: DestinationNaming): Promise<void> {
+    if (!dryRun) await destinationStore.save(renamedDestinations(savedAddresses(), destinationStore.names(), naming));
   }
 
   async function maintain(): Promise<void> {
     try {
       await archive(finishedHuntIds(config, now()));
       await prune();
+      await renameDestinations(NO_NAMING);
       await tickets.prune();
     } catch (error) {
       logger.error("maintenance", { error: redact(errorText(error), secrets()) });
@@ -853,16 +891,17 @@ export async function createWatcher(options: WatcherOptions): Promise<Watcher> {
     });
   }
 
-  async function writeChecked(result: ParseResult): Promise<ParseResult> {
+  async function writeChecked(result: ParseResult, naming: DestinationNaming = NO_NAMING): Promise<ParseResult> {
     if (!result.ok) return result;
     const issues = await addressIssues(result.config);
     if (issues.length > 0) return { ok: false, issues };
     await writeConfig(result.config);
+    await renameDestinations(naming);
     return result;
   }
 
-  async function saveValidated(next: unknown): Promise<ParseResult> {
-    return writeChecked(parseConfig(next));
+  async function saveValidated(next: unknown, naming?: DestinationNaming): Promise<ParseResult> {
+    return writeChecked(parseConfig(next), naming);
   }
 
   async function importLocked(text: string): Promise<ParseResult> {
@@ -878,30 +917,24 @@ export async function createWatcher(options: WatcherOptions): Promise<Watcher> {
     return false;
   }
 
-  function outcomeOf(results: AppriseResult[], reasonOf: (result: AppriseResult) => string | null): Array<{ label: string; reason: string | null }> {
-    return results.map((result) => ({ label: labelOf(result.address), reason: reasonOf(result) }));
-  }
-
-  function problemsOf(outcomes: Array<{ label: string; reason: string | null }>): string[] {
-    return outcomes.flatMap(({ label, reason }) => (reason === null ? [] : [copy.errors.source(label, reason)]));
-  }
-
   async function sendTicketLocked(card: Uint8Array, caption: string): Promise<SendOutcome> {
     const { addresses } = destinations();
     if (addresses.length === 0) return { ok: false, problems: [copy.errors.noDestination] };
-    const outcomes = outcomeOf(await apprise.deliver(addresses, { text: caption, pictures: [card] }), (result) => result.error ?? result.pictureError);
-    return { ok: outcomes.some((outcome) => outcome.reason === null), problems: problemsOf(outcomes) };
+    const results = await deliver(addresses, { text: caption, pictures: [card] });
+    const problems = failuresOf(results, nameOf, (result) => result.error ?? result.pictureError);
+    return { ok: problems.length < results.length, problems };
   }
 
-  async function sendTestLocked(): Promise<SendOutcome> {
-    if (sentRecently("test")) return { ok: false, problems: [copy.errors.sentTooSoon] };
-    const { addresses } = destinations();
-    if (addresses.length === 0) return { ok: false, problems: [copy.errors.noDestination] };
+  async function sendTestLocked(destinationId: string): Promise<SendOutcome> {
+    const address = knownAddresses().find((known) => addressId(known) === destinationId);
+    if (address === undefined) return { ok: false, problems: [copy.errors.noDestination] };
+    if (sentRecently(`test ${destinationId}`)) return { ok: false, problems: [copy.errors.sentTooSoon] };
     const { test, links } = copy.messages;
     const { publicUrl } = config.settings;
     const textWith = (write: typeof plainLink): string =>
       [test.header, test.body, ...(publicUrl === null ? [] : ["", write({ label: links.openApp, url: publicUrl })])].join("\n");
-    const problems = problemsOf(outcomeOf(await apprise.deliver(addresses, { text: textWith(plainLink), telegramText: textWith(telegramLink), pictures: [] }), (result) => result.error));
+    const results = await deliver([address], { text: textWith(plainLink), telegramText: textWith(telegramLink), pictures: [] });
+    const problems = failuresOf(results, nameOf, (result) => result.error);
     return { ok: problems.length === 0, problems };
   }
 
@@ -959,11 +992,11 @@ export async function createWatcher(options: WatcherOptions): Promise<Watcher> {
 
   return {
     tick: () => exclusive(tickNow),
-    saveConfig: (next) => exclusive(() => saveValidated(typeof next === "function" ? next(config) : next)),
+    saveConfig: (next, naming) => exclusive(() => saveValidated(typeof next === "function" ? next(config) : next, naming)),
     importConfig: (text: string) => exclusive(() => importLocked(text)),
     exportConfig: (include) => exportConfig(config, include),
     tickets,
-    sendTest: () => exclusive(sendTestLocked),
+    sendTest: (destinationId: string) => exclusive(() => sendTestLocked(destinationId)),
     sendTicket: (card: Uint8Array, caption: string) => exclusive(() => sendTicketLocked(card, caption)),
     sendSnapshot: (huntId: string) => exclusive(() => sendSnapshotLocked(huntId)),
     services: {
@@ -988,6 +1021,7 @@ export async function createWatcher(options: WatcherOptions): Promise<Watcher> {
     close,
     summaries: (huntIds?: string[]) => digestEntries(config, state, false).filter((entry) => huntIds === undefined || huntIds.includes(entry.hunt.id)),
     destinations,
+    destinationViews: (addresses: string[]) => viewsOf(addresses, names(), state.notReceiving),
     huntById,
     history: (key: string) => history.read(key),
     events: (limit?: number) => eventLog.list(limit),

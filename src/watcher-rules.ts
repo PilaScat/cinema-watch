@@ -1,9 +1,9 @@
 import type { AppriseResult } from "./apprise.js";
-import { serviceOf } from "./apprise-address.js";
+import { addressId } from "./apprise-address.js";
 import { huntInterval } from "./config.js";
 import { copy } from "./copy.js";
 import { romeNow, romeToday, timeInRange } from "./dates.js";
-import type { Config, Hunt, HuntEvent, HuntState, State } from "./model.js";
+import type { Config, DeliveryProblem, Hunt, HuntEvent, HuntState, State } from "./model.js";
 import type { DigestEntry } from "./notify.js";
 import type { HuntObservation } from "./runner.js";
 import { huntStateOf } from "./state.js";
@@ -79,19 +79,31 @@ export function hallsToReconfirm(hunt: Hunt, previous: HuntState, observation: H
   return [...new Set([...previous.hallsToReconfirm, ...changed])].sort();
 }
 
-function failuresOf(results: AppriseResult[], reasonOf: (result: AppriseResult) => string | null): string[] {
+type NameOf = (address: string) => string;
+
+export function failuresOf(results: AppriseResult[], nameOf: NameOf, reasonOf: (result: AppriseResult) => string | null): string[] {
   return results.flatMap((result) => {
     const reason = reasonOf(result);
-    return reason === null ? [] : [copy.errors.source(serviceOf(result.address), reason)];
+    return reason === null ? [] : [copy.errors.source(nameOf(result.address), reason)];
   });
 }
 
-export function deliveryOf(results: AppriseResult[], primary: string[]): Delivery {
+export function deliveryOf(results: AppriseResult[], primary: string[], nameOf: NameOf): Delivery {
   return {
     delivered: results.some((result) => result.error === null && primary.includes(result.address)),
-    errors: failuresOf(results, (result) => result.error),
-    pictureErrors: failuresOf(results, (result) => result.pictureError),
+    errors: failuresOf(results, nameOf, (result) => result.error),
+    pictureErrors: failuresOf(results, nameOf, (result) => result.pictureError),
   };
+}
+
+export function notReceivingAfter(previous: Record<string, DeliveryProblem>, results: AppriseResult[], at: number): Record<string, DeliveryProblem> {
+  const next = new Map(Object.entries(previous));
+  for (const { address, error } of results) {
+    const id = addressId(address);
+    if (error === null) next.delete(id);
+    else next.set(id, { since: next.get(id)?.since ?? at, reason: error });
+  }
+  return Object.fromEntries(next);
 }
 
 export function errorSinceOf(previous: HuntState, failed: boolean, at: number): number | null {
