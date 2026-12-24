@@ -56,6 +56,7 @@ for the web UI, the `messages` section for the messages. The guards are `tests/c
 | seats in the basket of others | **nel carrello** | **in a basket** | bloccati |
 | one check pass over the hunts | **giro** | **round** | ciclo, scansione |
 | where the alerts go | **destinazione** | **destination** | canale, chat, servizio di notifica |
+| the phone or computer that receives the alerts from the browser | **dispositivo** | **device** | browser, terminale, notifiche push |
 | buying on the cinema's site | **Acquista** | **Buy** | Compra, Prenota |
 | a check done by hand | **Aggiorna ora** | **Refresh now** | Controlla, Ricarica |
 | stopping alerts for a while | **Silenzia** | **Mute** | Muta |
