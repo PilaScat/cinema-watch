@@ -121,6 +121,19 @@ describe("a device whose subscription is over", () => {
     expect(home).toMatch(/id="not-receiving"/);
     expect(home).toContain(`<li data-destination-id="${id}">Telefono non riceve da mar 01/12 11:00: iscrizione finita, si rinnova aprendo l&#39;app da quel dispositivo. <a href="/settings#alerts"`);
   });
+
+  it("gives the reason in the language of the page, not of the alerts", async () => {
+    const { instance, watcher, add } = await app();
+    await add();
+    phone().gone.add("phone-token");
+    await watcher.tick();
+    const inEnglish = async (path: string) => (await instance.request(path, { headers: { "accept-language": "en" } })).text();
+
+    for (const html of [await inEnglish("/"), await inEnglish("/settings")]) {
+      expect(html).toContain("subscription over, it renews by opening the app on that device");
+      expect(html).not.toContain("iscrizione finita");
+    }
+  });
 });
 
 describe("sw.js", () => {
