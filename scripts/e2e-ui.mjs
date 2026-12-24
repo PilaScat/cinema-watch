@@ -3,8 +3,9 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-const base = process.argv[2] ?? "http://127.0.0.1:8792";
+const base = process.argv[2] ?? "http://localhost:8792";
 const huntId = process.argv[3];
+const password = process.env.E2E_PASSWORD ?? "a long enough password";
 const edgePath = process.env.EDGE ?? "C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe";
 const port = 9400 + Math.floor(Math.random() * 400);
 const profile = mkdtempSync(join(tmpdir(), "cinema-watch-e2e-"));
@@ -98,6 +99,54 @@ function check(name, ok, detail = "") {
   results.push({ name, ok: Boolean(ok), detail });
 }
 
+async function until(expression) {
+  for (let attempt = 0; attempt < 40; attempt += 1) {
+    if (await evaluate(expression)) return true;
+    await new Promise((resolve) => setTimeout(resolve, 150));
+  }
+  return false;
+}
+
+async function fillPassword(fields) {
+  await call((names, value) => {
+    for (const name of names.split(",")) document.querySelector(`main input[name=${name}]`).value = value;
+    document.querySelector("main form[method=post]").requestSubmit();
+  }, fields, password);
+  await settle();
+}
+
+const here = () => evaluate("location.pathname + location.search");
+
+async function signIn() {
+  const wanted = "/theatres/uci-cinemas-verona";
+  await open(wanted);
+  const isNew = (await evaluate("location.pathname")) === "/setup";
+  await fillPassword(isNew ? "password,repeat" : "password");
+  check(isNew ? "password creata alla prima apertura, poi la pagina richiesta" : "accesso con la password, poi la pagina richiesta", (await here()) === wanted, await here());
+
+  await send("WebAuthn.enable", {}, session);
+  await send("WebAuthn.addVirtualAuthenticator", { options: { protocol: "ctap2", transport: "internal", hasResidentKey: true, hasUserVerification: true, isUserVerified: true, automaticPresenceSimulation: true } }, session);
+  await open("/settings");
+  await call(() => {
+    document.querySelector("#passkey-name").value = "E2E passkey";
+    document.querySelector("form[data-passkey-form]").requestSubmit();
+  });
+  check("passkey aggiunta dalle Impostazioni", (await until("location.search === '?access=added'")) && (await evaluate("document.querySelector('#access').textContent.includes('E2E passkey')")));
+
+  await click("form[action='/logout'] button");
+  check("Esci porta all'accesso", (await evaluate("location.pathname")) === "/login", await here());
+  await open(wanted);
+  await evaluate("document.querySelector('[data-passkey-login] button').click()");
+  check("accesso con la passkey, poi la pagina richiesta", await until(`location.pathname === ${JSON.stringify(wanted)}`), await here());
+  await settle();
+
+  await open("/settings");
+  const remove = "form[action^='/settings/passkeys/'][action$='/delete'] button";
+  await click(remove);
+  await click(remove);
+  check("passkey eliminata, questo dispositivo resta dentro", (await evaluate("location.search")) === "?access=deleted" && !(await evaluate("document.querySelector('#access').textContent.includes('E2E passkey')")), await here());
+}
+
 async function moviesAt(theatre) {
   return call(async (slug) => (await fetch(`/api/movies?theatres=${slug}`)).json(), theatre);
 }
@@ -169,6 +218,7 @@ async function addAndDeleteHunt(label, theatre) {
   check(`${label}: Elimina conferma al secondo clic`, (await evaluate("location.pathname")) === "/" && !(await call((name) => document.body.innerText.includes(name), label)));
 }
 
+await signIn();
 await addAndDeleteHunt("E2E UCI Verona", "uci-cinemas-verona");
 await addAndDeleteHunt("E2E Notorious Merlata", "webtic-5779");
 
