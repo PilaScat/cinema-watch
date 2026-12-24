@@ -1,3 +1,5 @@
+import { existsSync } from "node:fs";
+import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { addressId } from "../src/apprise-address.js";
 import { createHunt, issueLines } from "../src/config.js";
@@ -99,6 +101,35 @@ describe("watcher services for the web UI", () => {
     await watcher.sendTest(addressId("ntfy://my-topic"));
 
     expect(harness.world.sent.map((call) => call.address)).toEqual(["ntfy://friends", "ntfy://my-topic"]);
+  });
+
+  it("counts the destinations of the environment among the names, and saves none when nothing was chosen", async () => {
+    const friends = "ntfy://friends";
+    const config = await harness.seed((draft) => {
+      draft.settings.notifications = [];
+      if (draft.hunts[0]) draft.hunts[0].extraNotifications = [friends];
+    });
+    const watcher = await harness.watcher({ env: { APPRISE_URLS: "ntfy://my-topic" } });
+    const nameOf = () => watcher.destinationViews(["ntfy://my-topic", friends]).map((view) => view.name);
+
+    await watcher.saveConfig(config, { chosen: { [addressId(friends)]: "ntfy 2" }, added: { name: "", addresses: [] } });
+    const unchanged = existsSync(join(harness.dataDir, "destinations.json"));
+    await watcher.saveConfig(config, { chosen: { [addressId(friends)]: "ntfy" }, added: { name: "", addresses: [] } });
+
+    expect(unchanged).toBe(false);
+    expect(nameOf()).toEqual(["ntfy", "ntfy 2"]);
+  });
+
+  it("keeps the names of the others when a destination is deleted", async () => {
+    const other = PRIMARY.replace("4242", "5353");
+    const config = await harness.seed((draft) => {
+      if (draft.hunts[0]) draft.hunts[0].extraNotifications = [other];
+    });
+    const watcher = await harness.watcher();
+
+    await watcher.saveConfig({ ...config, settings: { ...config.settings, notifications: [] } });
+
+    expect(watcher.destinationViews([other]).map((view) => view.name)).toEqual(["Telegram 2"]);
   });
 
   it("does not test a destination that is not there", async () => {
