@@ -1,8 +1,8 @@
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { telegramAddress } from "../src/apprise-address.js";
+import { addressId, telegramAddress } from "../src/apprise-address.js";
 import { createHunt, defaultConfig, saveConfig } from "../src/config.js";
 import type { Config, Hunt } from "../src/model.js";
 import { createStore } from "../src/store.js";
@@ -754,6 +754,65 @@ describe("watcher", () => {
 
     expect(sent()).toEqual(["ntfy://home:0", "ntfy://home:1"]);
     expect(errors).toEqual(["Telegram: Failed to send to ***: refused"]);
+  });
+
+  it("keeps since when a destination does not receive, across a restart, until a text arrives", async () => {
+    await seed((config) => {
+      config.settings.notifications = [PRIMARY, "ntfy://home"];
+    });
+    world.refuse(PRIMARY);
+    const first = await watcher();
+    await first.tick();
+    const since = clock;
+    await first.close();
+    clock += 6 * MINUTE;
+
+    const second = await watcher();
+    const [failing, home] = second.destinationViews([PRIMARY, "ntfy://home"]);
+    world.accept();
+    await second.sendTest(addressId(PRIMARY));
+
+    expect(failing?.problem).toEqual({ since, reason: "Failed to send to ***: refused" });
+    expect(home?.problem).toBeNull();
+    expect(second.destinationViews([PRIMARY])[0]?.problem).toBeNull();
+  });
+
+  it("does not send an alert again when the outcome cannot be written", async () => {
+    await seed((config) => {
+      config.settings.notifications = [PRIMARY, "ntfy://home"];
+    });
+    world.refuse(PRIMARY);
+    const subject = await watcher();
+    const lock = join(dataDir, "state.json");
+    await subject.tick();
+    await rm(lock, { force: true });
+    await mkdir(join(lock, "taken"), { recursive: true });
+
+    const outcome = await subject.sendTest(addressId("ntfy://home"));
+    world.accept();
+    const cleared = await subject.sendTest(addressId(PRIMARY));
+
+    expect([outcome.ok, cleared.ok]).toEqual([true, true]);
+  });
+
+  it("writes the chosen names in the log, and forgets the ones without an address", async () => {
+    const config = await seed((draft) => {
+      draft.settings.notifications = [PRIMARY, "ntfy://home"];
+    });
+    const subject = await watcher();
+    await subject.saveConfig(config, { chosen: { [addressId(PRIMARY)]: "Family" }, added: { name: "", addresses: [] } });
+    world.refuse(PRIMARY);
+    await subject.tick();
+    const errors = (await subject.events(20)).filter((entry) => entry.kind === "telegramError").map((entry) => entry.detail);
+    const named = await readFile(join(dataDir, "destinations.json"), "utf8");
+    await subject.saveConfig({ ...config, settings: { ...config.settings, notifications: ["ntfy://home"] } });
+    await subject.tick();
+
+    expect(errors).toEqual(["Family: Failed to send to ***: refused"]);
+    expect(named).toContain("Family");
+    expect(named).not.toContain(PRIMARY);
+    expect(await readFile(join(dataDir, "destinations.json"), "utf8")).not.toContain("Family");
+    expect(subject.state().notReceiving).toEqual({});
   });
 
   it("does not send the alert again when only the seat maps are refused", async () => {

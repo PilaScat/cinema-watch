@@ -140,6 +140,12 @@ export interface State {
   lastVersionCheckAt: number | null;
   latestVersion: string | null;
   historyDays: Record<string, IsoDay>;
+  notReceiving: Record<string, DeliveryProblem>;
+}
+
+export interface DeliveryProblem {
+  since: number;
+  reason: string;
 }
 
 export interface ObservedShowing {

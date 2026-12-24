@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { addressId } from "../src/apprise-address.js";
 import { defaultConfig, parseConfig } from "../src/config.js";
 import { resolveWindow } from "../src/dates.js";
 import { HttpError } from "../src/errors.js";
@@ -6,7 +7,7 @@ import { createHttpClient } from "../src/http.js";
 import { isQuiet } from "../src/watcher-rules.js";
 import { parseMap } from "../src/webtic-direct.js";
 import { fixture } from "./support/fake-world.js";
-import { createHarness, duneHunt, type Harness } from "./support/harness.js";
+import { createHarness, duneHunt, PRIMARY, type Harness } from "./support/harness.js";
 
 const NOON = Date.parse("2026-12-01T11:00:00Z");
 
@@ -124,11 +125,22 @@ describe("in the watcher", () => {
     await harness.seed();
     const watcher = await harness.watcher();
 
-    const first = await watcher.sendTest();
-    const second = await watcher.sendTest();
+    const first = await watcher.sendTest(addressId(PRIMARY));
+    const second = await watcher.sendTest(addressId(PRIMARY));
 
     expect(first.ok).toBe(true);
     expect(second.ok).toBe(false);
     expect(sent()).toBe(1);
+  });
+
+  it("counts the 30 seconds for each destination on its own", async () => {
+    await harness.seed((config) => {
+      config.settings.notifications = [PRIMARY, "ntfy://home"];
+    });
+    const watcher = await harness.watcher();
+
+    const outcomes = [await watcher.sendTest(addressId(PRIMARY)), await watcher.sendTest(addressId("ntfy://home"))];
+
+    expect(outcomes.map((outcome) => outcome.ok)).toEqual([true, true]);
   });
 });

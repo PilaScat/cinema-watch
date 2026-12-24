@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { addressId } from "../src/apprise-address.js";
 import { createHunt, issueLines } from "../src/config.js";
 import { copy } from "../src/copy.js";
 import { createHarness, PRIMARY, type Harness } from "./support/harness.js";
@@ -47,11 +48,13 @@ describe("watcher services for the web UI", () => {
     expect(watcher.config().settings.notifications).toEqual(config.settings.notifications);
   });
 
-  it("sends a test message to every destination", async () => {
-    await harness.seed();
+  it("sends the test message to the chosen destination only", async () => {
+    await harness.seed((config) => {
+      config.settings.notifications = ["ntfy://my-topic", PRIMARY];
+    });
     const watcher = await harness.watcher();
 
-    const result = await watcher.sendTest();
+    const result = await watcher.sendTest(addressId(PRIMARY));
 
     expect(result.ok).toBe(true);
     expect(harness.world.sent.map((call) => call.address)).toEqual([PRIMARY]);
@@ -64,31 +67,44 @@ describe("watcher services for the web UI", () => {
       config.settings.notifications = [PRIMARY, "ntfy://my-topic"];
     });
 
-    await (await harness.watcher()).sendTest();
+    const watcher = await harness.watcher();
+    await watcher.sendTest(addressId(PRIMARY));
+    await watcher.sendTest(addressId("ntfy://my-topic"));
 
     const textFor = (address: string): string => harness.world.sent.find((message) => message.address === address)?.text ?? "";
     expect(textFor(PRIMARY)).toMatch(/\n\n<a href="https:\/\/cw\.example\/\?a=1&amp;b=2">Apri cinema-watch<\/a>$/);
     expect(textFor("ntfy://my-topic")).toMatch(/Apri cinema-watch: https:\/\/cw\.example\/\?a=1&amp;b=2$/);
   });
 
-  it("says which destinations of the test failed and why, without their address", async () => {
+  it("says why the test failed, with the name and without the address", async () => {
     await harness.seed((config) => {
       config.settings.notifications = [PRIMARY, "ntfy://my-topic"];
     });
     harness.world.refuse("ntfy://my-topic");
 
-    const result = await (await harness.watcher()).sendTest();
+    const result = await (await harness.watcher()).sendTest(addressId("ntfy://my-topic"));
 
-    expect(result).toEqual({ ok: false, problems: ["ntfy …opic: Failed to send to ***: refused"] });
-    expect(harness.world.sent.map((call) => call.address)).toEqual([PRIMARY]);
+    expect(result).toEqual({ ok: false, problems: ["ntfy: Failed to send to ***: refused"] });
+    expect(harness.world.sent).toEqual([]);
   });
 
-  it("does not test without a destination", async () => {
+  it("tests a destination of a hunt and one from the environment too", async () => {
     await harness.seed((config) => {
       config.settings.notifications = [];
+      if (config.hunts[0]) config.hunts[0].extraNotifications = ["ntfy://friends"];
     });
+    const watcher = await harness.watcher({ env: { APPRISE_URLS: "ntfy://my-topic" } });
 
-    expect(await (await harness.watcher()).sendTest()).toEqual({ ok: false, problems: ["Nessuna destinazione"] });
+    await watcher.sendTest(addressId("ntfy://friends"));
+    await watcher.sendTest(addressId("ntfy://my-topic"));
+
+    expect(harness.world.sent.map((call) => call.address)).toEqual(["ntfy://friends", "ntfy://my-topic"]);
+  });
+
+  it("does not test a destination that is not there", async () => {
+    await harness.seed();
+
+    expect(await (await harness.watcher()).sendTest(addressId("ntfy://gone"))).toEqual({ ok: false, problems: ["Nessuna destinazione"] });
   });
 
   it("asks Apprise about the new addresses only and refuses the ones it does not know", async () => {
