@@ -68,6 +68,8 @@ session=$(curl -s -o /dev/null -D - -H "Origin: $BASE" --data-urlencode "passwor
 status=$(curl -s -o /dev/null -w '%{http_code}' -H "Cookie: $session" "$BASE/")
 [ "$status" = "200" ]; check "home 200" $?
 curl -s "$BASE/api/status" | grep -q '"version":"v0.0.0-smoke"'; check "/api/status con la versione dell'immagine" $?
+worker=$(curl -s "$BASE/sw.js")
+[ "$(echo "$worker" | grep -o 'data:image/png;base64,' | wc -l)" -eq 2 ] && ! echo "$worker" | grep -q '/assets/'; check "icone degli avvisi dentro sw.js" $?
 
 movie=$(curl -s -H "Cookie: $session" "$BASE/api/movies?theatres=uci-cinemas-verona" | sed 's/},{/}\n{/g' | grep "\"firstDay\":\"$(TZ=Europe/Rome date +%F)\"" | head -1 | sed -n 's/.*"slug":"\([a-z0-9-]*\)".*/\1/p')
 [ -n "$movie" ]; check "film in programmazione a Verona: ${movie:-nessuno}" $?

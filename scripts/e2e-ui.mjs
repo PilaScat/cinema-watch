@@ -352,6 +352,21 @@ function fakeSubscriptions(tokens) {
   return Object.fromEntries(tokens.map((token) => [token, { endpoint: `https://fcm.googleapis.com/fcm/send/${token}`, keys }]));
 }
 
+async function holdWorkerRequests() {
+  await send("ServiceWorker.startWorker", { scopeURL: `${base}/` }, session);
+  for (let attempt = 0; attempt < 20; attempt += 1) {
+    const { result } = await send("Target.getTargets");
+    const worker = result.targetInfos.find(({ type, url }) => type === "service_worker" && url === `${base}/sw.js`);
+    if (worker) {
+      const { result: held } = await send("Target.attachToTarget", { targetId: worker.targetId, flatten: true });
+      await send("Fetch.enable", { patterns: [{ urlPattern: `${base}/*` }] }, held.sessionId);
+      return true;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 200));
+  }
+  return false;
+}
+
 async function addDevice() {
   const subscriptions = fakeSubscriptions(["e2e-first", "e2e-second"]);
   const source = `{
@@ -391,13 +406,14 @@ async function addDevice() {
 
   await send("ServiceWorker.enable", {}, session);
   await until("navigator.serviceWorker.ready.then(({ active }) => active.state === 'activated')");
+  const isAppSilent = await holdWorkerRequests();
   const message = { title: "E2E", body: "Nuovi spettacoli", path: "/theatres" };
   const answers = [];
   for (let attempt = 0; attempt < 20 && (await evaluate(shown)) === ""; attempt += 1) {
     answers.push(await send("ServiceWorker.deliverPushMessage", { origin: base, registrationId: workers.at(-1) ?? "0", data: JSON.stringify(message) }, session));
     await new Promise((resolve) => setTimeout(resolve, 800));
   }
-  check("telefono: l'avviso che arriva si vede, con la pagina da aprire", (await evaluate(shown)).startsWith("E2E | Nuovi spettacoli | /theatres"), JSON.stringify([await evaluate(shown), workers, answers.at(-1)]));
+  check("telefono: l'avviso che arriva si vede anche se l'app non risponde, con la pagina da aprire", isAppSilent && (await evaluate(shown)).startsWith("E2E | Nuovi spettacoli | /theatres"), JSON.stringify([await evaluate(shown), isAppSilent, workers, answers.at(-1)]));
 
   await evaluate("localStorage.removeItem('fake-token'); localStorage.setItem('fake-next', 'e2e-second')");
   await open("/log");
