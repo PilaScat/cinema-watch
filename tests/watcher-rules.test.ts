@@ -19,6 +19,7 @@ import {
   isMuted,
   isQuiet,
   MANUAL_REFRESH_MS,
+  nextRoundAt,
   nextRunAt,
   notReceivingAfter,
   refreshedRecently,
@@ -138,6 +139,48 @@ describe("isQuiet", () => {
     expect(isQuiet(night, Date.parse("2026-12-01T21:59:00Z"))).toBe(false);
     expect(isQuiet(night, Date.parse("2026-12-02T06:59:00Z"))).toBe(true);
     expect(isQuiet(night, Date.parse("2026-12-02T07:00:00Z"))).toBe(false);
+  });
+});
+
+describe("nextRoundAt", () => {
+  const at = ROME_NOON_DEC_1;
+  const roundOf = (overrides: Partial<Hunt>, next: number | null, mutate?: (draft: Config) => void, now = at) => {
+    const followed = hunt(overrides);
+    const state: State = { ...emptyState(), hunts: { [followed.id]: huntState({ nextRunAt: next }) } };
+    return nextRoundAt([followed], config(mutate).settings, state, now);
+  };
+  const quietFrom = (from: string, to: string) => (draft: Config) => {
+    draft.settings.quietHours = { from, to };
+  };
+
+  it("is the first round of the active hunts", () => {
+    const [first, second] = [hunt({ id: "aaaaaaaa" }), hunt({ id: "bbbbbbbb" })];
+    const paused = hunt({ id: "cccccccc", enabled: false });
+    const state: State = { ...emptyState(), hunts: { aaaaaaaa: huntState({ nextRunAt: at + 9 * MINUTE }), bbbbbbbb: huntState({ nextRunAt: at + 4 * MINUTE }), cccccccc: huntState({ nextRunAt: at + MINUTE }) } };
+
+    expect(nextRoundAt([first, second, paused], config().settings, state, at)).toBe(at + 4 * MINUTE);
+  });
+
+  it("does not exist without active hunts", () => {
+    expect(nextRoundAt([], config().settings, emptyState(), at)).toBeNull();
+    expect(roundOf({ enabled: false }, at + MINUTE)).toBeNull();
+    expect(roundOf({ archivedAt: "2026-12-01T09:00:00.000Z" }, at + MINUTE)).toBeNull();
+  });
+
+  it("is now when it is late or was never planned", () => {
+    expect(roundOf({}, at - 10 * MINUTE)).toBe(at);
+    expect(roundOf({}, null)).toBe(at);
+  });
+
+  it("waits for the end of the quiet hours, across midnight and with the change of the clocks", () => {
+    const evening = Date.parse("2026-12-01T22:50:00Z");
+    const beforeWinterTime = Date.parse("2026-10-24T22:30:00Z");
+
+    expect(roundOf({}, at + MINUTE, quietFrom("11:00", "14:30"))).toBe(Date.parse("2026-12-01T13:31:00Z"));
+    expect(roundOf({}, evening + MINUTE, quietFrom("23:00", "07:59"), evening)).toBe(Date.parse("2026-12-02T07:00:00Z"));
+    expect(roundOf({}, at + 12 * 60 * MINUTE, quietFrom("23:30", "07:59"))).toBe(Date.parse("2026-12-02T07:00:00Z"));
+    expect(roundOf({}, beforeWinterTime, quietFrom("00:00", "08:00"), beforeWinterTime)).toBe(Date.parse("2026-10-25T07:01:00Z"));
+    expect(roundOf({}, at + MINUTE, quietFrom("23:00", "07:59"))).toBe(at + MINUTE);
   });
 });
 

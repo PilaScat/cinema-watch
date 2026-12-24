@@ -33,7 +33,7 @@ export function PageScript(props: { name: string; context: PageContext }) {
   return <script src={props.context.assetUrl(props.name)} defer nonce={props.context.nonce}></script>;
 }
 
-export function Layout(props: { title: string; section: Section; context: PageContext; children: Child }) {
+export function Layout(props: { title: string; section: Section; context: PageContext; reload?: { after: number; path: string } | null; children: Child }) {
   const ui = copy.ui.common;
   const menu = !props.context.signedOut;
   return (
@@ -52,7 +52,7 @@ export function Layout(props: { title: string; section: Section; context: PageCo
         <meta name="theme-color" content="#121014" />
         <PageScript name="app.js" context={props.context} />
       </head>
-      <body class={cx("min-h-screen antialiased", menu && "pb-(--nav-height) sm:pb-0")}>
+      <body class={cx("min-h-screen antialiased", menu && "pb-(--nav-height) sm:pb-0")} data-reload-after={props.reload?.after} data-reload-path={props.reload?.path}>
         <header class="border-b border-border bg-surface">
           <div class="mx-auto flex max-w-6xl items-center gap-4 px-4 py-3">
             <a href="/" class="flex items-center gap-2">
