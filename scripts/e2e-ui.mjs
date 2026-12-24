@@ -249,6 +249,15 @@ if (huntId) {
     check("Indietro dallo spettacolo torna alla caccia", (await evaluate("location.pathname + location.hash")) === `/hunts/${huntId}#showings`, await evaluate("location.href"));
   }
 
+  await open(`/hunts/${huntId}?saved=1`);
+  await evaluate("document.querySelector('details[data-menu]').open = true; window.isSamePage = true; { const now = Date.now; Date.now = () => now() + 86_400_000; }");
+  await new Promise((resolve) => setTimeout(resolve, 2_500));
+  const waits = await evaluate("window.isSamePage === true");
+  await evaluate("document.querySelector('details[data-menu]').open = false");
+  const isFresh = await until("window.isSamePage === undefined && document.readyState === 'complete'");
+  check("dopo il giro la pagina si ricarica, ma non con un menu aperto", waits && isFresh, JSON.stringify({ waits, isFresh }));
+  check("dopo la ricarica «Caccia salvata.» non ricompare", (await here()) === `/hunts/${huntId}` && !(await evaluate("document.body.innerText")).includes("Caccia salvata."), await here());
+
   await open("/");
   await click(`form[action='/hunts/${huntId}/mute'] button`);
   check("Silenzia dalla home", (await evaluate("document.body.innerText")).includes("Silenziata fino alle"));
