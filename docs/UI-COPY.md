@@ -65,6 +65,7 @@ for the web UI, the `messages` section for the messages. The guards are `tests/c
 | a showing in the calendar of the phone | **Aggiungi al calendario** (on the phone **Calendario**) | **Add to the calendar** (**Calendar**) | Salva la data, Promemoria |
 | saving changes | **Salva** | **Save** | Conferma, Applica |
 | removing | **Elimina** | **Delete** | Cancella, Rimuovi |
+| getting into the app and out of it | **Entra**, **Esci** | **Sign in**, **Sign out** | Accedi, Login, Log out |
 | reactivating after Mute or Pause | **Riattiva** | **Resume** | Riprendi, Attiva |
 
 In English, write English (`cinema`, `film`, `centre`, `programme`), like the dates.

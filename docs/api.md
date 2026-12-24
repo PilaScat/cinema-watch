@@ -101,11 +101,11 @@ The browser of whoever uses the UI loads the posters from `storage.googleapis.co
 
 ### `GET /health`
 
-Always answers `200` with `{"status":"ok"}`. It is the check used by the container `HEALTHCHECK`. It is open even with `UI_PASSWORD`.
+Always answers `200` with `{"status":"ok"}`. It is the check used by the container `HEALTHCHECK`. It is open without signing in.
 
 ### `GET /api/status`
 
-Summary of the state, made for the widget of [homepage.md](homepage.md). It is open even with `UI_PASSWORD` and holds no secrets: no destination or password. With `UI_PASSWORD` set and no access, `hunts` is an empty list: the totals remain.
+Summary of the state, made for the widget of [homepage.md](homepage.md). It is open without signing in and holds no secrets: no destination or password. Without a session `hunts` is an empty list: the totals remain.
 
 | Field | Type | Meaning |
 |---|---|---|
@@ -217,13 +217,31 @@ Protected like the rest of the UI. How they work is in [tickets.md](tickets.md).
 | `POST /tickets/<id>/send` | Sends the card to the main destinations |
 | `POST /tickets/<id>/delete` | Deletes the ticket |
 
+### Access
+
+How it works is in [operations.md](operations.md#access). Without a session every other route answers `303` to `/login?from=<page>`, or to `/setup?from=<page>` until there is a password; `from` is accepted only if it is a path of the app.
+
+| Route | What it does |
+|---|---|
+| `GET /setup`, `POST /setup` | Creates the password (`password`, `repeat`), only while `access.json` does not exist and `UI_PASSWORD` is empty. `403` on a name that is not an IP, a local network name or the public URL |
+| `GET /login`, `POST /login` | Signs in with `password` and goes to `from` |
+| `POST /login/passkey/options`, `POST /login/passkey` | Challenge and answer of a passkey, as JSON; `401` when it is refused |
+| `POST /logout` | Signs this device out |
+| `POST /settings/password` | Changes the password: `current`, `password`, `repeat` |
+| `POST /settings/passkeys/options`, `POST /settings/passkeys` | Challenge and answer to add a passkey, as JSON, with its `name`; `400` when it is refused |
+| `POST /settings/passkeys/<id>/delete` | Deletes a passkey |
+
+### Styles and scripts
+
+`GET /assets/<name>?v=<fingerprint>`: the pages ask for styles and scripts with the first 12 characters of their SHA-256, and the browser keeps them for a year. Without `v`, or with an old one, the answer is `no-cache`. Fonts, logo and icons stay for one hour. All of them have an `ETag`, so an unchanged file is a `304`.
+
 ### `POST /language`
 
-Chooses the language of the web UI. Field `language`: `en` or `it` saves it in the `language` cookie; `auto`, or any other value, deletes the cookie and goes back to the browser language. It answers `303` to `/settings#appearance`, the only page with the choice. With `UI_PASSWORD` set it needs a session; like every `POST` it rejects requests from another site.
+Chooses the language of the web UI. Field `language`: `en` or `it` saves it in the `language` cookie; `auto`, or any other value, deletes the cookie and goes back to the browser language. It answers `303` to `/settings#appearance`, the only page with the choice. It needs a session; like every `POST` it rejects requests from another site.
 
 ### `GET /api/movies?theatres=a,b`
 
-Lists the films showing at the given cinemas, to fill the list in the form of a hunt. `theatres` is a list of slugs separated by commas. With `UI_PASSWORD` set the route is protected like the rest of the UI: without a session it answers with a redirect to `/login`.
+Lists the films showing at the given cinemas, to fill the list in the form of a hunt. `theatres` is a list of slugs separated by commas. The route is protected like the rest of the UI: without a session it answers with a redirect to `/login`.
 
 Answer `200`, sorted by title:
 

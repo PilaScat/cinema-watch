@@ -10,12 +10,29 @@ The `docker run` and `docker compose` commands are in the [README](../README.md#
 - `PUID`/`PGID` are obtained with `id`: on a distro the first user is usually 1000:1000, on Unraid 99:100 (nobody:users) is left as it is;
 - the image works with `--read-only`: it writes only to `/data` and to `/tmp` (tmpfs);
 - to use a specific version instead of `latest` the tag of a Release is enough, for example `ghcr.io/pilascat/cinema-watch:v2026.10.1`;
-- behind a reverse proxy set `UI_PASSWORD` and `TRUST_PROXY=1` (without `TRUST_PROXY` all visitors have the IP of the proxy, and five wrong passwords from anyone block access for everyone for 15 minutes), and enter the public address in Settings (Public URL). Served over `https`, the site can be installed as an app from the browser;
+- behind a reverse proxy set `TRUST_PROXY=1` (without it all visitors have the IP of the proxy, and five wrong passwords from anyone block access for everyone for 15 minutes), and enter the public address in Settings (Public URL). If the app is reachable from outside before the password is created, set `UI_PASSWORD` too. Served over `https`, the site can be installed as an app from the browser and accepts passkeys;
 - not tried: rootless Docker and Podman. With SELinux enabled (Fedora, RHEL) the bind mount of the data folder needs `:Z` (`-v /path/to/data:/data:Z`).
 
 ### Optional hardening
 
 Whoever wants to remove the privileges of the start from the container too starts it directly with the right user: `--user 99:100 --cap-drop=ALL` (in Compose `user: "99:100"` and `cap_drop: [ALL]`). This way the entrypoint does not touch the data folder, which must be given to that user beforehand (`chown -R 99:100 /path/to/data`). With `--cap-drop=ALL` and no `--user` the container stops at once and writes the two possible fixes in the log.
+
+## Access
+
+The first person who opens the app creates the password, of at least 10 characters. From then on every page asks to sign in; `/health`, `/api/status` (the totals only), the icons and the styles stay open. The password is changed in Settings, Access: it cannot be removed.
+
+- **Passkeys** are added in the same place. The browser allows them only over HTTPS or on `localhost`, and each one works only on the address where it was added: a passkey of `https://cinema.example.com` does not open `http://192.168.1.20:8790`, where the password remains.
+- **Changing the password or deleting a passkey signs the other devices out.** A session lasts 30 days.
+- **`UI_PASSWORD`** takes the place of the password created on the page: with it the first page never appears and the password is changed in the container. Passkeys can be added all the same: if the variable is then removed, one of them signs in and Settings, Access asks to create a password.
+- After five wrong passwords an address waits 15 minutes.
+
+### Lost password
+
+```sh
+docker exec cinema-watch node dist/reset-password.js
+```
+
+It prints a new password, deletes all the passkeys and signs every device out, without a restart. It also repairs an `access.json` that can no longer be read: in that case the app refuses every password and never goes back to the page that creates it. With `UI_PASSWORD` set it prints no password, because that one comes from the container.
 
 ## Deploy on Unraid
 
@@ -48,6 +65,8 @@ You need the copy of the data folder made before the update (see [Backup](#backu
 
 Hunts and tickets added and settings changed after the copy are lost. `config.json` is at version 5 from v2026.11.1 and at version 6 from v2026.12.3: an older app rejects it. Without a copy of the folder, `config.json.bak-v5` put back as `config.json` is enough to go back from version 6, without the saved tickets.
 
+**Before going back to v2026.12.4 or earlier, set `UI_PASSWORD`.** Those versions do not read the password created on the page: without the variable the app is open to whoever reaches the port. From v2026.12.5 to v2026.12.4 `config.json` does not change, so the copy is not needed.
+
 ## Backup
 
 The backup is a copy of the data folder (`/data` in the container). Writes are atomic, so every copied file is whole.
@@ -62,11 +81,12 @@ The backup is a copy of the data folder (`/data` in the container). Writes are a
 | `events.jsonl` | Log: the last 500 events and the last 500 rounds, counted apart |
 | `day-programme.json` | Today's programme of the cinemas read, which keeps the showings already started, and the day each cinema was last opened. The programme starts again every day |
 | `webtic-venues.json`, `space-venues.json`, `t18-venues.json` | Lists of the Webtic, The Space and 18Tickets cinemas from the weekly checks; without them the check starts again |
-| `secret` | Key that signs the sign-in cookies, present only with `UI_PASSWORD` |
+| `access.json` | Fingerprint of the password (`scrypt`) and the passkeys, never exported. Without it the app asks to create the password again |
+| `secret` | Key that signs the sign-in cookies; without it every device signs in again |
 
 Seat maps are downloaded again on their own; without `history/` the trend starts from zero. To restore, put the folder back in its place with `config.json` at `600` permissions; the container fixes the owner at start.
 
-`config.json` can also be exported from Settings, Export and import section, with Export without credentials or Export with credentials: the addresses of the destinations and the Google Wallet key. Without `UI_PASSWORD` there is only the one without credentials. The import validates the whole file before replacing the configuration (limit 1 MB); a file without credentials keeps the current ones, those of each hunt too. If `config.json` is not valid at start, the app does not overwrite it: it makes a copy `config.json.bak-<code>` and asks to fix or delete it.
+`config.json` can also be exported from Settings, Export and import section, with Export without credentials or Export with credentials: the addresses of the destinations and the Google Wallet key. The export with credentials is a file to keep private. The import validates the whole file before replacing the configuration (limit 1 MB); a file without credentials keeps the current ones, those of each hunt too. If `config.json` is not valid at start, the app does not overwrite it: it makes a copy `config.json.bak-<code>` and asks to fix or delete it.
 
 ## Turning off or archiving a hunt
 
@@ -153,12 +173,13 @@ Since 19/10/2026 `main` is entered only with a pull request ("protected main" ru
 
 `sh scripts/smoke.sh` builds the image and tries it as in production. It needs Docker and `curl`, and the network: the last step calls the real APIs. It checks that:
 
-- the image is under 200 MB;
+- the image is under 230 MB;
 - the container becomes `healthy` read-only, starting from a data folder owned by root, which it gives to 99:100;
 - the app runs as 99:100 and with no capability;
-- the home answers `200` and `/api/status` reports the version of the image;
+- the home asks to create the password, then answers `200`, and `/api/status` reports the version of the image;
 - a hunt added from the form is accepted;
-- `config.json` is `600` and `/data` belongs to 99:100;
+- `config.json` and `access.json` are `600` and `/data` belongs to 99:100;
+- after `reset-password.js` the devices are out, only the new password works, without a restart, and `access.json` still belongs to 99:100;
 - the idle RAM is under 100 MiB;
 - the stop on SIGTERM is clean and the log contains no errors;
 - on restart on a folder already owned by 99:100 there is no `chown`;

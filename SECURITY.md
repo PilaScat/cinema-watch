@@ -24,10 +24,10 @@ first answer arrives within 7 days.
 ## What is in scope
 
 - the app and the Docker image `ghcr.io/pilascat/cinema-watch`;
-- the handling of the addresses of the destinations and of the web UI password;
+- the handling of the addresses of the destinations, of the web UI password and of the passkeys;
 - the calls to the cinema circuits, to Google Wallet, to GitHub and, through Apprise, to the services of the destinations.
 
-Whoever reaches the port of an app without `UI_PASSWORD` can add a destination and make the container call any host it sees, those of the local network included. It is a known limit, not a vulnerability: `UI_PASSWORD` closes it.
+Until the password is created, whoever opens the app first creates it, and from then on can read the saved credentials, add a destination and make the container call any host it sees, those of the local network included. It is a known limit, not a vulnerability: `UI_PASSWORD`, set before the first start, closes it.
 
 Problems of Apprise go to [its project](https://github.com/caronc/apprise/security). The APIs of the circuits, such as UCI and Webtic, do not belong to this project: their problems must be reported to their respective operators.
 

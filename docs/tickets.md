@@ -23,7 +23,7 @@ In a UCI order each page is a ticket. The entry code is the `Sigillo Fiscale`: t
 - The length is looked up at the next round after the ticket is saved, in the programme of its cinema: the cinema is found by its name and the film by its title. If it is not there, it is looked up again every 6 hours until the showing ends (`src/tickets/duration.ts`).
 - A ticket is deleted on its own 7 days after its showing (Filippo's choice of 12/11/2026); Delete removes it at once.
 - `tickets.json` is at version 2 since v2026.12.3, which added the length. Version 1 is read and rewritten; an app older than v2026.12.3 does not read version 2 and starts from no tickets, so before going back a copy of the file is needed.
-- The Tickets page has no switch of its own. Without `UI_PASSWORD` whoever reaches the app sees the cards and the entry codes, and can send the cards: to protect them, set `UI_PASSWORD` for the whole app.
+- The Tickets page has no switch of its own: whoever signs in to the app sees the cards and the entry codes, and can send the cards.
 - The card image is never cached by the browser (`Cache-Control: private, no-store`).
 
 ## Sharing a card
@@ -80,4 +80,4 @@ The status Google answered with is in the container log (event `wallet`).
 
 ### The key
 
-The private key is handled like the address of a destination: it stays out of Export without credentials, and without `UI_PASSWORD` it is never exported; an import that does not carry it keeps the current one, and the log never writes it. If the key leaks, delete it in Google Cloud and create a new one; Delete the Google Wallet credentials in Settings removes it from the app at once.
+The private key is handled like the address of a destination: it stays out of Export without credentials; an import that does not carry it keeps the current one, and the log never writes it. If the key leaks, delete it in Google Cloud and create a new one; Delete the Google Wallet credentials in Settings removes it from the app at once.

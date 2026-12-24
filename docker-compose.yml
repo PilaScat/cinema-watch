@@ -9,7 +9,6 @@ services:
     environment:
       PUID: "1000"
       PGID: "1000"
-      UI_PASSWORD: ""
     read_only: true
     tmpfs:
       - /tmp
