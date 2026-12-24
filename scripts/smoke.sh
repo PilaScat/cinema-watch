@@ -11,6 +11,7 @@ PORT="${SMOKE_PORT:-18790}"
 BASE="http://127.0.0.1:$PORT"
 MAX_SIZE_MB=230
 MAX_RAM_MB=100
+PASSWORD="smoke test password"
 FAILED=0
 
 pass() { echo "ok   $1"; }
@@ -23,6 +24,10 @@ cleanup() {
 }
 trap cleanup EXIT
 cleanup
+
+sign_in() {
+  curl -s -o /dev/null -w '%{http_code} %{redirect_url}' -H "Origin: $BASE" --data-urlencode "password=$1" "$BASE/login"
+}
 
 if [ "${SKIP_BUILD:-0}" != "1" ]; then
   docker build -q --platform "$PLATFORM" --build-arg VERSION=v0.0.0-smoke -t "$IMAGE" . >/dev/null
@@ -56,14 +61,18 @@ uid=$(docker exec "$NAME" sh -c 'stat -c %u:%g /proc/1')
 capeff=$(docker exec "$NAME" sh -c "sed -n 's/^CapEff:[[:space:]]*//p' /proc/1/status")
 [ "$capeff" = "0000000000000000" ]; check "processo dell'app senza capability ($capeff)" $?
 
-status=$(curl -s -o /dev/null -w '%{http_code}' "$BASE/")
+target=$(curl -s -o /dev/null -w '%{http_code} %{redirect_url}' "$BASE/")
+[ "$target" = "303 $BASE/setup" ]; check "senza password la home porta a crearla ($target)" $?
+session=$(curl -s -o /dev/null -D - -H "Origin: $BASE" --data-urlencode "password=$PASSWORD" --data-urlencode "repeat=$PASSWORD" "$BASE/setup" | sed -n 's/^[Ss]et-[Cc]ookie: \(cw_session=[^;]*\).*/\1/p')
+[ -n "$session" ]; check "password creata" $?
+status=$(curl -s -o /dev/null -w '%{http_code}' -H "Cookie: $session" "$BASE/")
 [ "$status" = "200" ]; check "home 200" $?
 curl -s "$BASE/api/status" | grep -q '"version":"v0.0.0-smoke"'; check "/api/status con la versione dell'immagine" $?
 
-movie=$(curl -s "$BASE/api/movies?theatres=uci-cinemas-verona" | sed 's/},{/}\n{/g' | grep "\"firstDay\":\"$(TZ=Europe/Rome date +%F)\"" | head -1 | sed -n 's/.*"slug":"\([a-z0-9-]*\)".*/\1/p')
+movie=$(curl -s -H "Cookie: $session" "$BASE/api/movies?theatres=uci-cinemas-verona" | sed 's/},{/}\n{/g' | grep "\"firstDay\":\"$(TZ=Europe/Rome date +%F)\"" | head -1 | sed -n 's/.*"slug":"\([a-z0-9-]*\)".*/\1/p')
 [ -n "$movie" ]; check "film in programmazione a Verona: ${movie:-nessuno}" $?
 
-created=$(curl -s -o /dev/null -w '%{http_code}' -H "Origin: $BASE" \
+created=$(curl -s -o /dev/null -w '%{http_code} %{redirect_url}' -H "Cookie: $session" -H "Origin: $BASE" \
   --data-urlencode "name=Smoke" \
   --data-urlencode "theatre=uci-cinemas-verona" \
   --data-urlencode "movieKind=listed" \
@@ -75,10 +84,21 @@ created=$(curl -s -o /dev/null -w '%{http_code}' -H "Origin: $BASE" \
   --data-urlencode "notify=newShowings" \
   --data-urlencode "enabled=1" \
   "$BASE/hunts")
-[ "$created" = "303" ]; check "caccia aggiunta dal form" $?
+echo "$created" | grep -q "^303 $BASE/hunts/.*saved=1"; check "caccia aggiunta dal form" $?
 
 perms=$(docker exec "$NAME" stat -c '%a %u:%g' /data/config.json)
 [ "$perms" = "600 99:100" ]; check "config.json $perms" $?
+perms=$(docker exec "$NAME" stat -c '%a %u:%g' /data/access.json)
+[ "$perms" = "600 99:100" ]; check "access.json $perms" $?
+
+recovered=$(docker exec "$NAME" node dist/reset-password.js | sed -n 's/^New password: //p')
+[ -n "$recovered" ]; check "password nuova dal comando di recupero" $?
+perms=$(docker exec "$NAME" stat -c '%a %u:%g' /data/access.json)
+[ "$perms" = "600 99:100" ]; check "access.json dopo il recupero $perms" $?
+status=$(curl -s -o /dev/null -w '%{http_code}' -H "Cookie: $session" "$BASE/")
+[ "$status" = "303" ]; check "dopo il recupero i dispositivi di prima sono fuori" $?
+old=$(sign_in "$PASSWORD"); new=$(sign_in "$recovered")
+[ "$old" = "400 " ] && [ "$new" = "303 $BASE/" ]; check "senza riavvio entra solo la password nuova" $?
 owner=$(docker exec "$NAME" stat -c '%u:%g' /data)
 [ "$owner" = "99:100" ]; check "/data $owner" $?
 
@@ -104,6 +124,11 @@ docker run --rm --platform "$PLATFORM" --entrypoint sh -u 0 -v "$VOLUME:/data" "
 fixed=$(run_standard --rm -v "$VOLUME:/data" "$IMAGE" sh -c 'stat -c "%u:%g" /data/restored-as-root; stat -c "%u:%g" /etc/passwd' 2>/dev/null | grep -v '^{' | tr '\n' ' ')
 [ "$fixed" = "99:100 0:0 " ]; check "file di root dentro una cartella di 99:100: dato a 99:100, il link verso fuori non seguito ($fixed)" $?
 docker run --rm --platform "$PLATFORM" --entrypoint sh -u 0 -v "$VOLUME:/data" "$IMAGE" -c "rm -f /data/restored-as-root /data/link-out"
+
+hardened=$(run_hardened --rm "$IMAGE" sh -c 'node dist/reset-password.js && stat -c "%a %u:%g" /data/access.json' 2>&1)
+echo "$hardened" | grep -q '^New password: ' && echo "$hardened" | grep -q '^600 99:100$'; check "recupero anche con --user 99:100 e cap-drop=ALL" $?
+variable=$(run_hardened --rm -e UI_PASSWORD=segreta "$IMAGE" node dist/reset-password.js 2>&1)
+echo "$variable" | grep -q 'comes from UI_PASSWORD' && ! echo "$variable" | grep -q 'New password'; check "recupero con UI_PASSWORD: nessuna password nuova" $?
 
 started=$(date +%s)
 run_hardened --rm "$IMAGE" node dist/server.js --dry-run >/dev/null 2>&1; dry=$?
