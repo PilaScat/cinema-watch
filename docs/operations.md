@@ -32,7 +32,7 @@ The first person who opens the app creates the password, of at least 10 characte
 docker exec cinema-watch node dist/reset-password.js
 ```
 
-It prints a new password, deletes all the passkeys and signs every device out, without a restart. It also repairs an `access.json` that can no longer be read: in that case the app refuses every password and never goes back to the page that creates it. With `UI_PASSWORD` set it prints no password, because that one comes from the container.
+It prints a new password, deletes all the passkeys and signs every device out, without a restart. It also lists the devices that receive the alerts: they stay, and one that is not known is deleted in Settings. It also repairs an `access.json` that can no longer be read: in that case the app refuses every password and never goes back to the page that creates it. With `UI_PASSWORD` set it prints no password, because that one comes from the container.
 
 ## Deploy on Unraid
 
@@ -81,7 +81,7 @@ The backup is a copy of the data folder (`/data` in the container). Writes are a
 | `events.jsonl` | Log: the last 500 events and the last 500 rounds, counted apart |
 | `day-programme.json` | Today's programme of the cinemas read, which keeps the showings already started, and the day each cinema was last opened. The programme starts again every day |
 | `webtic-venues.json`, `space-venues.json`, `t18-venues.json` | Lists of the Webtic, The Space and 18Tickets cinemas from the weekly checks; without them the check starts again |
-| `destinations.json` | Names chosen for the destinations, tied to a fingerprint of the address, never exported. Without it the names are those of the services |
+| `destinations.json` | Names chosen for the destinations, tied to a fingerprint of the address, the devices that receive the alerts and the key that signs their messages, never exported. Without it the names are those of the services and the devices have to be added again |
 | `access.json` | Fingerprint of the password (`scrypt`) and the passkeys, never exported. Without it the app asks to create the password again |
 | `secret` | Key that signs the sign-in cookies; without it every device signs in again |
 

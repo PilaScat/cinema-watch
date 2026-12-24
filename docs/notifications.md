@@ -1,6 +1,6 @@
 # Notifications: destinations, alerts and limits
 
-This document explains where cinema-watch sends its alerts and what they look like. Messages go through [Apprise](https://github.com/caronc/apprise), which is inside the image: Telegram, ntfy, Discord, Gotify, Pushover, email and [over a hundred other services](https://appriseit.com/services/), each with an address of its own.
+This document explains where cinema-watch sends its alerts and what they look like. Messages go through [Apprise](https://github.com/caronc/apprise), which is inside the image: Telegram, ntfy, Discord, Gotify, Pushover, email and [over a hundred other services](https://appriseit.com/services/), each with an address of its own. A phone or a computer can also receive them from the browser, without any service: see [This device](#this-device).
 
 ## Destinations
 
@@ -25,6 +25,17 @@ Settings says when the destinations come from a variable: those have the name of
 The name is what the log, the errors and the confirmation before sending a ticket use. Until one is chosen it is the service: `Telegram`, then `Telegram 2`. The same address used in several hunts has one name, the last one given to it, and a name goes away with its address. Names are not in the exported configuration.
 
 An address must not make Apprise read a file: those with the parameters `template`, `keyfile`, `subfile`, `pgppub` or `pgpprv` are refused. This leaves out the few services that use `template` for something else (SendGrid, OneSignal, Notifyre, PushPlus and WhatsApp templates).
+
+### This device
+
+In Settings, Destinations, **Add this device** makes the browser that opens the page a destination, with a name. It needs HTTPS; on an iPhone, iOS 16.4 and the app added to the Home Screen. The browser asks for the permission, and the device then has its row with Send test and Delete like the others.
+
+- It is a main destination, next to those of Settings or of the variables: it gets the rounds, the daily summary, the warnings about failed readings and Send status. It counts for the delivery like the others, and is enough on its own.
+- It gets the text only, without seat maps. The title is the name of the hunt, and a tap opens the showing when the alert is about one, otherwise the hunt. Over about 4000 bytes the last lines are left out.
+- The tickets are not sent to it: they travel as a picture with the entry code.
+- The messages pass, encrypted, through the servers of the browser: Google for Chrome, Mozilla for Firefox, Apple for Safari, Microsoft for Edge. They are kept there for a day if the device is off. Only those hosts are called.
+- **Subscription over**: the browser can replace or end the subscription at any time. The first alert that is refused starts the warning of [a destination that does not receive](#a-destination-that-does-not-receive), and opening any page of the app on that device renews it. If it was the only destination, the hunt waits and the alert goes out again if it is still true.
+- Each address of the app is a site of its own for the browser: a device added from one address does not receive from another, and is added again there.
 
 ### Extra destinations of a hunt
 
@@ -66,6 +77,7 @@ If the reading of a hunt has failed for at least 30 minutes in a row, an alert m
 |---|---|
 | At least one main destination took the text | Delivered. The destinations that failed are in the log, and get nothing more for that round |
 | No main destination took the text | Not delivered: the state of the hunt does not advance and the same events come back at the next round |
+| Only a device took the text | Delivered, as with any main destination |
 | The text arrived but the seat maps did not | Delivered: the reason is in the log and the alert is not sent again |
 
 ### A destination that does not receive

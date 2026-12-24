@@ -17,6 +17,7 @@ Versions follow the `vYYYY.MM.N` format. Each section is written before its tag.
 - **Passkeys**, over HTTPS: they are added in Settings, Access, and take the place of the password when signing in.
 - **After signing in, the page that was asked opens**: the link of an alert no longer ends on the home.
 - **Destinations with a name**, chosen when adding one and changed in Settings: the log, the errors and the confirmation of the tickets use it. Those already saved start with the name of their service.
+- **Alerts on the phone or the computer, from the browser**, without Telegram or other services: Add this device in Settings, Destinations. It needs HTTPS and, on an iPhone, the app on the Home Screen. The text arrives, a tap opens the showing. How it works is in [docs/notifications.md](docs/notifications.md#this-device).
 - **A warning when a destination does not receive**, on the home, in the hunts and in Settings: since when, why and where to change it. It goes away with the first message that arrives.
 
 ### Changes

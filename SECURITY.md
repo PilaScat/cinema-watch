@@ -24,8 +24,8 @@ first answer arrives within 7 days.
 ## What is in scope
 
 - the app and the Docker image `ghcr.io/pilascat/cinema-watch`;
-- the handling of the addresses of the destinations, of the web UI password and of the passkeys;
-- the calls to the cinema circuits, to Google Wallet, to GitHub and, through Apprise, to the services of the destinations.
+- the handling of the addresses of the destinations, of the devices that receive the alerts, of the web UI password and of the passkeys;
+- the calls to the cinema circuits, to Google Wallet, to GitHub, to the push servers of the browsers and, through Apprise, to the services of the destinations.
 
 Until the password is created, whoever opens the app first creates it, and from then on can read the saved credentials, add a destination and make the container call any host it sees, those of the local network included. It is a known limit, not a vulnerability: `UI_PASSWORD`, set before the first start, closes it.
 

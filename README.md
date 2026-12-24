@@ -26,7 +26,7 @@
 ## What it does
 
 - **Hunts**: a film (even one not yet showing, searched by title), one or more cinemas, the hall formats (IMAX, XL, Infinity Vision…) and the dates, with optional filters for time (also different for each day of the week), days of the week and language.
-- **Alerts on Telegram, ntfy, Discord, email and [over a hundred other services](docs/notifications.md)**, through [Apprise](https://github.com/caronc/apprise): new showings, freed seats, last seats, cancelled or moved showings, with the seat map of the hall and the best free seats.
+- **Alerts on Telegram, ntfy, Discord, email and [over a hundred other services](docs/notifications.md)**, through [Apprise](https://github.com/caronc/apprise): new showings, freed seats, last seats, cancelled or moved showings, with the seat map of the hall and the best free seats. A phone or a computer can also [receive them from the browser](docs/notifications.md#this-device), behind HTTPS.
 - **Good zone**: the rows and seats that suit, relative to the hall or fixed by clicking on the seat map, with the number of seats together required.
 - **Links in the message**: Buy, Open hall and Open hunt. Refresh now, Mute for 24 h and Bought are in the web UI.
 - **Cinemas**: UCI Cinemas, the 35 The Space Cinema, about 300 cinemas that sell with Webtic (Notorious, Cinelandia, Movie Planet and many independents) and the 18Tickets cinemas, sortable by distance from home; a missing 18Tickets cinema is added in Settings.
@@ -92,7 +92,7 @@ If `id` does not give 1000, change `PUID` and `PGID` in the file before starting
 ### First steps
 
 1. Open `http://IP:8790` and create the password: the first person who opens the app does it. If others can reach the port, set `UI_PASSWORD` before the first start.
-2. In Settings, Destinations section, add a name and the address of the service that gets the alerts, for example `ntfy://topic` or `tgram://TOKEN/CHAT` ([how to write it](docs/notifications.md)), save and press Send test.
+2. In Settings, Destinations section, add a name and the address of the service that gets the alerts, for example `ntfy://topic` or `tgram://TOKEN/CHAT` ([how to write it](docs/notifications.md)), save and press Send test. Over HTTPS, Add this device is enough.
 3. Press Add hunt and fill in film, cinemas, formats and dates.
 4. Optional: in Settings, Home and distance section, set the home position ("lat, lon" from Google Maps, or "Use my position" by opening the app over HTTPS) and a maximum radius. Cinemas, search and the choice of cinemas in the hunts are then sorted by distance.
 

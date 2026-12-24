@@ -23,5 +23,5 @@ The reviews flagged them. They stay as they are and are written here so they do 
 - The state of a showing goes out at the start of the showing; the trend stays 30 days. The log rotates at 500 events and 500 rounds, so it is not cleaned per showing.
 - The comparison with `UI_PASSWORD` uses `scrypt` with a per-process salt: no hash of it is stored. The password created on the page is stored as a salted `scrypt` hash.
 - The seat maps per round stay configurable from 1 to 10 (default 3).
-- The calls of Apprise do not pass through the guarded client of `http.ts`: the hosts are the ones whoever runs the app writes in the destinations, `http` and the local network included (a Gotify or an ntfy at home).
+- The calls of Apprise do not pass through the guarded client of `http.ts`: the hosts are the ones whoever runs the app writes in the destinations, `http` and the local network included (a Gotify or an ntfy at home). The devices have a client of their own, limited to the servers of the browsers.
 - Scorecard Code-Review (0) and Branch-Protection (3): since 19/10 `main` is entered only with a pull request and green CI, even for admins, but to raise them the approvals of a reviewer other than the author are needed, which a single maintainer does not have. The two alerts in Security are closed as "won't fix" with this reason.

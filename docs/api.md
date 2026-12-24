@@ -93,6 +93,7 @@ Calls to 18Tickets go through the client in `src/circuits/t18.ts`: `https` only,
 | `*.18tickets.it` | 18Tickets: cinema and group pages, seat maps and seats | `src/circuits/t18.ts` |
 | `api.github.com` | Latest Release (`/repos/PilaScat/cinema-watch/releases/latest`), once a day, to announce a new version | `src/http.ts` |
 | The host of each destination | Sending the alerts, see [notifications.md](notifications.md) | Apprise, run by `src/apprise.ts` |
+| `fcm.googleapis.com`, `jmt17.google.com`, `updates.push.services.mozilla.com`, `web.push.apple.com`, `*.notify.windows.com` | Encrypted alerts to the devices added in Settings, see [notifications.md](notifications.md#this-device). `https` on the default port only, no redirects followed, 30-second timeout | `src/web-push.ts` |
 | `oauth2.googleapis.com`, `walletobjects.googleapis.com` | Google Wallet: access token and creation of the pass, only at the click on Add to Google Wallet, see [tickets.md](tickets.md) | `src/tickets/wallet.ts` |
 
 The browser of whoever uses the UI loads the posters from `storage.googleapis.com`, `secure.webtic.it`, `www.thespacecinema.it` and `cdn.18tickets.net`, allowed by the CSP; it is the browser that does this, not the app. The "Buy" links lead to `ucicinemas.it`, to `secure.webtic.it`, to `www.thespacecinema.it` or to the 18Tickets domain of the cinema, and the app does not open them.
@@ -112,7 +113,7 @@ Summary of the state, made for the widget of [homepage.md](homepage.md). It is o
 | `status` | `"ok"` | Always `ok` |
 | `version` | string | Version of the image (`dev` outside the container) |
 | `latestVersion` | string or `null` | Latest Release on GitHub, `null` if not read yet |
-| `notificationsConfigured` | boolean | There is at least one main destination |
+| `notificationsConfigured` | boolean | There is at least one main destination, a device included |
 | `activeHunts` | number | Active hunts (enabled and not archived) |
 | `showings` | number | Showings followed by the active hunts |
 | `withSeats` | number | Of these, the ones with free seats together in the good zone |
@@ -227,10 +228,22 @@ How it works is in [operations.md](operations.md#access). Without a session ever
 | `GET /login`, `POST /login` | Signs in with `password` and goes to `from` |
 | `POST /login/passkey/options`, `POST /login/passkey` | Challenge and answer of a passkey, as JSON; `401` when it is refused |
 | `POST /logout` | Signs this device out |
-| `POST /destinations/<id>/test` | Sends the test message to one destination, main or of a hunt; `<id>` is the fingerprint of its address. With `Accept: application/json` it answers `{ok, text}`, otherwise with the settings page |
+| `POST /destinations/<id>/test` | Sends the test message to one destination, main or of a hunt; `<id>` is the fingerprint of its address, or the identifier of a device. With `Accept: application/json` it answers `{ok, text}`, otherwise with the settings page |
 | `POST /settings/password` | Changes the password: `current`, `password`, `repeat` |
 | `POST /settings/passkeys/options`, `POST /settings/passkeys` | Challenge and answer to add a passkey, as JSON, with its `name`; `400` when it is refused |
 | `POST /settings/passkeys/<id>/delete` | Deletes a passkey |
+
+### Devices
+
+The requests of the page for the alerts on the device, see [notifications.md](notifications.md#this-device). JSON in and out, protected like the rest of the UI; `400` when the body is not valid.
+
+| Route | What it does |
+|---|---|
+| `POST /devices/state` | With `endpoint`, the address of a subscription, answers `{state, id, key}`: `listening`, `lost` or `unknown`, the identifier of the device and the public key to subscribe with |
+| `POST /devices` | Adds a device: `name`, `subscription` as the browser gives it, and `previous`, the address of the subscription it had before, so that the same device does not appear twice |
+| `POST /devices/renew` | Replaces the subscription at `endpoint` with `subscription`; `404` when the device was deleted |
+
+`GET /sw.js` is the script that shows the alerts. It is open without signing in, because the browser asks for it on its own, and `no-cache`.
 
 ### Styles and scripts
 

@@ -110,6 +110,18 @@ What you cannot tell from reading the code. The APIs are described in [api.md](a
 - **A destination that does not receive** is in `notReceiving` of `state.json`, with the first failure and
   the last reason, already without secrets. Only the text counts, not the seat maps. A failure in writing it
   goes to the log and stops there: raised, it would make a delivered alert start again.
+- **Alerts on the device** (`src/web-push.ts`, `src/devices.ts`, since v2026.12.5): Web Push written with the
+  `crypto` of Node, as in Stocknock, without a library: a message is one ECDH, two HKDF and one AES-GCM, and
+  the test checks it against the example of RFC 8291.
+  - Devices and key are in `destinations.json`, and everything that writes it goes through one queue: two
+    savings at the same time lost the key, and with it every subscription.
+  - A device is a main destination everywhere (`hasDestination`, `deliveryOf`): with a phone alone the alert
+    would otherwise start again at every round.
+  - The tickets stay out: the push has text only, and the card carries the entry code.
+  - `isLost` in `notReceiving` separates a subscription that is over (404 or 410), which the page renews by
+    itself, from a service that does not answer. The page takes the warning away only after a renewal.
+  - Adding a device with the name of one that is lost takes its place: on an iPhone the app removed and
+    added again to the Home Screen has a new storage, and nothing else says it is the same phone.
 - **Accepted risk of a duplicate**: Apprise tries again twice after an error. If the
   response was lost after sending, the message arrives twice. It is rare and less serious than a
   lost alert.

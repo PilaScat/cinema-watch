@@ -26,7 +26,7 @@
 ## Cosa fa
 
 - **Cacce**: un film (anche non ancora in programmazione, cercato per titolo), uno o più cinema, i formati di sala (IMAX, XL, Infinity Vision…) e le date, con filtri facoltativi per orario (anche diverso per ogni giorno della settimana), giorni della settimana e lingua.
-- **Avvisi su Telegram, ntfy, Discord, email e [oltre cento altri servizi](docs/notifications.md)**, con [Apprise](https://github.com/caronc/apprise): nuovi spettacoli, posti liberati, ultimi posti, spettacoli annullati o spostati, con la pianta della sala e i migliori posti liberi.
+- **Avvisi su Telegram, ntfy, Discord, email e [oltre cento altri servizi](docs/notifications.md)**, con [Apprise](https://github.com/caronc/apprise): nuovi spettacoli, posti liberati, ultimi posti, spettacoli annullati o spostati, con la pianta della sala e i migliori posti liberi. Un telefono o un computer può anche [riceverli dal browser](docs/notifications.md#this-device), dietro HTTPS.
 - **Zona buona**: le file e i posti che vanno bene, relativi alla sala o fissati cliccando sulla pianta, con il numero di posti vicini richiesto.
 - **Link nel messaggio**: Acquista, Apri sala e Apri caccia. Aggiorna ora, Silenzia 24 h e Acquistato sono nella web UI.
 - **Cinema**: UCI Cinemas, i 35 The Space Cinema, circa 300 cinema che vendono con Webtic (Notorious, Cinelandia, Movie Planet e molti indipendenti) e i cinema 18Tickets, ordinabili per distanza da casa; un cinema 18Tickets che manca si aggiunge nelle Impostazioni.
@@ -92,7 +92,7 @@ Se `id` non dà 1000, prima dell'avvio vanno cambiati `PUID` e `PGID` nel file.
 ### Primi passi
 
 1. Aprire `http://IP:8790` e creare la password: lo fa la prima persona che apre l'app. Se la porta è raggiungibile da altri, impostare `UI_PASSWORD` prima del primo avvio.
-2. In Impostazioni, sezione Destinazioni, aggiungere un nome e l'indirizzo del servizio che riceve gli avvisi, per esempio `ntfy://argomento` o `tgram://TOKEN/CHAT` ([come si scrive](docs/notifications.md)), salvare e premere Invia prova.
+2. In Impostazioni, sezione Destinazioni, aggiungere un nome e l'indirizzo del servizio che riceve gli avvisi, per esempio `ntfy://argomento` o `tgram://TOKEN/CHAT` ([come si scrive](docs/notifications.md)), salvare e premere Invia prova. In HTTPS basta Aggiungi questo dispositivo.
 3. Premere Aggiungi caccia e compilare film, cinema, formati e date.
 4. Facoltativo: in Impostazioni, sezione Casa e distanza, impostare la posizione di casa ("lat, lon" da Google Maps, oppure "Usa la mia posizione" aprendo l'app in HTTPS) e un raggio massimo. Cinema, ricerca e scelta dei cinema nelle cacce si ordinano allora per distanza.
 
