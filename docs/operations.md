@@ -81,6 +81,7 @@ The backup is a copy of the data folder (`/data` in the container). Writes are a
 | `events.jsonl` | Log: the last 500 events and the last 500 rounds, counted apart |
 | `day-programme.json` | Today's programme of the cinemas read, which keeps the showings already started, and the day each cinema was last opened. The programme starts again every day |
 | `webtic-venues.json`, `space-venues.json`, `t18-venues.json` | Lists of the Webtic, The Space and 18Tickets cinemas from the weekly checks; without them the check starts again |
+| `destinations.json` | Names chosen for the destinations, tied to a fingerprint of the address, never exported. Without it the names are those of the services |
 | `access.json` | Fingerprint of the password (`scrypt`) and the passkeys, never exported. Without it the app asks to create the password again |
 | `secret` | Key that signs the sign-in cookies; without it every device signs in again |
 

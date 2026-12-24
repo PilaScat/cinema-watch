@@ -16,17 +16,19 @@ A destination is an Apprise address, `service://…`. Some examples:
 
 They are set in one of these places, and the first one that has something wins:
 
-1. **Settings, Destinations**: one address per line, up to 20 of up to 500 characters. A saved address is a credential and is never shown again: the list shows the service and its last characters, and Delete next to it removes it at the next Save.
+1. **Settings, Destinations**: Add destination takes a name and an address, both required, up to 20 destinations. Several addresses pasted together, one per line, get the same name with a number. A saved address is a credential and is never shown again: the list shows the name, which can be changed, the service and the last characters of the address, and Delete next to it removes it at the next Save.
 2. **`APPRISE_URLS`**: the addresses separated by a space, a comma or a new line.
 3. **`TELEGRAM_TOKEN` with `TELEGRAM_CHAT_ID`**: a single Telegram chat, as in the versions before Apprise. Both are needed.
 
-Settings says when the destinations come from a variable. When an address is saved, Apprise checks that it knows the service and that no piece is missing; that the service then accepts it is seen only with Send test, which writes in the page the reason given by each destination that failed.
+Settings says when the destinations come from a variable: those have the name of their service, which cannot be changed there. When an address is saved, Apprise checks that it knows the service and that no piece is missing; that the service then accepts it is seen only with Send test, next to each saved destination, which writes the outcome on its row.
+
+The name is what the log, the errors and the confirmation before sending a ticket use. Until one is chosen it is the service: `Telegram`, then `Telegram 2`. The same address used in several hunts has one name, and a name goes away with its address. Names are not in the exported configuration.
 
 An address must not make Apprise read a file: those with the parameters `template`, `keyfile`, `subfile`, `pgppub` or `pgpprv` are refused. This leaves out the few services that use `template` for something else (SendGrid, OneSignal, Notifyre, PushPlus and WhatsApp templates).
 
 ### Extra destinations of a hunt
 
-Each hunt can have other destinations besides the main ones. They receive the alerts of that hunt only, not the daily summary nor the warnings about failed readings. They do not replace the main ones: without a main destination no alert goes out.
+Each hunt can have other destinations besides the main ones, with a name and Send test like them. They receive the alerts of that hunt only, not the daily summary nor the warnings about failed readings. They do not replace the main ones: without a main destination no alert goes out.
 
 ### Telegram: token and chat id
 
@@ -65,6 +67,10 @@ If the reading of a hunt has failed for at least 30 minutes in a row, an alert m
 | At least one main destination took the text | Delivered. The destinations that failed are in the log, and get nothing more for that round |
 | No main destination took the text | Not delivered: the state of the hunt does not advance and the same events come back at the next round |
 | The text arrived but the seat maps did not | Delivered: the reason is in the log and the alert is not sent again |
+
+### A destination that does not receive
+
+When the last text sent to a destination has failed, the home, the pages of the hunts and its row in the settings say since when and why, with a link to where it is changed. The warning goes away with the first text that arrives, Send test included. What was lost in the meantime is not sent again if another main destination took it.
 
 For each destination the text goes first and the seat maps after it, in a second call, so that a service that refuses attachments still gets the alert.
 

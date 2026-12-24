@@ -101,6 +101,15 @@ What you cannot tell from reading the code. The APIs are described in [api.md](a
   does not advance and the same events come up again at the next round. One main destination is enough
   (Filippo's choice of 22/12/2026): with "all of them" a wrong address would repeat the alert to the
   others at every round.
+- **Names of the destinations** (`src/destinations.ts`, since v2026.12.5): they are in `destinations.json`
+  and not in `config.json`, whose version would have had to change, making the return to an older app
+  impossible. The price is that an exported configuration does not carry them. The key is `addressId`, so
+  an address changed by one character is a new destination. Names are always computed on all the known
+  addresses (main and extra, also from variables), or the same one would be `Telegram` on one page and
+  `Telegram 2` on another; when a rename would shift a name nobody chose, that name is saved as it was seen.
+- **A destination that does not receive** is in `notReceiving` of `state.json`, with the first failure and
+  the last reason, already without secrets. Only the text counts, not the seat maps. A failure in writing it
+  goes to the log and stops there: raised, it would make a delivered alert start again.
 - **Accepted risk of a duplicate**: Apprise tries again twice after an error. If the
   response was lost after sending, the message arrives twice. It is rare and less serious than a
   lost alert.
