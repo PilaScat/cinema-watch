@@ -19,7 +19,8 @@ export function localPath(value: string | undefined): string | null {
   } catch {
     return null;
   }
-  return parsed.origin === BASE ? `${parsed.pathname}${parsed.search}${parsed.hash}` : null;
+  if (parsed.origin !== BASE || parsed.pathname.startsWith("//")) return null;
+  return `${parsed.pathname}${parsed.search}${parsed.hash}`;
 }
 
 export function fromOf(c: Context): string | null {
