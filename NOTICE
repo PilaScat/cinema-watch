@@ -14,6 +14,10 @@ The QR codes on the ticket cards are drawn with qrcode-generator
 (https://github.com/kazuhikoarase/qrcode-generator), Copyright (c)
 Kazuhiko Arase, released under the MIT License.
 
+The passkeys are verified with SimpleWebAuthn
+(https://github.com/MasterKale/SimpleWebAuthn), Copyright (c) Matthew
+Miller, released under the MIT License.
+
 The icons in src/web/icon-set.ts come from Lucide (https://lucide.dev),
 Copyright (c) Lucide Contributors, released under the ISC License.
 
