@@ -17,4 +17,7 @@ const css = optimize(compiler.build(scanner.scan()), { minify: true }).code;
 mkdirSync(out, { recursive: true });
 writeFileSync(join(out, "app.css"), css);
 cpSync(join(root, "src", "web", "public"), out, { recursive: true });
+const embedded = (path) => `data:image/png;base64,${readFileSync(join(root, path)).toString("base64")}`;
+const worker = readFileSync(join(out, "sw.js"), "utf8").replace(/\/(assets\/icons\/[\w-]+\.png)/g, (_, path) => embedded(path));
+writeFileSync(join(out, "sw.js"), worker);
 console.log(`app.css ${css.length} byte`);
