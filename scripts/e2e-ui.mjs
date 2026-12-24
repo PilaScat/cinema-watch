@@ -1,4 +1,5 @@
 import { spawn } from "node:child_process";
+import { createECDH, randomBytes } from "node:crypto";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -12,6 +13,7 @@ const profile = mkdtempSync(join(tmpdir(), "cinema-watch-e2e-"));
 const edge = spawn(edgePath, ["--headless=new", `--remote-debugging-port=${port}`, `--user-data-dir=${profile}`, "--no-first-run", "--disable-gpu"], { stdio: "ignore" });
 const results = [];
 const problems = [];
+const workers = [];
 
 async function devtools() {
   for (let attempt = 0; attempt < 50; attempt += 1) {
@@ -35,6 +37,7 @@ socket.addEventListener("message", (message) => {
     waiting.delete(data.id);
     return;
   }
+  if (data.method === "ServiceWorker.workerRegistrationUpdated") workers.push(...data.params.registrations.filter(({ scopeURL }) => scopeURL === `${base}/`).map(({ registrationId }) => registrationId));
   if (data.method === "Runtime.exceptionThrown") problems.push(data.params.exceptionDetails.text);
   if (data.method === "Log.entryAdded" && data.params.entry.level === "error") problems.push(data.params.entry.text);
 });
@@ -332,6 +335,75 @@ await open("/settings");
 await evaluate("document.querySelector('form[action=\"/settings\"]').requestSubmit()");
 await settle();
 check("Impostazioni salvate dal form", (await evaluate("location.search")) === "?saved=1", await evaluate("document.body.innerText.slice(0, 80)"));
+
+function fakeSubscriptions(tokens) {
+  const device = createECDH("prime256v1");
+  device.generateKeys();
+  const keys = { p256dh: device.getPublicKey("base64url"), auth: randomBytes(16).toString("base64url") };
+  return Object.fromEntries(tokens.map((token) => [token, { endpoint: `https://fcm.googleapis.com/fcm/send/${token}`, keys }]));
+}
+
+async function addDevice() {
+  const subscriptions = fakeSubscriptions(["e2e-first", "e2e-second"]);
+  const source = `{
+    const answers = ${JSON.stringify(subscriptions)};
+    const held = () => {
+      const token = localStorage.getItem("fake-token");
+      return token ? { ...answers[token], unsubscribe: async () => localStorage.removeItem("fake-token") } : null;
+    };
+    PushManager.prototype.getSubscription = async () => held();
+    PushManager.prototype.subscribe = async () => {
+      if (!held()) localStorage.setItem("fake-token", localStorage.getItem("fake-next") ?? "e2e-first");
+      return held();
+    };
+  }`;
+  const shown = "navigator.serviceWorker.ready.then((worker) => worker.getNotifications()).then((list) => list.map(({ title, body, data }) => [title, body, data.path].join(' | ')).join())";
+  const submit = () =>
+    call(() => {
+      const field = document.querySelector("#deviceName");
+      field.closest("details").open = true;
+      field.value = "Telefono E2E";
+      field.form.requestSubmit(document.querySelector("button[form=device-form]"));
+    });
+  const row = "[...document.querySelectorAll('[data-destination]')].find((item) => item.querySelector('input')?.value === 'Telefono E2E')";
+
+  await send("Page.addScriptToEvaluateOnNewDocument", { source }, session);
+  await send("Browser.setPermission", { permission: { name: "notifications" }, setting: "denied", origin: base });
+  await open("/settings");
+  await submit();
+  check("telefono: se il browser blocca le notifiche lo dice", await until("document.querySelector('[data-device-area] [role=alert]').checkVisibility()"), await evaluate("document.querySelector('[data-device-area] [role=alert]').textContent"));
+
+  await send("Browser.setPermission", { permission: { name: "notifications" }, setting: "granted", origin: base });
+  await open("/settings");
+  await submit();
+  const isAdded = (await until("location.search === '?device=added'")) && (await until(`Boolean(${row}) && document.querySelector('[data-device-area]') === null`));
+  check("telefono aggiunto fra le destinazioni, e non si offre più di aggiungerlo", isAdded, await here());
+  if (!isAdded) return;
+
+  await send("ServiceWorker.enable", {}, session);
+  await until("navigator.serviceWorker.ready.then(({ active }) => active.state === 'activated')");
+  const message = { title: "E2E", body: "Nuovi spettacoli", path: "/theatres" };
+  const answers = [];
+  for (let attempt = 0; attempt < 20 && (await evaluate(shown)) === ""; attempt += 1) {
+    answers.push(await send("ServiceWorker.deliverPushMessage", { origin: base, registrationId: workers.at(-1) ?? "0", data: JSON.stringify(message) }, session));
+    await new Promise((resolve) => setTimeout(resolve, 800));
+  }
+  check("telefono: l'avviso che arriva si vede, con la pagina da aprire", (await evaluate(shown)).startsWith("E2E | Nuovi spettacoli | /theatres"), JSON.stringify([await evaluate(shown), workers, answers.at(-1)]));
+
+  await evaluate("localStorage.removeItem('fake-token'); localStorage.setItem('fake-next', 'e2e-second')");
+  await open("/log");
+  check("telefono: l'iscrizione cambiata si rinnova da una pagina qualsiasi", await until("(localStorage.getItem('cinema-watch-device') ?? '').endsWith('/e2e-second')"));
+  const renewed = await call(async (endpoint) => (await (await fetch("/devices/state", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ endpoint }) })).json()).state, subscriptions["e2e-second"].endpoint);
+  check("telefono: dopo il rinnovo riceve con la nuova iscrizione", renewed === "listening", renewed);
+
+  await open("/settings");
+  await evaluate(`${row}.querySelector("input[name=removeDestination]").click()`);
+  await evaluate("document.querySelector('form[action=\"/settings\"]').requestSubmit()");
+  await settle();
+  check("telefono eliminato, e si può aggiungere di nuovo", (await evaluate(`${row} === undefined`)) && (await evaluate("document.querySelector('[data-device-area]') !== null")));
+}
+
+await addDevice();
 
 async function saveHome(home, radius) {
   await open("/settings");
