@@ -151,6 +151,9 @@ Settings shows when the destinations come from the environment.
 | File | Topic |
 |---|---|
 | [docs/MEMORY.md](docs/MEMORY.md) | Decisions and pitfalls of the project. |
+| [docs/architecture.md](docs/architecture.md) | The parts of the app, a round, the pages and the data. |
+| [docs/security-design.md](docs/security-design.md) | What to expect from the security, threats and protections. |
+| [docs/roadmap.md](docs/roadmap.md) | What the project will do and will not do until the end of 2027. |
 | [docs/api.md](docs/api.md) | UCI and Webtic APIs used, APIs exposed by the app. |
 | [docs/notifications.md](docs/notifications.md) | Destinations, alerts, links and sending limits. |
 | [docs/tickets.md](docs/tickets.md) | Tickets from the PDF of the order, cards and Google Wallet. |
@@ -161,10 +164,12 @@ Settings shows when the destinations come from the environment.
 | [docs/foreign-circuits.md](docs/foreign-circuits.md) | Survey of the circuits outside Italy: what can be read without a login. |
 | [docs/italian-circuits.md](docs/italian-circuits.md) | Survey of the Italian ticketing platforms not covered. |
 | [docs/backlog.md](docs/backlog.md) | What is left to decide or to do in the next releases. |
-| [docs/best-practices.md](docs/best-practices.md) | Answers to the OpenSSF Best Practices questionnaire. |
+| [docs/best-practices.md](docs/best-practices.md) | How the answers for the OpenSSF Best Practices badge are kept. |
 | [CHANGELOG.md](CHANGELOG.md) | Notes of each version. |
 | [SECURITY.md](SECURITY.md) | How to report a vulnerability. |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | How to report a problem and propose a change. |
+| [GOVERNANCE.md](GOVERNANCE.md) | Who decides, and what happens if the maintainer stops. |
+| [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) | How to behave with each other, and how to report who does not. |
 
 ## Contributing
 

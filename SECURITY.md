@@ -31,6 +31,8 @@ Until the password is created, whoever opens the app first creates it, and from 
 
 Problems of Apprise go to [its project](https://github.com/caronc/apprise/security). The APIs of the circuits, such as UCI and Webtic, do not belong to this project: their problems must be reported to their respective operators.
 
+What the app protects, from whom and how is in [docs/security-design.md](docs/security-design.md).
+
 ## Verifying an image
 
 Every published image has a provenance attestation:
