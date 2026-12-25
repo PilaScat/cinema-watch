@@ -153,6 +153,9 @@ I documenti sono in inglese.
 | File | Argomento |
 |---|---|
 | [docs/MEMORY.md](docs/MEMORY.md) | Decisioni e trappole del progetto. |
+| [docs/architecture.md](docs/architecture.md) | Le parti dell'app, un giro, le pagine e i dati. |
+| [docs/security-design.md](docs/security-design.md) | Cosa aspettarsi dalla sicurezza, minacce e protezioni. |
+| [docs/roadmap.md](docs/roadmap.md) | Cosa farà e cosa non farà il progetto fino alla fine del 2027. |
 | [docs/api.md](docs/api.md) | API di UCI e Webtic usate, API esposte dall'app. |
 | [docs/notifications.md](docs/notifications.md) | Destinazioni, avvisi, link e limiti di invio. |
 | [docs/tickets.md](docs/tickets.md) | Biglietti dal PDF dell'ordine, card e Google Wallet. |
@@ -163,10 +166,12 @@ I documenti sono in inglese.
 | [docs/foreign-circuits.md](docs/foreign-circuits.md) | Ricognizione dei circuiti fuori dall'Italia: cosa si legge senza login. |
 | [docs/italian-circuits.md](docs/italian-circuits.md) | Ricognizione delle piattaforme di biglietteria italiane non coperte. |
 | [docs/backlog.md](docs/backlog.md) | Cosa resta da decidere o da fare nei prossimi rilasci. |
-| [docs/best-practices.md](docs/best-practices.md) | Risposte al questionario OpenSSF Best Practices. |
+| [docs/best-practices.md](docs/best-practices.md) | Come si tengono le risposte per il badge OpenSSF Best Practices. |
 | [CHANGELOG.md](CHANGELOG.md) | Note di ogni versione. |
 | [SECURITY.md](SECURITY.md) | Come segnalare una vulnerabilità. |
 | [CONTRIBUTING.md](CONTRIBUTING.md) | Come segnalare un problema e proporre una modifica. |
+| [GOVERNANCE.md](GOVERNANCE.md) | Chi decide, e cosa succede se il maintainer si ferma. |
+| [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) | Come comportarsi con gli altri e come segnalare chi non lo fa. |
 
 ## Contribuire
 
