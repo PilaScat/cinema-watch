@@ -256,6 +256,7 @@ What you cannot tell from reading the code. The APIs are described in [api.md](a
   by hand (`docker buildx imagetools inspect node:24-alpine`) and the image's
   `NODE_VERSION` is checked. Done on 22/10/2026 for 24.22.1.
 - **`apk upgrade` in the final stage**: the official `alpine` image is rebuilt days after Alpine publishes a fixed package, and in between the pinned digest carries the old one. On 12/12/2026 Trivy stopped the release of v2026.12.1 on seven HIGH advisories (busybox, OpenSSL) already fixed in the Alpine repositories while `alpine:3.24` had no new digest. The tags `v*` cannot be moved or deleted, so v2026.12.1 stays a tag without a Release and the content went out as v2026.12.2. The image still starts from the pinned digest; `apk upgrade` takes only the fixes of the same Alpine branch.
+- **Silver badge left incomplete** (Filippo's choice of 25/12/2026): the documents it asks for are there, but two of its mandatory criteria stay Unmet. `access_continuity` wants someone else able to publish a release, and there is one maintainer; `crypto_credential_agility` wants the credentials apart from the settings, and the addresses of the destinations and the key of Google Wallet are in `config.json`. How the answers are kept is in [best-practices.md](best-practices.md).
 - **Vitest stays at 4**: with Vitest 5 Stryker 10 does not activate the mutants (all "survived",
   verified on 16/10/2026). Dependabot ignores Vitest 5 until Stryker supports it.
 - **Stryker outside Nextcloud**: inside `D:\Nextcloud` the `.stryker-tmp` folder gives `EPERM` on
