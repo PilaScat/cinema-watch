@@ -170,6 +170,8 @@ CodeQL, Scorecard, Dependabot and `ci.yml` on pull requests start on their own b
 
 Since 19/10/2026 `main` is entered only with a pull request ("protected main" rule): the job of `ci.yml` must be green and the merge is done with a rebase, so the commits stay split by feature. No reviewer approval is needed, because there is only one maintainer, and the rule applies to admins too. The steps are in [CLAUDE.md](../CLAUDE.md).
 
+Since 25/12/2026 a branch must also contain the latest `main`. When another pull request is merged first, `gh pr update-branch <number> --rebase` updates it, and CI runs again.
+
 ## Smoke test
 
 `sh scripts/smoke.sh` builds the image and tries it as in production. It needs Docker and `curl`, and the network: the last step calls the real APIs. It checks that:
