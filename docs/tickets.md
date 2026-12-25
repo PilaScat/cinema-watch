@@ -45,7 +45,17 @@ The button appears when the credentials are set in Settings, Google Wallet secti
 3. In the Google Pay and Wallet Console give that service account access to the Issuer account, as the same guide says.
 4. In Settings enter the Issuer ID and paste the whole JSON file of the key. The app keeps the email and the private key, shows only the email, and never writes the key in a page.
 
-A new Issuer account is in demo mode until Google grants it publishing access: the passes can be saved only by the test accounts added in the console.
+### Passes for other people
+
+A new Issuer account is in demo mode: only the people with a role in the console and the test accounts added there can save a pass. For anyone else Google has to grant [publishing access](https://developers.google.com/wallet/tickets/events/test-and-go-live/request-publishing-access):
+
+1. Add at least one ticket to Google Wallet, so that a class exists.
+2. In the Google Pay and Wallet Console complete the Business Profile, with a payments profile. An individual is accepted.
+3. Under Google Wallet API, press Request publishing access. Google reviews the account by hand, and does not say how long it takes nor what it looks at.
+
+If Google refuses, the people who often receive a ticket can be added as test accounts, and `[TEST ONLY]` stays on the pass.
+
+The same pass can be saved by more people, on more devices. With publishing access the link works for whoever has it, and it carries the entry code: it is to be sent only to who uses the ticket.
 
 ### What the pass looks like
 

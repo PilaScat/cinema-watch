@@ -5,6 +5,7 @@ Versions follow the `vYYYY.MM.N` format. Each section is written before its tag.
 ## v2026.12.7
 
 - **An alert on a device shows one icon.** Android already puts the icon of cinema-watch, or of the browser, next to the text: the second one, on the right, is gone. To get the change, open the app once on each device that receives alerts.
+- **A Google Wallet pass can be saved by more than one person**, such as who bought the ticket and who uses it. How to open the passes to people who are not test accounts is in [docs/tickets.md](docs/tickets.md#passes-for-other-people).
 
 ## v2026.12.6
 
