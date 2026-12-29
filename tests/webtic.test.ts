@@ -1,5 +1,5 @@
 import { readFileSync } from "node:fs";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { ApiShapeError } from "../src/errors.js";
 import { createHttpClient } from "../src/http.js";
@@ -35,8 +35,8 @@ describe("parseSeatId", () => {
     expect(parseSeatId(id)).toEqual({ rowLabel, number });
   });
 
-  it("round-trips L/N", () => {
-    fc.assert(
+  it("round-trips L/N", async () => {
+    await fc.assert(
       fc.property(
         fc.string({ minLength: 1 }).filter((label) => !label.includes("/")),
         fc.nat(),
@@ -47,8 +47,8 @@ describe("parseSeatId", () => {
     );
   });
 
-  it("never throws on arbitrary input", () => {
-    fc.assert(fc.property(fc.string(), (id) => parseSeatId(id).rowLabel !== undefined));
+  it("never throws on arbitrary input", async () => {
+    await fc.assert(fc.property(fc.string(), (id) => parseSeatId(id).rowLabel !== undefined));
   });
 });
 

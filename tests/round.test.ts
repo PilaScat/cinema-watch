@@ -1,4 +1,4 @@
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import type { Hunt, HuntState, ObservedShowing, RoundObservation } from "../src/model.js";
 import { diffRound, emptyHuntState } from "../src/round.js";
@@ -253,10 +253,10 @@ describe("diffRound", () => {
     expect(Object.keys(result.state.showings).sort()).toEqual(["5100-600001", "5116-600001"]);
   });
 
-  it("never repeats seats freed within 30 minutes nor last seats without a recovery in between", () => {
+  it("never repeats seats freed within 30 minutes nor last seats without a recovery in between", async () => {
     const freed = group("H", [9, 10, 11], 0.97);
     const step = fc.record({ minutes: fc.integer({ min: 1, max: 20 }), free: fc.integer({ min: 0, max: 20 }), readable: fc.boolean() });
-    fc.assert(
+    await fc.assert(
       fc.property(fc.array(step, { minLength: 1, maxLength: 60 }), (steps) => {
         let state = emptyHuntState();
         let minute = 0;
