@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import {
   addDays,
   dayRange,
@@ -73,16 +73,16 @@ describe("calendar arithmetic", () => {
     expect(dayRange("2026-12-31", "2026-12-30")).toEqual([]);
   });
 
-  it("addDays is invertible", () => {
-    fc.assert(
+  it("addDays is invertible", async () => {
+    await fc.assert(
       fc.property(dayArbitrary, fc.integer({ min: -4000, max: 4000 }), (day, n) => {
         expect(addDays(addDays(day, n), -n)).toBe(day);
       }),
     );
   });
 
-  it("dayRange length equals the distance plus one", () => {
-    fc.assert(
+  it("dayRange length equals the distance plus one", async () => {
+    await fc.assert(
       fc.property(dayArbitrary, fc.integer({ min: 0, max: 400 }), (day, n) => {
         const range = dayRange(day, addDays(day, n));
         expect(range).toHaveLength(n + 1);
@@ -156,8 +156,8 @@ describe("timeInRange", () => {
     expect(timeInRange("01:00", "18:00", "01:00")).toBe(true);
   });
 
-  it("is consistent with plain comparison when from < to, and takes everything when they are equal", () => {
-    fc.assert(
+  it("is consistent with plain comparison when from < to, and takes everything when they are equal", async () => {
+    await fc.assert(
       fc.property(timeArbitrary, timeArbitrary, timeArbitrary, (time, a, b) => {
         const [from, to] = a <= b ? [a, b] : [b, a];
         expect(timeInRange(time, from, to)).toBe(from === to || (time >= from && time <= to));
@@ -165,8 +165,8 @@ describe("timeInRange", () => {
     );
   });
 
-  it("wrapped range is the complement of the open gap", () => {
-    fc.assert(
+  it("wrapped range is the complement of the open gap", async () => {
+    await fc.assert(
       fc.property(timeArbitrary, timeArbitrary, timeArbitrary, (time, from, to) => {
         fc.pre(from > to);
         expect(timeInRange(time, from, to)).toBe(!(time > to && time < from));

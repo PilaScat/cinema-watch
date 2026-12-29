@@ -1,5 +1,5 @@
 import fs from "node:fs";
-import fc from "fast-check";
+import * as fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import {
   ACCESSIBLE_SECTOR,
@@ -430,8 +430,8 @@ describe("properties on synthetic halls", () => {
     return analyzeSeats(generated.hall, emptyOccupancy(generated.taken), rule(generated.zone, generated.together));
   }
 
-  it("keeps counts, groups and scores consistent", () => {
-    fc.assert(
+  it("keeps counts, groups and scores consistent", async () => {
+    await fc.assert(
       fc.property(hallArbitrary, (value) => {
         const generated = build(value, false);
         const analysis = run(generated);
@@ -460,8 +460,8 @@ describe("properties on synthetic halls", () => {
     );
   });
 
-  it("scores mirrored halls equally", () => {
-    fc.assert(
+  it("scores mirrored halls equally", async () => {
+    await fc.assert(
       fc.property(hallArbitrary, (value) => {
         const scores = (analysis: ReturnType<typeof run>) =>
           analysis.groups.map((group) => `${group.rowLabel}:${group.score.toFixed(3)}`).sort();
