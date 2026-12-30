@@ -51,7 +51,9 @@ A new Issuer account is in demo mode: only the people with a role in the console
 
 1. Add at least one ticket to Google Wallet, so that a class exists.
 2. In the Google Pay and Wallet Console complete the Business Profile, with a payments profile, and wait until its status is [Approved](https://support.google.com/console/answer/10877772). An individual is accepted.
-3. Under Google Wallet API, press Request publishing access. Google reviews the account by hand, and does not say how long it takes nor what it looks at.
+3. Under Google Wallet API, press Request publishing access. Google reviews the account by hand, without saying what it looks at, and answers by email within 3 business days; on 30/12/2026 it took less than a day.
+
+If the button does nothing, the network is probably blocking `googletagmanager.com` and `google-analytics.com`: the console waits for them before it opens the window. Open that page from a network that does not block them.
 
 If Google refuses, the people who often receive a ticket can be added as test accounts, and `[TEST ONLY]` stays on the pass.
 
