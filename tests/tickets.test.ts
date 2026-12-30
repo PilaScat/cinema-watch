@@ -220,7 +220,7 @@ describe("Google Wallet link", () => {
   it("creates the pass at Google and gives a short link signed with the key, that names the pass only", async () => {
     const { calls, doFetch } = google();
 
-    const url = await walletSaveUrl({ ticket: draft, language: "it", posterUrl: "https://storage.googleapis.com/posters/dune.jpg" }, credentials, now, doFetch);
+    const url = await walletSaveUrl({ ticket: { ...draft, durationMinutes: 140 }, language: "it", posterUrl: "https://storage.googleapis.com/posters/dune.jpg" }, credentials, now, doFetch);
     const jwt = url.slice(WALLET_SAVE_URL.length);
     const [header = "", payload = "", signature = ""] = jwt.split(".");
     const [, ticketClass, ticketObject] = calls.map((call) => (call.body.startsWith("{") ? (JSON.parse(call.body) as Record<string, unknown>) : {}));
@@ -232,7 +232,7 @@ describe("Google Wallet link", () => {
     expect(calls.slice(1).map((call) => call.authorization)).toEqual(["Bearer token-1", "Bearer token-1"]);
     expect(claimsOf(new URLSearchParams(calls[0]?.body).get("assertion") ?? "")).toMatchObject({ iss: credentials.clientEmail, aud: TOKEN_URL, scope: "https://www.googleapis.com/auth/wallet_object.issuer" });
     expect(ticketClass).toMatchObject({ issuerName: "Cinema Watch", logo: { sourceUri: { uri: expect.stringMatching(/^https:\/\/raw\.githubusercontent\.com\/PilaScat\/cinema-watch\/main\/assets\/icons\/icon-512\.png$/) as unknown } }, heroImage: { sourceUri: { uri: "https://storage.googleapis.com/posters/dune.jpg" } }, reviewStatus: "UNDER_REVIEW", multipleDevicesAndHoldersAllowedStatus: "MULTIPLE_HOLDERS", eventName: { defaultValue: { language: "it", value: draft.title } }, dateTime: { start: "2026-12-21T20:20:00" }, venue: { name: { defaultValue: { value: "UCI Cinemas Verona" } } } });
-    expect(ticketObject).toMatchObject({ classId: ticketClass?.["id"], state: "ACTIVE", barcode: { type: "QR_CODE", value: draft.code }, seatInfo: { row: { defaultValue: { value: "H" } }, seat: { defaultValue: { value: "9" } } }, faceValue: { micros: "14900000", currencyCode: "EUR" } });
+    expect(ticketObject).toMatchObject({ classId: ticketClass?.["id"], state: "ACTIVE", validTimeInterval: { end: { date: "2026-12-21T22:15:00.000Z" } }, barcode: { type: "QR_CODE", value: draft.code }, seatInfo: { row: { defaultValue: { value: "H" } }, seat: { defaultValue: { value: "9" } } }, faceValue: { micros: "14900000", currencyCode: "EUR" } });
     expect(ticketObject).not.toHaveProperty("hexBackgroundColor");
     expect(String(ticketObject?.["id"])).toMatch(/^3388000000012345678\.cw-[0-9a-f]{24}$/);
     expect(claimsOf(jwt)).toMatchObject({ iss: credentials.clientEmail, aud: "google", typ: "savetowallet", payload: { eventTicketObjects: [{ id: ticketObject?.["id"], classId: ticketClass?.["id"] }] } });
@@ -242,7 +242,7 @@ describe("Google Wallet link", () => {
   it("updates a pass that Google already has, and leaves out what the ticket does not say", async () => {
     const { calls, doFetch } = google({ [`POST ${WALLET_API}/eventTicketClass`]: 409, [`POST ${WALLET_API}/eventTicketObject`]: 409 });
 
-    await walletSaveUrl({ ticket: { ...draft, theatre: "", room: "", row: "", seat: "", kind: "", order: "", total: null }, language: "en", posterUrl: "http://plain.example/poster.jpg" }, credentials, now, doFetch);
+    await walletSaveUrl({ ticket: { ...draft, theatre: "", room: "", row: "", seat: "", kind: "", order: "", total: null, durationMinutes: null }, language: "en", posterUrl: "http://plain.example/poster.jpg" }, credentials, now, doFetch);
     const puts = calls.filter((call) => call.method === "PUT");
     const bodies = puts.map((call) => JSON.parse(call.body) as Record<string, unknown>);
 
@@ -251,13 +251,14 @@ describe("Google Wallet link", () => {
     expect(bodies[0]).not.toHaveProperty("heroImage");
     expect(bodies[1]).toMatchObject({ hexBackgroundColor: "#121014" });
     expect(bodies[1]).toMatchObject({ seatInfo: {} });
+    expect(bodies[1]).toMatchObject({ validTimeInterval: { end: { date: "2026-12-21T22:20:00.000Z" } } });
     for (const key of ["ticketType", "reservationInfo", "faceValue"]) expect(bodies[1]).not.toHaveProperty(key);
   });
 
   it("says what went wrong: a key that does not sign, a refused account, a refused ticket, no answer", async () => {
     const failing = async (run: () => Promise<string>): Promise<string> => run().then(() => "saved", problemOf);
     const down = (): Promise<Response> => Promise.reject(new Error("offline"));
-    const pass = { ticket: draft, language: "it" as const, posterUrl: null };
+    const pass = { ticket: { ...draft, durationMinutes: null }, language: "it" as const, posterUrl: null };
 
     expect(await failing(() => walletSaveUrl(pass, { ...credentials, privateKey: "not a key" }, now, google().doFetch))).toBe("key");
     expect(await failing(() => walletSaveUrl(pass, credentials, now, google({ [`POST ${TOKEN_URL}`]: 401 }).doFetch))).toBe("auth 401");
