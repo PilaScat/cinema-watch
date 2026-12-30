@@ -66,6 +66,10 @@ export function expired(ticket: { day: IsoDay; time: string }, now: number): boo
   return now > showtimeOf(ticket) + TICKET_KEEP_DAYS * DAY_MS;
 }
 
+export function endOf(ticket: Pick<Ticket, "day" | "time" | "durationMinutes">): number {
+  return showtimeOf(ticket) + showMinutes(ticket.durationMinutes) * MINUTE_MS;
+}
+
 export function finished(ticket: Pick<Ticket, "day" | "time" | "durationMinutes">, now: number): boolean {
-  return now >= showtimeOf(ticket) + showMinutes(ticket.durationMinutes) * MINUTE_MS;
+  return now >= endOf(ticket);
 }

@@ -2,7 +2,7 @@ import type { Context } from "hono";
 import { calendarFile, googleCalendarUrl, type CalendarEvent } from "../../calendar.js";
 import { romeInstant } from "../../dates.js";
 import { publishedMinutes, showMinutes } from "../../show-length.js";
-import { showtimeOf, type Ticket } from "../../tickets/model.js";
+import { endOf, showtimeOf, type Ticket } from "../../tickets/model.js";
 import type { PerformanceInfo, Showing, Theatre } from "../../types.js";
 import { LinkButton, MoreMenu } from "../components.js";
 import { copy, localized } from "../i18n.js";
@@ -34,13 +34,12 @@ export function showingEvent(input: { title: string; performance: PerformanceInf
 
 export function ticketEvent(ticket: Ticket): CalendarEvent {
   const { row, seat } = copy.ui.tickets.card;
-  const start = showtimeOf(ticket);
   const place = [ticket.room, ticket.row === "" ? "" : `${row} ${ticket.row}`, ticket.seat === "" ? "" : `${seat} ${ticket.seat}`];
   return {
     uid: `ticket-${ticket.id}`,
     title: ticket.title,
-    start,
-    end: start + showMinutes(ticket.durationMinutes) * MINUTE_MS,
+    start: showtimeOf(ticket),
+    end: endOf(ticket),
     location: joined([ticket.theatre, ticket.address], ", "),
     details: [joined(place, " · ")].filter((line) => line !== ""),
   };

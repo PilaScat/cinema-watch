@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { sign } from "hono/jwt";
 import type { GuardedFetch } from "../http.js";
 import type { Locale } from "../i18n/index.js";
-import type { TicketDraft } from "./model.js";
+import { endOf, type Ticket, type TicketDraft } from "./model.js";
 
 export interface WalletCredentials {
   issuerId: string;
@@ -23,6 +23,8 @@ const ISSUER_NAME = "Cinema Watch";
 const LOGO_URL = "https://raw.githubusercontent.com/PilaScat/cinema-watch/main/assets/icons/icon-512.png";
 const BACKGROUND = "#121014";
 const ID_LENGTH = 24;
+
+export type WalletTicket = TicketDraft & Pick<Ticket, "durationMinutes">;
 
 export type WalletProblem = "key" | "auth" | "refused" | "network";
 
@@ -53,7 +55,7 @@ function image(uri: string): { sourceUri: { uri: string } } {
   return { sourceUri: { uri } };
 }
 
-function walletPayload(ticket: TicketDraft, issuerId: string, language: Locale, posterUrl: string | null) {
+function walletPayload(ticket: WalletTicket, issuerId: string, language: Locale, posterUrl: string | null) {
   const classId = idOf(issuerId, ticket.title, ticket.day, ticket.time, ticket.theatre, ticket.room);
   const optional = (value: string) => (value === "" ? undefined : localized(value, language));
   const venue = ticket.theatre === "" ? undefined : { name: localized(ticket.theatre, language), address: localized(ticket.address === "" ? ticket.theatre : ticket.address, language) };
@@ -78,6 +80,7 @@ function walletPayload(ticket: TicketDraft, issuerId: string, language: Locale, 
       ...present({
         classId,
         state: "ACTIVE",
+        validTimeInterval: { end: { date: new Date(endOf(ticket)).toISOString() } },
         hexBackgroundColor: posterUrl === null ? BACKGROUND : undefined,
         barcode: { type: "QR_CODE", value: ticket.code, alternateText: ticket.code },
         seatInfo: present({ section: optional(ticket.room), row: optional(ticket.row), seat: optional(ticket.seat) }),
@@ -130,7 +133,7 @@ async function upsert(doFetch: GuardedFetch, token: string, kind: "eventTicketCl
 }
 
 export interface WalletPass {
-  ticket: TicketDraft;
+  ticket: WalletTicket;
   language: Locale;
   posterUrl: string | null;
 }
