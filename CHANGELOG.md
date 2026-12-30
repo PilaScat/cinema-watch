@@ -2,6 +2,10 @@
 
 Versions follow the `vYYYY.MM.N` format. Each section is written before its tag. Sections up to v2026.10.15 are in Italian, as they were released; the later ones are in English.
 
+## v2026.12.9
+
+- **A Google Wallet pass expires when its showing ends**, at the time the ticket moves under Archived in the app. Google moves it to the expired passes within 24 hours; before, it took three to four days from the start. A pass already saved gets the expiry by pressing Add to Google Wallet again.
+
 ## v2026.12.8
 
 - **Node.js 24.24.0** in the image, with the security fixes of 24.22.3 and 24.24.0.
