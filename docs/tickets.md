@@ -65,6 +65,7 @@ The same pass can be saved by more people, on more devices. With publishing acce
 - The title is the film, with the cinema under it; hall, row and seat are below, then the entry code as a QR code.
 - The poster of the film is the image of the pass, and Google takes the colour of the pass from it. The poster comes from the catalogue, when the title of the ticket is the title of a film there; otherwise the pass has no image and is dark.
 - A hall named at the end of the title is dropped when the hall already says it: "Dune - Parte Tre sala IMAX" in "SALA 1 IMAX" becomes "Dune - Parte Tre". The title can be corrected before saving.
+- The pass expires when the ticket moves under Archived in the app (Filippo's choice of 30/12/2026): Google moves it to [Expired passes](https://developers.google.com/wallet/tickets/events/use-cases/expired-passes) within 24 hours of that time. A pass saved with v2026.12.8 or earlier has no expiry of its own, and Google moves it 72 to 96 hours after the start; Add to Google Wallet, or Copy the Wallet link, gives it the new one. The app cannot delete a pass from a phone.
 - `[TEST ONLY]` before the name is added by Google while the Issuer account is in demo mode.
 
 Tried with a real Issuer account in demo mode on 12/11/2026: the pass was saved from the link, and updated in place at the next click.
