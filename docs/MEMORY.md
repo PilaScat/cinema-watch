@@ -254,7 +254,9 @@ What you cannot tell from reading the code. The APIs are described in [api.md](a
   `alpine` images are pinned by digest and the Docker update has a `cooldown` of 7 days, so the new
   digest is proposed a week later. With a Node.js bulletin the digests of the `Dockerfile` are updated
   by hand (`docker buildx imagetools inspect node:24-alpine`) and the image's
-  `NODE_VERSION` is checked. Done on 22/10/2026 for 24.22.1.
+  `NODE_VERSION` is checked. Done on 22/10/2026 for 24.22.1. It was not done for the security
+  releases 24.22.3 (10/11/2026) and 24.24.0 (7/12/2026): both arrived with the Dependabot digest
+  merged on 30/12/2026.
 - **`apk upgrade` in the final stage**: the official `alpine` image is rebuilt days after Alpine publishes a fixed package, and in between the pinned digest carries the old one. On 12/12/2026 Trivy stopped the release of v2026.12.1 on seven HIGH advisories (busybox, OpenSSL) already fixed in the Alpine repositories while `alpine:3.24` had no new digest. The tags `v*` cannot be moved or deleted, so v2026.12.1 stays a tag without a Release and the content went out as v2026.12.2. The image still starts from the pinned digest; `apk upgrade` takes only the fixes of the same Alpine branch.
 - **Silver badge left incomplete** (Filippo's choice of 25/12/2026): the documents it asks for are there, but two of its mandatory criteria stay Unmet. `access_continuity` wants someone else able to publish a release, and there is one maintainer; `crypto_credential_agility` wants the credentials apart from the settings, and the addresses of the destinations and the key of Google Wallet are in `config.json`. How the answers are kept is in [best-practices.md](best-practices.md).
 - **Vitest stays at 4**: with Vitest 5 Stryker 10 does not activate the mutants (all "survived",
