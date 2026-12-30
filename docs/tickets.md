@@ -42,7 +42,7 @@ The button appears when the credentials are set in Settings, Google Wallet secti
 
 1. Create an Issuer account in the [Google Pay and Wallet Console](https://pay.google.com/business/console) and copy its Issuer ID.
 2. Follow [Google's prerequisites](https://developers.google.com/wallet/tickets/events/web/prerequisites), "Service account key (REST API)": enable the Google Wallet API in a Google Cloud project and create a service account with a JSON key.
-3. In the Google Pay and Wallet Console give that service account access to the Issuer account, as the same guide says.
+3. In the Google Pay and Wallet Console give that service account access to the Issuer account, as the same guide says. A service account that is deleted and created again has to be added again, even with the same email: until then Google answers 403, "Permission denied".
 4. In Settings enter the Issuer ID and paste the whole JSON file of the key. The app keeps the email and the private key, shows only the email, and never writes the key in a page.
 
 ### Passes for other people
@@ -50,7 +50,7 @@ The button appears when the credentials are set in Settings, Google Wallet secti
 A new Issuer account is in demo mode: only the people with a role in the console and the test accounts added there can save a pass. For anyone else Google has to grant [publishing access](https://developers.google.com/wallet/tickets/events/test-and-go-live/request-publishing-access):
 
 1. Add at least one ticket to Google Wallet, so that a class exists.
-2. In the Google Pay and Wallet Console complete the Business Profile, with a payments profile. An individual is accepted.
+2. In the Google Pay and Wallet Console complete the Business Profile, with a payments profile, and wait until its status is [Approved](https://support.google.com/console/answer/10877772). An individual is accepted.
 3. Under Google Wallet API, press Request publishing access. Google reviews the account by hand, and does not say how long it takes nor what it looks at.
 
 If Google refuses, the people who often receive a ticket can be added as test accounts, and `[TEST ONLY]` stays on the pass.
