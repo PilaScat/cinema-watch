@@ -2,6 +2,11 @@
 
 Versions follow the `vYYYY.MM.N` format. Each section is written before its tag. Sections up to v2026.10.15 are in Italian, as they were released; the later ones are in English.
 
+## v2026.12.8
+
+- **Node.js 24.24.0** in the image, with the security fixes of 24.22.3 and 24.24.0.
+- hono 5.0.4.
+
 ## v2026.12.7
 
 - **An alert on a device shows one icon.** Android already puts the icon of cinema-watch, or of the browser, next to the text: the second one, on the right, is gone. To get the change, open the app once on each device that receives alerts.
