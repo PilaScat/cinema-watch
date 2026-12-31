@@ -13,7 +13,7 @@ import type {
   Theatre,
 } from "./types.js";
 
-export const UCI_API_BASE = "https://myuci---uci-backend-production-nfluwp7wga-oc.a.run.app/api";
+export const UCI_API_BASE = "https://uci-backend-production-nfluwp7wga-oc.a.run.app/api";
 export const UCI_SITE = "https://ucicinemas.it";
 export const UCI_HEADERS = { Referer: "https://ucicinemas.it" };
 

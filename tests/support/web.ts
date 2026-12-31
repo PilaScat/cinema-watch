@@ -14,7 +14,7 @@ import type { Harness } from "./harness.js";
 
 export const testPath = (address: string): string => `/destinations/${addressId(address)}/test`;
 export const ORIGIN = "http://localhost";
-export const UCI_HOST = "myuci---uci-backend-production-nfluwp7wga-oc.a.run.app";
+export const UCI_HOST = "uci-backend-production-nfluwp7wga-oc.a.run.app";
 export const WEBTIC_HOST = "secure.webtic.it";
 export const PERFORMANCE = "5116-575978";
 

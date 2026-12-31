@@ -133,7 +133,7 @@ export function createFakeWorld(): FakeWorld {
       if (failure !== undefined) return json({ message: "down" }, failure);
       const body = bodyOf(init);
 
-      if (url.hostname.startsWith("myuci---")) {
+      if (url.hostname.startsWith("uci-backend-")) {
         const path = url.pathname.replace(/^\/api/, "");
         if (path === "/theatres") return json(fixture("uci/theatres.json"));
         const all = /^\/theatres\/([a-z0-9-]+)\/programming$/.exec(path);
