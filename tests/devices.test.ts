@@ -101,7 +101,7 @@ describe("a phone as the only destination", () => {
     await watcher.sendTest(watcher.devices.views()[0]?.id ?? "");
     harness.set(Date.parse("2026-12-01T19:20:00Z"));
     await watcher.tick();
-    harness.world.failHost("myuci---uci-backend-production-nfluwp7wga-oc.a.run.app", 503);
+    harness.world.failHost("uci-backend-production-nfluwp7wga-oc.a.run.app", 503);
     for (let round = 0; round < 6; round += 1) await nextRound(watcher);
 
     expect(phone().received.map(({ message }) => [message.title, message.path])).toEqual([

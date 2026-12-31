@@ -4,6 +4,7 @@ Versions follow the `vYYYY.MM.N` format. Each section is written before its tag.
 
 ## v2026.12.9
 
+- **UCI cinemas are read again.** On 31/12/2026 UCI opened a new site and closed the address the app read: since 00:36 every round ended with "UCI: answer 404". The programme now comes from the address that is still open, with the same showings as the new site.
 - **A Google Wallet pass expires when its showing ends**, at the time the ticket moves under Archived in the app. Google moves it to the expired passes within 24 hours; before, it took three to four days from the start. A pass already saved gets the expiry by pressing Add to Google Wallet again.
 
 ## v2026.12.8

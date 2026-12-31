@@ -8,7 +8,7 @@ They are public, need no login, and are not official: the circuits can change th
 
 ### UCI backend
 
-Base: `https://myuci---uci-backend-production-nfluwp7wga-oc.a.run.app/api`. Requests carry the header `Referer: https://ucicinemas.it`. All of them answer with `{ "data": ... }`.
+Base: `https://uci-backend-production-nfluwp7wga-oc.a.run.app/api`. Requests carry the header `Referer: https://ucicinemas.it`. All of them answer with `{ "data": ... }`.
 
 | Call | What it is for | Fields used |
 |---|---|---|
@@ -87,7 +87,7 @@ Calls to 18Tickets go through the client in `src/circuits/t18.ts`: `https` only,
 
 | Host | What for | From where |
 |---|---|---|
-| `myuci---uci-backend-production-nfluwp7wga-oc.a.run.app` | UCI backend | `src/http.ts` |
+| `uci-backend-production-nfluwp7wga-oc.a.run.app` | UCI backend | `src/http.ts` |
 | `secure.webtic.it` | Webtic direct: seats and prices of every Webtic cinema, UCI included, and programme of the others | `src/http.ts` |
 | `www.thespacecinema.it` | The Space: guest token, programme, seats and cinema pages | `src/http.ts`, and `src/circuits/the-space.ts` for the token |
 | `*.18tickets.it` | 18Tickets: cinema and group pages, seat maps and seats | `src/circuits/t18.ts` |

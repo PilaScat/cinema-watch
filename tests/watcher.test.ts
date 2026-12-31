@@ -279,7 +279,7 @@ describe("watcher", () => {
   it("warns once a day per hunt when the programming cannot be read", async () => {
     const config = await seed();
     const huntId = config.hunts[0]?.id ?? "";
-    world.failHost("myuci---uci-backend-production-nfluwp7wga-oc.a.run.app", 500);
+    world.failHost("uci-backend-production-nfluwp7wga-oc.a.run.app", 500);
     const subject = await watcher();
 
     for (let round = 0; round < 4; round += 1) {
@@ -302,7 +302,7 @@ describe("watcher", () => {
   it("does not warn about errors that last less than 30 minutes", async () => {
     const config = await seed();
     const huntId = config.hunts[0]?.id ?? "";
-    world.failHost("myuci---uci-backend-production-nfluwp7wga-oc.a.run.app", 502);
+    world.failHost("uci-backend-production-nfluwp7wga-oc.a.run.app", 502);
     const subject = await watcher();
     const start = clock;
 
@@ -319,7 +319,7 @@ describe("watcher", () => {
   it("keeps the error warning quiet while the hunt is muted", async () => {
     const config = await seed();
     const huntId = config.hunts[0]?.id ?? "";
-    world.failHost("myuci---uci-backend-production-nfluwp7wga-oc.a.run.app", 500);
+    world.failHost("uci-backend-production-nfluwp7wga-oc.a.run.app", 500);
     const subject = await watcher();
     await subject.mute(huntId, 24 * 60 * MINUTE);
 
@@ -913,7 +913,7 @@ describe("watcher", () => {
 
   it("keeps a dry run away from the destinations and from the saved state", async () => {
     await seed();
-    world.failHost("myuci---uci-backend-production-nfluwp7wga-oc.a.run.app", 500);
+    world.failHost("uci-backend-production-nfluwp7wga-oc.a.run.app", 500);
     const outbox: string[] = [];
     const subject = await watcher({
       outbox: (message) => {

@@ -25,7 +25,7 @@ function requestsTo(host: string): string[] {
 function cloudRunRequestsOtherThanUci(): string[] {
   return harness.world.requests.filter((request) => {
     const host = request.split(" ")[1]?.split("/")[0] ?? "";
-    return host.endsWith(".run.app") && !host.startsWith("myuci---");
+    return host.endsWith(".run.app") && !host.startsWith("uci-backend-");
   });
 }
 
@@ -109,7 +109,7 @@ describe("hunts on a Webtic cinema", () => {
       },
       { venues: merlataVenues(harness.now()) },
     );
-    harness.world.failHost("myuci---uci-backend-production-nfluwp7wga-oc.a.run.app", 500);
+    harness.world.failHost("uci-backend-production-nfluwp7wga-oc.a.run.app", 500);
     const watcher = await harness.watcher();
 
     await watcher.tick();
